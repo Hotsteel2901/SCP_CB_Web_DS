@@ -9,7 +9,7 @@
  * 2) 和声：每首曲子给出功能进行（i–VI–III–VII 等），和弦由音阶堆叠三度生成；
  *    声部连接使用"最小运动 + 避免平行五/八度 + 解决导音"的评分式算法挑选排列，
  *    因此任意两小节之间的和弦连接都是可演奏的。
- * 3) 动机：全作共用一个四音动机（0–2–1–4 级），在各曲中以原型 / 逆行 / 倒影 /
+ * 3) 动机：全作共用一个四音动机（0–3–1–5 级），在各曲中以原型 / 逆行 / 倒影 /
  *    扩增变形出现；旋律由动机 + 和弦音 + 级进规则生成，句尾落在和弦音上。
  * 4) 织体：低音持续音、和声铺底、琶音、主旋律、对位大提琴、打击乐分层，
  *    由 tension（0–1）控制密度与不协和度，切换场景时交叉淡入淡出。
@@ -36,6 +36,7 @@ window.SCP = window.SCP || {};
     locrian: '洛克里亚', harmonic: '和声小调'
   };
   const QUALITY = {
+    m9:[0,3,7,10,14],
     m: [0, 3, 7], M: [0, 4, 7], d: [0, 3, 6], a: [0, 4, 8],
     m7: [0, 3, 7, 10], M7: [0, 4, 7, 11], d7: [0, 3, 6, 10], m7b5: [0, 3, 6, 10],
     sus4: [0, 5, 7], add9: [0, 4, 7, 14]
@@ -44,54 +45,14 @@ window.SCP = window.SCP || {};
   /* ------------------------------------------------------------------ 曲目 */
   // 进行写作 [根音级数, 性质, 附加音(可选)]；级数 0 = 主音
   const CUES = {
-    menu: {
-      name: 'SITE-19', cn: '站点主题', bpm: 46, root: 45, mode: 'aeolian',
-      prog: [[0, 'm7'], [5, 'M7'], [2, 'M7'], [6, 'M7']],
-      bars: 16, feel: 'still',
-      melody: 0.55, pad: 0.5, piano: 0.5, cello: 0.16, bass: 0.3, drone: 0.2, perc: 0, tension: 0
-    },
-    lcz: {
-      name: 'LIGHT CONTAINMENT', cn: '轻收容区', bpm: 50, root: 45, mode: 'aeolian',
-      prog: [[0, 'm9'], [5, 'M7'], [3, 'm7'], [4, 'm7']],
-      bars: 16, feel: 'walk',
-      melody: 0.42, pad: 0.42, piano: 0.34, cello: 0.14, bass: 0.32, drone: 0.24, perc: 0.08, tension: 0.05
-    },
-    hcz: {
-      name: 'HEAVY CONTAINMENT', cn: '重收容区', bpm: 54, root: 50, mode: 'phrygian',
-      prog: [[0, 'm'], [1, 'M'], [6, 'M'], [0, 'm']],
-      bars: 16, feel: 'heavy',
-      melody: 0.3, pad: 0.34, piano: 0.18, cello: 0.34, bass: 0.38, drone: 0.4, perc: 0.16, tension: 0.18
-    },
-    ez: {
-      name: 'ENTRANCE ZONE', cn: '入口区', bpm: 60, root: 53, mode: 'lydian',
-      prog: [[0, 'M7'], [5, 'm7'], [3, 'M7'], [4, 'M']],
-      bars: 16, feel: 'open',
-      melody: 0.46, pad: 0.4, piano: 0.4, cello: 0.2, bass: 0.28, drone: 0.16, perc: 0.06, tension: 0.03
-    },
-    chase: {
-      name: 'CONTAINMENT BREACH', cn: '追逐', bpm: 126, root: 45, mode: 'harmonic',
-      prog: [[0, 'm'], [5, 'M'], [1, 'd'], [4, 'M']],
-      bars: 8, feel: 'run',
-      melody: 0.3, pad: 0.36, piano: 0.2, cello: 0.3, bass: 0.5, drone: 0.2, perc: 0.55, tension: 0.85
-    },
-    pocket: {
-      name: 'POCKET DIMENSION', cn: '口袋维度', bpm: 42, root: 47, mode: 'locrian',
-      prog: [[0, 'd'], [4, 'd'], [1, 'M'], [0, 'd']],
-      bars: 8, feel: 'void',
-      melody: 0.2, pad: 0.3, piano: 0.24, cello: 0.12, bass: 0.42, drone: 0.55, perc: 0.05, tension: 0.5
-    },
-    endingGood: {
-      name: 'EVACUATION', cn: '撤离', bpm: 58, root: 48, mode: 'ionian',
-      prog: [[0, 'M'], [3, 'M'], [0, 'M'], [4, 'M']],
-      bars: 12, feel: 'open',
-      melody: 0.5, pad: 0.46, piano: 0.52, cello: 0.28, bass: 0.24, drone: 0.1, perc: 0.08, tension: 0
-    },
-    endingBad: {
-      name: 'ALPHA WARHEAD', cn: '核爆', bpm: 44, root: 50, mode: 'aeolian',
-      prog: [[0, 'm'], [5, 'M'], [3, 'm'], [4, 'M']],
-      bars: 8, feel: 'doom',
-      melody: 0.28, pad: 0.34, piano: 0.26, cello: 0.46, bass: 0.4, drone: 0.5, perc: 0.22, tension: 0.6
-    }
+    menu: {name:'STATIC REGISTER',cn:'静电登记',bpm:48,root:42,mode:'locrian',prog:[[0,'m7b5'],[2,'m'],[4,'sus4'],[1,'M7']],bars:12,feel:'still',melody:.31,pad:.42,piano:.38,cello:.26,bass:.31,drone:.27,perc:.04,tension:.13},
+    lcz: {name:'PORCELAIN ROSTER',cn:'瓷砖名册',bpm:62,root:42,mode:'dorian',prog:[[0,'m9'],[3,'add9'],[5,'m7b5'],[2,'M7']],bars:12,feel:'walk',melody:.44,pad:.34,piano:.39,cello:.25,bass:.29,drone:.24,perc:.12,tension:.09},
+    hcz: {name:'BELOW THE RELAY',cn:'继电器下方',bpm:51,root:39,mode:'phrygian',prog:[[0,'m'],[1,'add9'],[4,'d7'],[3,'m7']],bars:12,feel:'heavy',melody:.24,pad:.32,piano:.15,cello:.48,bass:.39,drone:.44,perc:.37,tension:.29},
+    ez: {name:'NIGHT SHUTTLE',cn:'夜班接驳',bpm:70,root:47,mode:'mixolydian',prog:[[0,'add9'],[6,'M7'],[3,'m7'],[2,'d']],bars:12,feel:'open',melody:.46,pad:.31,piano:.3,cello:.29,bass:.27,drone:.19,perc:.11,tension:.08},
+    chase: {name:'SECONDS IN RED',cn:'红色秒针',bpm:112,root:42,mode:'harmonic',prog:[[0,'m'],[1,'d7'],[5,'m7b5'],[4,'sus4']],bars:8,feel:'run',melody:.22,pad:.23,piano:.34,cello:.36,bass:.53,drone:.3,perc:.55,tension:.89},
+    pocket: {name:'OFF THE GRID',cn:'网格之外',bpm:39,root:46,mode:'locrian',prog:[[0,'m7b5'],[5,'d7'],[2,'m'],[1,'sus4']],bars:8,feel:'void',melody:.19,pad:.24,piano:.26,cello:.31,bass:.24,drone:.56,perc:.08,tension:.53},
+    endingGood: {name:'BLACK BOX / A',cn:'A 端口的黑匣子',bpm:55,root:42,mode:'dorian',prog:[[0,'m9'],[2,'M7'],[3,'sus4'],[0,'m']],bars:8,feel:'open',melody:.56,pad:.41,piano:.46,cello:.43,bass:.18,drone:.16,perc:.02,tension:.06},
+    endingBad: {name:'BLACK BOX / B',cn:'B 端口的黑匣子',bpm:43,root:42,mode:'phrygian',prog:[[0,'m7b5'],[1,'sus4'],[5,'M7'],[0,'d']],bars:8,feel:'doom',melody:.24,pad:.37,piano:.29,cello:.51,bass:.29,drone:.42,perc:.13,tension:.54}
   };
   MUS.CUES = CUES;
 
@@ -486,12 +447,12 @@ window.SCP = window.SCP || {};
   };
 
   /* ------------------------------------------------------------------ 动机 */
-  // 级进动机：0–2–1–4（主–三–二–五），节奏 1 : 1 : 0.5 : 1.5
+  // 级进动机：0–3–1–5（主–三–二–五），节奏 1 : 1 : 0.5 : 1.5
   const MOTIF = [
     { d: 0, r: 1.0, a: 1 },
-    { d: 2, r: 1.0, a: 0.85 },
-    { d: 1, r: 0.5, a: 0.7 },
-    { d: 4, r: 1.5, a: 0.95 }
+    { d: 3, r: 0.75, a: 0.85 },
+    { d: 1, r: 0.75, a: 0.7 },
+    { d: 5, r: 1.5, a: 0.95 }
   ];
   function transformMotif(kind) {
     let m = MOTIF.map((x) => ({ d: x.d, r: x.r, a: x.a }));
@@ -685,9 +646,10 @@ window.SCP = window.SCP || {};
   };
 
   Engine.prototype.pump = function () {
-    if (!this.running || !this.cue) return;
+    if (!this.running || !this.cue || A.isPaused()) return;
     const now = this.ctx.currentTime;
-    const horizon = now + 0.9;
+    if(this.nextBarTime<now-0.12) this.nextBarTime=now+0.06;
+    const horizon = now + 0.45;
     let guard = 0;
     while (this.nextBarTime < horizon && guard++ < 8) {
       this.scheduleBar(this.nextBarTime, this.bar);
@@ -742,9 +704,22 @@ window.SCP = window.SCP || {};
     engine.setMix(CUES[name], engine.tension);
   };
   MUS.setTension = function (v) {
-    if (!engine) return;
+    if (!engine || Math.abs(engine.tension-v)<.03) return;
     engine.tension = clamp(v, 0, 1);
     if (engine.cue) engine.setMix(engine.cue, engine.tension);
+  };
+  MUS.renderCue = async function(name, bars=4, rate=32000) {
+    const cue=CUES[name]; if(!cue) throw Error('Unknown cue');
+    const ctx=new OfflineAudioContext(2,Math.ceil(rate*(bars*240/cue.bpm+3)),rate);
+    const oldRandom=Math.random;
+    Math.random=S.makeRng('Dead Circuit R4 / '+name).next;
+    try {
+      const m=new Engine(ctx,ctx.destination);
+      m.startCue(name);m.tension=cue.tension;m.level=.78;
+      m.master.gain.setValueAtTime(.78,0);m.setMix(cue,m.tension);
+      for(let i=0;i<bars;i++) m.scheduleBar(.15+i*(240/cue.bpm),i);
+    }finally{Math.random=oldRandom;}
+    return ctx.startRendering();
   };
   MUS.info = { name: '—', key: '—', bpm: 0, progression: '—', chord: '—', bar: 0, mode: '—' };
 

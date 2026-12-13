@@ -17,9 +17,15 @@ window.SCP = window.SCP || {};
     };
   };
   S.makeRng = function (seedStr) {
-    const f = S.mulberry32(S.hashStr(String(seedStr)));
+    let state = S.hashStr(String(seedStr)) >>> 0;
+    const f = () => {
+      state = (state + 0x6D2B79F5) >>> 0;
+      let t = Math.imul(state ^ state >>> 15, state | 1);
+      t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
     const rng = {
-      next: f,
+      next: f, getState: () => state, setState: v => { state = v >>> 0; },
       range: (a, b) => a + f() * (b - a),
       int: (a, b) => Math.floor(a + f() * (b - a + 1)),
       pick: (arr) => arr[Math.floor(f() * arr.length)],
@@ -108,6 +114,16 @@ window.SCP = window.SCP || {};
   };
   S.pointInAabb = function (x, y, z, b) {
     return x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 && y >= b.y0 && y <= b.y1;
+  };
+  S.segmentHitsBox = function (x,z,a,b,box) {
+    let lo=0,hi=1;
+    for (const [p,d,min,max] of [[x,a-x,box.x0,box.x1],[z,b-z,box.z0,box.z1]]) {
+      if (Math.abs(d)<1e-8) { if (p<min||p>max) return false; continue; }
+      const t0=(min-p)/d,t1=(max-p)/d;
+      lo=Math.max(lo,Math.min(t0,t1)); hi=Math.min(hi,Math.max(t0,t1));
+      if (lo>hi) return false;
+    }
+    return hi>0.03&&lo<0.97;
   };
   S.circleVsAabb = function (px, pz, r, b) {
     const cx = S.clamp(px, b.x0, b.x1);

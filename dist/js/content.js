@@ -27,6 +27,7 @@ window.SCP = window.SCP || {};
     card: { name: '扑克牌', desc: '红桃 A。' },
     mastercard: { name: '万事达卡', desc: '在收容失效中毫无用处。' },
     hand: { name: '断手', desc: '别问它原来是谁的。' },
+    meat: { name:'封装饵料',desc:'在 939 附近时丢在地上，引开它们。' },
     electronics: { name: '电子元件', desc: '可以放进 SCP-914。' },
     battery18: { name: '18V 电池', desc: '两倍电量。' },
     keycard_omni: { name: '万能钥匙卡', level: 5, omni: true, desc: '开启一切门禁。' },
@@ -246,7 +247,7 @@ window.SCP = window.SCP || {};
     /* 精制档：升级 / 改良 */
     fine: {
       gasmask: 'gasmask', hazmat: 'hazmat', vest: 'heavyvest', nvg: 'finenvg',
-      firstaid: 'firstaid', eyeldrops: 'eyedrops', battery: 'battery18',
+      firstaid: 'firstaid', eyedrops: 'eyedrops', battery: 'battery18',
       snav: 'snav_ult', radio: 'radio', scrap: 'electronics', cup: 'scrap'
     },
     /* 极精制档：不可预测 */
@@ -257,7 +258,7 @@ window.SCP = window.SCP || {};
       card: 'mastercard', mastercard: 'card'
     }
   };
-  S.RECIPES = function (id, setting) {
+  S.RECIPES = function (id, setting, random = Math.random) {
     const lv = S.ITEMS[id] && S.ITEMS[id].level ? S.ITEMS[id].level : 0;
     if (lv) {
       if (setting === 0) return 'scrap';
@@ -267,7 +268,7 @@ window.SCP = window.SCP || {};
       if (setting === 4) {
         if (id === 'keycard_omni') return 'keycard_omni';
         if (lv >= 5) return 'keycard_omni';
-        if (Math.random() < 0.34) return 'scrap';
+        if (random() < 0.34) return 'scrap';
         return 'keycard' + Math.min(5, lv + 2);
       }
     }

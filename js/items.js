@@ -96,7 +96,7 @@ window.SCP = window.SCP || {};
       equipped: { gasmask: false, snav: false, radio: 0 },
       add(id) {
         const i = inv.slots.findIndex(s => s === null);
-        if (i < 0) return false;
+        if (i < 0 || !Object.hasOwn(S.ITEMS,id)) return false;
         inv.slots[i] = id;
         return true;
       },
@@ -112,7 +112,7 @@ window.SCP = window.SCP || {};
       maxKeyLevel() {
         let m = 0;
         for (const s of inv.slots)
-          if (s && s.startsWith('keycard')) m = Math.max(m, parseInt(s.slice(7)));
+          if (s && s.startsWith('keycard')) m = Math.max(m, S.ITEMS[s]?.level || 0);
         return m;
       },
       count() { return inv.slots.filter(Boolean).length; }

@@ -154,57 +154,6 @@ window.SCP = window.SCP || {};
     T.door = panel(256, 256, '#4a5058', 1, '#2c3138', { bevel: true, bolts: true, rust: true, stains: 12, grain: 60, spread: 50, dots: 1800 });
     T.doorBig = panel(256, 256, '#3d434b', 1, '#252a30', { bevel: true, bolts: true, rust: true, stains: 14, grain: 50, spread: 44, dots: 1800 });
 
-    /* --- 更接近原作的 SCP-173 面部：空洞眼窝 + 喷漆痕迹 --- */
-    {
-      const [c, x] = cv(256, 256);
-      x.clearRect(0, 0, 256, 256);
-      /* 眼窝：喷漆形成的深色空洞，边缘带腐蚀色 */
-      for (const ex of [86, 170]) {
-        const grd = x.createRadialGradient(ex, 106, 6, ex, 106, 34);
-        grd.addColorStop(0, 'rgba(6,5,4,.98)');
-        grd.addColorStop(0.55, 'rgba(24,18,14,.9)');
-        grd.addColorStop(0.8, 'rgba(70,40,26,.45)');
-        grd.addColorStop(1, 'rgba(90,60,40,0)');
-        x.fillStyle = grd;
-        x.beginPath(); x.ellipse(ex, 106, 34, 40, 0, 0, 7); x.fill();
-        x.fillStyle = 'rgba(10,8,6,.95)';
-        x.beginPath(); x.ellipse(ex, 106, 19, 26, 0, 0, 7); x.fill();
-        /* 下坠的锈色痕迹 */
-        x.fillStyle = 'rgba(96,36,22,.5)';
-        x.beginPath(); x.ellipse(ex + 2, 140, 9, 12, 0, 0, 7); x.fill();
-        x.fillStyle = 'rgba(96,36,22,.28)';
-        x.fillRect(ex - 4, 142, 8, 22 + Math.random() * 18);
-      }
-      /* 嘴：横向裂口 + 竖向齿痕 */
-      const mg = x.createRadialGradient(128, 190, 4, 128, 190, 52);
-      mg.addColorStop(0, 'rgba(8,6,5,.98)');
-      mg.addColorStop(0.7, 'rgba(20,14,10,.75)');
-      mg.addColorStop(1, 'rgba(40,26,16,0)');
-      x.fillStyle = mg;
-      x.beginPath(); x.ellipse(128, 190, 52, 24, 0, 0, 7); x.fill();
-      x.fillStyle = 'rgba(6,5,4,.95)';
-      x.beginPath();
-      x.moveTo(88, 182); x.lineTo(168, 182); x.lineTo(154, 202); x.lineTo(102, 202);
-      x.closePath(); x.fill();
-      x.fillStyle = 'rgba(150,140,120,.55)';
-      for (let i = 0; i < 7; i++) x.fillRect(94 + i * 10, 183, 4, 15 + (i % 2) * 4);
-      /* 喷漆飞溅与划痕 */
-      for (let i = 0; i < 40; i++) {
-        x.fillStyle = 'rgba(20,16,12,' + (0.05 + Math.random() * 0.18) + ')';
-        x.beginPath();
-        x.ellipse(Math.random() * 256, Math.random() * 256, 2 + Math.random() * 12, 2 + Math.random() * 9, Math.random() * 3, 0, 7);
-        x.fill();
-      }
-      x.strokeStyle = 'rgba(48,36,26,.35)'; x.lineWidth = 2;
-      for (let i = 0; i < 10; i++) {
-        x.beginPath();
-        x.moveTo(Math.random() * 256, Math.random() * 256);
-        x.lineTo(Math.random() * 256, Math.random() * 256);
-        x.stroke();
-      }
-      T.face173 = tex(c);
-    }
-
     /* --- SCP-049 瘟疫医生 --- */
     {
       const [c, x] = cv(256, 256);

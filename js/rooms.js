@@ -207,6 +207,12 @@ window.SCP = window.SCP || {};
       ctx.addBox(m.white, 1.6, 0.1, 1.6, cx + ox, 1.65, cz - 2.2, 0, false, cell);
       ctx.addBox(m.metal, 2.0, 1.2, 0.2, cx + ox, 2.2, cz - 3.1, 0, false, cell);
     }
+    ctx.addPickup('key860', cx+2.6,1.9,cz-2.2);
+    ctx.addBox(S.fx.std({color:0x244762,roughness:.65,metalness:.22}),1.65,2.66,.16,cx,1.33,cz-3.15,0,false,cell);
+    sgn(ctx,'SCP-860','蓝色门 / 指定配对',{border:'#65aed4'},cx,2.9,cz-3.04,0,1.75,.39);
+    it(ctx,cx,cz-2.75,1.3,1.65,()=>ctx.game.inv.has('key860')?'[E] 用蓝钥匙打开门':'蓝色门：需要 SCP-860',()=>{
+      if(ctx.game.inv.has('key860')) ctx.game.enterForest(); else ctx.game.msg('需要 SCP-860。');
+    });
     ctx.addPickup('mask1499', cx - 2.6, 1.9, cz - 2.2);
     ctx.addPickup('scp500', cx + 2.6, 1.9, cz - 2.2);
     ctx.addPickup('d1499', cx - 2.6, 0.5, cz + 2.6);
@@ -246,6 +252,7 @@ window.SCP = window.SCP || {};
     }
     ctx.addDecal(ctx.T.blood, cx + 1.5, cz + 1.5, 3.0);
     ctx.addDecal(ctx.T.blood, cx - 2.0, cz - 1.0, 2.4);
+    ctx.addPickup('meat', cx + 2.15, .52, cz + 2.45);
     ctx.addPickup('d939', cx - 2.6, 1.0, cz - 2.6);
     ctx.addPickup('firstaid', cx + 2.6, 1.0, cz + 2.6);
     lit(ctx, 0xff8080, 0.5, 10, cx, H - 0.8, cz);
@@ -569,6 +576,11 @@ window.SCP = window.SCP || {};
           function () { ctx.game.useElec(idx); });
       })(i);
     }
+    it(ctx,cx,cz+1.1,1.35,1.65,
+      () => '[E] 远程门控：'+(ctx.game.remoteDoors?'在线 → 离线':'离线 → 在线'),
+      () => ctx.game.toggleRemoteDoors());
+    ctx.addBox(m.dark,0.85,1.25,0.65,cx,0.63,cz+1.45,0,true,cell);
+    sgn(ctx,'远程门控','REMOTE DOOR CONTROL',{border:'#e79b47'},cx,1.45,cz+1.07,Math.PI,1.28,0.33);
     sgn(ctx, '电子中心', 'ELECTRICAL CENTER — 4 个闸门', { border: '#c9a13b' }, cx, 3.3, cz - 4 + 0.28, 0, 3.2, 0.62);
   };
 
@@ -583,7 +595,7 @@ window.SCP = window.SCP || {};
     ctx.addPickup('firstaid', cx - 3.0, 0.5, cz + 2.8);
     lit(ctx, 0xcfe8d0, 0.7, 11, cx, H - 0.6, cz - 1);
     it(ctx, cx, cz - 2.0, 1.4, 2.2,
-      function () { return ctx.game.power ? '[E] 启动电梯 — A 大门地表' : '电梯未通电（需要电子中心）'; },
+      function () { return S.progress.exitReason(ctx.game) || '[E] 启动电梯 — A 大门地表'; },
       function () { ctx.game.gateA(); });
   };
 
@@ -613,6 +625,7 @@ window.SCP = window.SCP || {};
     ctx.addBox(m.wood, 2.4, 0.1, 1.2, cx + 1.0, 0.85, cz - 1.6, 0.3, true, cell);
     ctx.addBox(m.dark, 0.7, 1.2, 0.7, cx - 1.6, 0.6, cz - 2.2, 0.4, true, cell);
     ctx.addBox(m.server, 1.0, 1.6, 0.7, cx + 3.2, 0.8, cz + 2.8, 0, true, cell);
+    ctx.addPickup('keycard5', cx + 2.25, .61, cz + 2.65);
     ctx.addPickup('joint', cx + 1.0, 1.0, cz - 1.6);
     ctx.addPickup('joint', cx - 1.6, 1.3, cz - 2.2);
     ctx.addPickup('drand1', cx + 3.2, 1.8, cz + 2.8);

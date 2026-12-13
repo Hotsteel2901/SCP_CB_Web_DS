@@ -121,72 +121,7 @@ window.SCP = window.SCP || {};
     }
 
     /* SCP-173 的面部：深陷的眼窝、张开的嘴、从孔洞流下的污痕 */
-    {
-      const c = cv(256, 320), x = c.getContext('2d');
-      x.clearRect(0, 0, 256, 320);
-      // 眼窝
-      for (const ex of [78, 178]) {
-        const g = x.createRadialGradient(ex, 108, 4, ex, 108, 44);
-        g.addColorStop(0, 'rgba(4,4,4,1)');
-        g.addColorStop(0.55, 'rgba(8,8,8,0.98)');
-        g.addColorStop(0.82, 'rgba(20,18,14,0.75)');
-        g.addColorStop(1, 'rgba(30,28,22,0)');
-        x.fillStyle = g;
-        x.beginPath();
-        x.ellipse(ex, 112, 47, 22, (ex < 128 ? -0.13 : 0.13), 0, 7);
-        x.fill();
-        // 眼窝边缘的崩裂
-        for (let i = 0; i < 5; i++) {
-          x.strokeStyle = 'rgba(18,16,12,0.5)';
-          x.lineWidth = 1 + Math.random() * 2;
-          x.beginPath();
-          x.moveTo(ex + (Math.random() - 0.5) * 54, 108 + (Math.random() - 0.5) * 30);
-          x.lineTo(ex + (Math.random() - 0.5) * 80, 108 + (Math.random() - 0.5) * 70);
-          x.stroke();
-        }
-      }
-      // 鼻腔
-      x.fillStyle = 'rgba(10,9,7,0.9)';
-      x.beginPath();
-      x.moveTo(128, 138);
-      x.lineTo(116, 176);
-      x.lineTo(140, 176);
-      x.closePath();
-      x.fill();
-      // 嘴：张开的黑洞
-      const mg = x.createRadialGradient(128, 224, 3, 128, 224, 40);
-      mg.addColorStop(0, 'rgba(2,2,2,1)');
-      mg.addColorStop(0.7, 'rgba(6,6,6,0.98)');
-      mg.addColorStop(1, 'rgba(20,18,14,0)');
-      x.fillStyle = mg;
-      x.beginPath();
-      x.ellipse(128, 224, 31, 27, 0, 0, 7);
-      x.fill();
-      // 嘴边的裂纹
-      for (let i = 0; i < 7; i++) {
-        const a = -0.9 + i * 0.3;
-        x.strokeStyle = 'rgba(16,14,10,0.42)';
-        x.lineWidth = 1 + Math.random() * 1.6;
-        x.beginPath();
-        x.moveTo(128 + Math.cos(a) * 36, 228 + Math.sin(a) * 28);
-        x.lineTo(128 + Math.cos(a) * (58 + Math.random() * 26), 228 + Math.sin(a) * (48 + Math.random() * 30));
-        x.stroke();
-      }
-      // 污痕
-      for (let i = 0; i < 18; i++) {
-        x.strokeStyle = 'rgba(32,28,20,' + (0.05 + Math.random() * 0.16) + ')';
-        x.lineWidth = 1 + Math.random() * 3;
-        const x0 = 60 + Math.random() * 136;
-        x.beginPath();
-        x.moveTo(x0, 150 + Math.random() * 40);
-        x.lineTo(x0 + (Math.random() - 0.5) * 8, x0 > 120 ? 290 : 300);
-        x.stroke();
-      }
-      MAT.face173 = new THREE.MeshStandardMaterial({
-        map: tex(c), transparent: true, roughness: 0.95, metalness: 0,
-        alphaTest: 0.03, polygonOffset: true, polygonOffsetFactor: -3
-      });
-    }
+
 
     /* SCP-106：湿滑的腐肉与黑色黏液 */
     {
@@ -538,91 +473,40 @@ window.SCP = window.SCP || {};
   M.pockmark = pockmark;
 
   /* ------------------------------------------------------------------ SCP-173 */
-  M.build173 = function (T) {
-    const m = buildMaterials(T);
-    const g = new THREE.Group();
-    const con = m.concrete173;
-
-    /* 侧影：近乎笔直的柱体，只在肩部收拢——原作雕塑是一整块浇筑体，不是花瓶。
-       底部有一圈薄台阶（运输底座留下的痕迹），往上到胸口略外扩，肩部收进，直接接头部。 */
-    const prof = [
-      [0.286, 0.000], [0.312, 0.022], [0.310, 0.066], [0.296, 0.130],
-      [0.281, 0.240], [0.272, 0.380], [0.271, 0.520], [0.277, 0.680],
-      [0.286, 0.840], [0.294, 0.990], [0.297, 1.120], [0.291, 1.240],
-      [0.276, 1.360], [0.254, 1.470], [0.236, 1.560], [0.222, 1.640]
-    ];
-    const body = lathe(resample(prof, 48), con, 56);
-    body.scale.z = 0.93;
-    roughen(body, 0.007, 1.3);
-    pockmark(body, 17, 9173, 0.070, 0.170, 0.010, 0.026);
-    g.add(body);
-
-    /* 头：与肩部大幅重叠，杜绝“雪人脖子”；向下压、略前倾 */
-    const HY = 1.786, HR = 0.276;
-    const head = sph(HR, con, 0, HY, 0.030, 28);
-    head.scale.set(1.0, 1.18, 0.96);
-    head.rotation.x = -0.10;
-    roughen(head, 0.005, 7.7);
-    pockmark(head, 6, 1734, 0.042, 0.090, 0.006, 0.015);
-    g.add(head);
-
-    /* 面部：球面切片 + 透明贴图；theta 范围下移到赤道附近，五官才不会“爬”到头顶 */
-    const faceTex = MAT.face173 ? MAT.face173.map : T.face173;
-    if (faceTex) {
-      const fm = MAT.face173 || new THREE.MeshStandardMaterial({
-        map: faceTex, transparent: true, roughness: 0.9, metalness: 0.0,
-        alphaTest: 0.04, polygonOffset: true, polygonOffsetFactor: -2
-      });
-      const face = new THREE.Mesh(new THREE.SphereGeometry(HR * 1.014, 30, 22, Math.PI * 0.5 - 0.70, 1.40, 1.00, 1.00), fm);
-      face.position.set(0, HY, 0.030);
-      face.scale.set(1.0, 1.18, 0.96);
-      face.rotation.x = -0.10;
-      g.add(face);
+  // Original "Fault Marker" silhouette: an asymmetrical indexed load-test monument,
+  // no borrowed photographic texture or humanoid head/paint placement.
+  M.build173 = function(T){
+    const m=buildMaterials(T),g=new THREE.Group();
+    const concrete=m.concrete173;
+    const basalt=S.fx.std({color:0x3b4443,roughness:.97,metalness:.03});
+    const copper=S.fx.std({color:0x6a4834,roughness:.54,metalness:.61});
+    const dark=S.fx.std({color:0x101719,roughness:.94,metalness:.14});
+    function slab(width,height,depth,x,y,z,rx,rz,mat=concrete){
+      const c=new THREE.Mesh(new THREE.BoxGeometry(width,height,depth,4,5,3),mat);
+      c.position.set(x,y,z); c.rotation.set(rx,0,rz); roughen(c,.015,y*2.1);
+      g.add(c);return c;
     }
-
-    /* 手臂：肩点在柱体外沿，上臂几乎垂直，肘部前折，双手抬到胸前合拢 */
-    for (const s of [-1, 1]) {
-      const arm = new THREE.Group();
-      arm.name = s < 0 ? 'armL' : 'armR';
-      const shoulder = sph(0.098, con, s * 0.250, 1.390, 0.005, 14);
-      shoulder.scale.set(1.05, 0.95, 1);
-      const upper = cyl(0.090, 0.078, 0.40, 14, con, s * 0.300, 1.190, 0.008);
-      upper.rotation.z = s * 0.10;
-      const elbow = sph(0.084, con, s * 0.338, 0.985, 0.020, 14);
-      const fore = cyl(0.079, 0.064, 0.36, 14, con, s * 0.330, 0.955, 0.150);
-      fore.rotation.x = -1.14;
-      fore.rotation.z = s * 0.10;
-      const hand = sph(0.086, con, s * 0.252, 0.930, 0.302, 14);
-      hand.scale.set(0.80, 1.12, 0.94);
-      hand.rotation.set(-0.42, s * -0.35, 0);
-      for (let f = 0; f < 4; f++) {
-        const fg = cyl(0.017, 0.014, 0.10, 6, con, s * (0.226 - f * 0.006), 0.905, 0.360 + f * 0.012);
-        fg.rotation.x = -1.46;
-        fg.rotation.z = s * 0.12;
-        arm.add(fg);
-      }
-      arm.add(shoulder, upper, elbow, fore, hand);
-      g.add(arm);
+    const foundation=slab(.91,.25,.64,0,.13,0,.01,0,basalt);
+    foundation.rotation.y=.22;
+    slab(.48,1.66,.50,-.17,.96,-.03,-.11,-.18);
+    slab(.39,1.28,.36,.22,.87,.04,.16,.23);
+    slab(.73,.33,.53,.10,1.67,.02,.19,-.27);
+    slab(.46,.42,.39,-.20,1.94,-.04,-.27,-.43,basalt);
+    slab(.22,.94,.11,.18,1.11,.302,-.02,.24,dark);
+    for(let i=0;i<5;i++){
+      const rivet=slab(.27,.036,.044,.22-i*.027,.81+i*.105,.363+i*.01,.06,-.36,copper);
+      rivet.rotation.y=-.12;
     }
-
-    /* 外露钢筋：从肩背的断口里戳出来 */
-    const rebarDef = [
-      [-0.19, 1.44, -0.10, 0.55, -0.42],
-      [0.18, 1.42, -0.12, -0.5, -0.46],
-      [0.23, 1.30, 0.04, -0.9, 0.22],
-      [-0.22, 1.28, 0.07, 0.85, 0.3],
-      [0.05, 1.49, -0.14, -0.2, -0.75]
-    ];
-    for (let i = 0; i < rebarDef.length; i++) {
-      const d = rebarDef[i];
-      const rb = cyl(0.016, 0.012, 0.20 + (i % 2) * 0.12, 6, m.rebar, d[0], d[1], d[2]);
-      rb.rotation.set(d[3], 0, d[4]);
-      g.add(rb);
+    const flange=slab(.18,.68,.22,.44,1.20,-.08,.23,-.55,basalt);
+    flange.rotation.y=.22;
+    for(let i=0;i<7;i++){
+      const pin=cyl(.012,.014,.24+i*.029,5,copper,-.37+i*.087,1.28+i*.066,-.266-i*.009);
+      pin.rotation.set(1.07,.21,Math.sin(i)*.42);g.add(pin);
     }
-
-    addShadow(g, 0.46, 0.88);
-    g.userData.height = 2.12;
-    return g;
+    const slip=new THREE.Mesh(new THREE.BoxGeometry(.27,.055,.09),
+      S.fx.std({color:0xd1b56c,roughness:.82,metalness:.12}));
+    slip.position.set(-.30,1.72,.222);slip.rotation.z=-.27;g.add(slip);
+    addShadow(g,.62,.80);g.userData.height=2.2;return g;
   };
 
   /* ------------------------------------------------------------------ SCP-106 */

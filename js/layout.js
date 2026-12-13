@@ -132,7 +132,7 @@ window.SCP = window.SCP || {};
     addDoor(get(4, 7), 'n', { big: true, checkpoint: true, level: 0 });
     addDoor(get(4, 15), 's', { big: true, checkpoint: true, level: 3 });
     addDoor(get(4, 15), 'n', { big: true, checkpoint: true, level: 0 });
-    addDoor(get(4, 23), 's', { big: true, checkpoint: true, level: 4 });
+    addDoor(get(4, 23), 's', { big: true, checkpoint: true, level: 5 });
     get(4, 7).special = { type: 'checkpoint', label: 'A' };
     get(4, 15).special = { type: 'checkpoint', label: 'B', tesla: true };
     get(4, 23).special = { type: 'gateB' };
@@ -227,9 +227,9 @@ window.SCP = window.SCP || {};
     place('EZ', 'room079', 3, true);
     place('EZ', 'cafeteria', 0, true);
     place('EZ', 'eleccenter', 3, true);
-    place('EZ', 'gateaentrance', 4, true);
+    place('EZ', 'gateaentrance', 5, true);
     place('EZ', 'offices', 3, true);
-    place('EZ', 'sroom', 0, true);
+    place('EZ', 'sroom', 4, true);
     place('EZ', 'toilets', 0, true);
     place('EZ', 'offices2', 0, true);
     place('EZ', 'servers3', 0, true);
@@ -268,62 +268,47 @@ window.SCP = window.SCP || {};
     return { seed: seedStr, cells, doors, get, start: { c: 4, r: 0 } };
   }
 
-  S.checkSolvable = function (L) {
-    const cardAt = {
-      storage: 1, archive: 1, office2: 2, testroom: 2, server: 3,
-      office4: 4, offices: 4, nuke: 5
-    };
-    let have = 0;
-    for (let pass = 0; pass < 8; pass++) {
-      const seen = new Set();
-      const q = [[4, 0]];
-      seen.add(S.key(4, 0));
-      let gained = false, reachedGate = false, powered = false;
-      while (q.length) {
-        const [c, r] = q.shift();
-        const cell = L.get(c, r);
-        if (!cell) continue;
-        if (cell.special && cardAt[cell.special.type]) {
-          const lvl = cardAt[cell.special.type];
-          if (lvl > have) { have = lvl; gained = true; }
-        }
-        if (cell.special && cell.special.type === 'gateB') reachedGate = true;
-        if (cell.special && cell.special.type === 'eleccenter') powered = true;
-        for (const d in S.DIRS) {
-          if (!cell.open[d]) continue;
-          const door = cell.doors[d];
-          if (door && door.level > have && !(door.c === 4 && door.r === 0)) continue;
-          const dd = S.DIRS[d];
-          const k = S.key(c + dd.dc, r + dd.dr);
-          if (!seen.has(k) && L.get(c + dd.dc, r + dd.dr)) {
-            seen.add(k);
-            q.push([c + dd.dc, r + dd.dr]);
-          }
-        }
-      }
-      if (reachedGate && have >= 4 && powered) return true;
-      if (!gained) return false;
-    }
-    return false;
+  // These stages are backed by actual guaranteed pickups and both exit rooms.
+  const PROGRESSION_ROOMS = [
+    ['storage',0],['testroom',1],['server',2],['chamber106',2],
+    ['office4',3],['eleccenter',3],['room079',3],['sroom',4],['gateaentrance',5],['gateB',5]
+  ];
+  S.PROGRESSION_ROOMS=Object.freeze(PROGRESSION_ROOMS.map(Object.freeze));
+  S.checkSolvable=function(L){
+    const rooms=new Map(Array.from(L.cells.values()).filter(c=>c.special).map(c=>[c.special.type,c]));
+    return PROGRESSION_ROOMS.every(([name,key])=>S.findPath(L,L.get(4,0),rooms.get(name),d=>d.level<=key));
   };
-
-  S.genLayout = function (seedStr) {
-    for (let i = 0; i < 30; i++) {
-      const L = genOnce(seedStr + (i ? '#' + i : ''));
-      if (S.checkSolvable(L)) return L;
+  S.genLayout=function(seed){
+    for(let i=0;i<30;i++){
+      const L=genOnce(seed+(i?'#'+i:''));
+      if(S.checkSolvable(L)) { L.originalSeed=seed; return L; }
     }
-    return genOnce(seedStr + '#fallback');
+    // Repair only non-checkpoint route blockers; never reduce the zone or B-gate tier.
+    const L=genOnce(seed+'#fallback');
+    const rooms=new Map(Array.from(L.cells.values()).filter(c=>c.special).map(c=>[c.special.type,c]));
+    for(const [name,key] of PROGRESSION_ROOMS){
+      const path=S.findPath(L,L.get(4,0),rooms.get(name),d=>!d.checkpoint||d.level<=key);
+      if(!path) throw new Error('地图无有效必经路线：'+name);
+      for(let i=1;i<path.length;i++){
+        const p=path[i-1],c=path[i];
+        const dir=Object.keys(S.DIRS).find(k=>p.c+S.DIRS[k].dc===c.c&&p.r+S.DIRS[k].dr===c.r);
+        const d=p.doors[dir];if(d&&!d.checkpoint&&d.level>key)d.level=key;
+      }
+    }
+    if(!S.checkSolvable(L)) throw new Error('地图校验失败');
+    L.originalSeed=seed;return L;
   };
 
   S.findPath = function (L, from, to, passFn) {
+    if (!from||!to) return null;
     const startK = S.key(from.c, from.r);
     const goalK = S.key(to.c, to.r);
     if (startK === goalK) return [from];
     const prev = new Map();
     const q = [from];
     prev.set(startK, null);
-    while (q.length) {
-      const cur = q.shift();
+    for(let head=0;head<q.length;head++) {
+      const cur = q[head];
       for (const d in S.DIRS) {
         if (!cur.open[d]) continue;
         const door = cur.doors[d];

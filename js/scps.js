@@ -10,13 +10,8 @@ window.SCP = window.SCP || {};
     A.tone({ wave: 'sine', f0: 180, f1: 120, vol: 0.12, dur: 0.5 });
     A.tone({ wave: 'triangle', f0: 90, vol: 0.1, dur: 0.7, delay: 0.1 });
   };
-  A.roar939 = function () {
-    A.burst({ f0: 420, f1: 90, q: 1.2, vol: 0.32, dur: 0.9, type: 'lowpass' });
-    A.tone({ wave: 'sawtooth', f0: 260, f1: 120, vol: 0.14, dur: 0.8 });
-  };
-  A.whisper939 = function () {
-    A.burst({ f0: 1400, f1: 700, q: 4, vol: 0.07, dur: 1.4, type: 'bandpass' });
-  };
+  A.roar939 = (x,z) => A.sample('breach',.5,x,z);
+  A.whisper939 = (x,z) => A.sample('whistle',.22,x,z);
   A.scream1048 = function () {
     for (let i = 0; i < 4; i++)
       A.tone({ wave: 'square', f0: 2400 + i * 400, f1: 3200, vol: 0.12, dur: 1.2, delay: i * 0.05 });
@@ -76,10 +71,10 @@ window.SCP = window.SCP || {};
       const dx = x - G.player.x, dz = z - G.player.z;
       const d = Math.hypot(dx, dz);
       if (d > 26) return false;
-      if (!S.losClear(L, G.player.x, G.player.z, x, z, 0.25)) return false;
+      if (!G.canSeePoint(x,z)) return false;
       G.camera.updateMatrixWorld();
       const v = new THREE.Vector3(x, y || 1.0, z).project(G.camera);
-      return v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1;
+      return v.z >= -1 && v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1;
     }
     function spot(x, z, min, max) {
       for (let i = 0; i < 60; i++) {
@@ -103,8 +98,8 @@ window.SCP = window.SCP || {};
     }
     function walkAnim(e, t, amp) {
       const u = e.mesh.userData;
-      if (!u || !u.legL) return;
-      const sw = Math.sin(t * 6) * (amp || 0.3);
+      if (!u || !u.legL || !u.legR || !u.armL || !u.armR) return;
+      const sw = Math.sin(t * 6) * amp;
       u.legL.rotation.x = sw; u.legR.rotation.x = -sw;
       u.armL.rotation.x = sw * 0.6; u.armR.rotation.x = -sw * 0.6;
     }
@@ -182,32 +177,30 @@ window.SCP = window.SCP || {};
           m.visible = true;
           e.t += dt; e.cool -= dt; e.warn -= dt;
           const d = dist2(e.x, e.z, G.player.x, G.player.z);
-          const sprinting = G.keys['ShiftLeft'] && (G.keys['KeyW'] || G.keys['KeyA'] || G.keys['KeyS'] || G.keys['KeyD']);
-          const hearing = sprinting ? 26 : ((G.keys['KeyW'] || G.keys['KeyA'] || G.keys['KeyS'] || G.keys['KeyD']) ? 13 : 4.5);
-          if (e.state !== 'chase' && d < hearing) {
-            e.state = 'chase';
-            e.target = { x: G.player.x, z: G.player.z };
-            A.roar939();
-            if (e.warn <= 0) { e.warn = 25; G.subtitle('（有什么东西在黑暗中回应了你的脚步声）'); }
-            EXTRA.p939.forEach(function (o) { if (o !== e) { o.state = 'chase'; o.target = { x: G.player.x, z: G.player.z }; } });
-          }
-          if (e.state === 'chase') {
-            if (e.cool <= 0) { e.cool = 0.6; e.target = { x: G.player.x, z: G.player.z }; }
-            const moved = stepToward(e, e.target.x, e.target.z, e.speed * (game.keter ? 1.1 : 1), dt, 0.4);
-            walkAnim(e, e.t, moved > 0.001 ? 0.5 : 0.05);
-            face(m, e.x, e.z, e.target.x, e.target.z);
-            if (dist2(e.x, e.z, e.target.x, e.target.z) < 1.0 && d > 22) e.state = 'patrol';
-            if (d < 1.2 && !G.god && !G.notarget) { A.roar939(); G.die('d939'); }
-          } else {
-            if (dist2(e.x, e.z, e.home.x, e.home.z) > 1.2) {
-              const moved = stepToward(e, e.home.x, e.home.z, 1.1, dt, 0.4);
-              walkAnim(e, e.t, moved > 0.001 ? 0.25 : 0);
-            } else {
-              walkAnim(e, e.t, 0);
-              if (rng.chance(dt * 0.03)) A.whisper939();
+          const heard=S.nav.soundRange(G.playerMotion);
+          const lure=W.pickups.find(p=>p.id==='meat'&&!p.taken&&p.area==='facility'&&dist2(e.x,e.z,p.x,p.z)<12&&S.losClear(L,e.x,e.z,p.x,p.z,.7));
+          const audible=heard>0&&d<heard&&(e.hearCheck=(e.hearCheck||0)-dt, e.hearCheck<=0?(e.hearCheck=.22,e.audibleRoute=(S.findPath(L,cellOf(e.x,e.z),cellOf(G.player.x,G.player.z),S.nav.passOpen)?.length||99)<=4):e.audibleRoute);
+          if(lure){
+            e.target={x:lure.x,z:lure.z}; e.lastHeardTTL=4; e.state='investigate';
+            if(dist2(e.x,e.z,lure.x,lure.z)<1.1){lure.taken=true;lure.sprite.visible=false;e.target=null;e.lastHeardTTL=0;}
+          }else if(audible){
+            if(e.state!=='chase'){
+              A.roar939(e.x,e.z);
+              if(e.warn<=0){e.warn=18;G.subtitle('（黑暗中有什么在模仿你的节奏）');}
             }
-            m.position.set(e.x, 0, e.z);
+            e.state='chase';e.target={x:G.player.x,z:G.player.z};e.lastHeardTTL=4.8;
+          }else if(e.target){
+            e.lastHeardTTL-=dt;
+            if(e.lastHeardTTL<=0 || dist2(e.x,e.z,e.target.x,e.target.z)<0.8){e.target=null;e.state='patrol';}
+            else e.state='investigate';
           }
+          const target=e.target||e.home;
+          const moving=dist2(e.x,e.z,target.x,target.z)>.7;
+          const waypoint=moving?S.nav.roomWaypoint(G,e,target.x,target.z,dt,S.nav.passOpen):null;
+          const moved=waypoint?stepToward(e,waypoint.x,waypoint.z,e.state==='chase'?e.speed*(G.keter?1.12:1):e.state==='investigate'?2.5:1.3,dt,.39):0;
+          walkAnim(e,e.t,moved>0.002?.46:0);
+          face(m,e.x,e.z,target.x,target.z);
+          if(d<1.18&&G.canSeePoint(e.x,e.z)&&!G.god&&!G.notarget){A.roar939(e.x,e.z);G.die('d939');}
         };
       }
     }

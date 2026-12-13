@@ -221,26 +221,7 @@ window.SCP = window.SCP || {};
       noise(x, 256, 256, 0.1, 1600);
       T.skin173 = tex(c);
     }
-    {
-      const [c, x] = cv(256, 256);
-      x.fillStyle = '#8a7f6a'; x.fillRect(0, 0, 256, 256);
-      for (let i = 0; i < 200; i++) {
-        const sh = 100 + Math.random() * 70;
-        x.fillStyle = 'rgba(' + sh + ',' + (sh * 0.9 | 0) + ',' + (sh * 0.7 | 0) + ',' + (0.25 + Math.random() * 0.4) + ')';
-        x.beginPath();
-        x.ellipse(Math.random() * 256, Math.random() * 256, 4 + Math.random() * 14, 4 + Math.random() * 14, Math.random() * 3, 0, 7);
-        x.fill();
-      }
-      x.fillStyle = '#1c1410';
-      x.beginPath(); x.ellipse(86, 104, 24, 30, 0, 0, 7); x.fill();
-      x.beginPath(); x.ellipse(170, 104, 24, 30, 0, 0, 7); x.fill();
-      x.fillStyle = '#5c3a24';
-      x.beginPath(); x.ellipse(128, 190, 52, 26, 0, 0, Math.PI); x.fill();
-      x.fillStyle = '#2a1a10';
-      x.beginPath(); x.ellipse(128, 196, 40, 16, 0, 0, Math.PI); x.fill();
-      noise(x, 256, 256, 0.09, 900);
-      T.face173 = tex(c);
-    }
+
     {
       const [c, x] = cv(256, 256);
       x.fillStyle = '#181a16'; x.fillRect(0, 0, 256, 256);

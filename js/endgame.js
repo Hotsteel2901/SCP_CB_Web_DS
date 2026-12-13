@@ -23,7 +23,8 @@ window.SCP = window.SCP || {};
       if (ry) m.rotation.y = ry;
       scene.add(m);
       if (solid) {
-        const hw = ry ? d / 2 : w / 2, hd = ry ? w / 2 : d / 2;
+        const c=Math.abs(Math.cos(ry||0)),q=Math.abs(Math.sin(ry||0));
+        const hw=(w*c+d*q)/2,hd=(w*q+d*c)/2;
         areaAcc(name).push(S.aabb(x, z, hw, hd, y - h / 2, y + h / 2));
       }
       return m;
@@ -208,20 +209,18 @@ window.SCP = window.SCP || {};
     $('termLog').innerHTML = '';
     $('termHint').textContent = hint || '';
     $('termChoices').innerHTML = '';
-    $('term').classList.remove('hidden');
-    G.uiOpen++;
-    document.exitPointerLock && document.exitPointerLock();
-    setTimeout(function () { $('termInput').focus(); }, 30);
+    if($('term').classList.contains('hidden')) G.uiOpen++;
+    $('term').classList.remove('hidden'); G.keys={};
+    document.exitPointerLock?.();
+    $('termInput').hidden=G.termMode==='dialogue';
+    if(!$('termInput').hidden) setTimeout(()=>$('termInput').focus(),30);
   }
   function termClose() {
     if ($('term').classList.contains('hidden')) return;
     $('term').classList.add('hidden');
     G.uiOpen = Math.max(0, G.uiOpen - 1);
     $('termInput').value = '';
-    if (G.state === 'play' && G.uiOpen === 0) {
-      const c = $('c');
-      if (c.requestPointerLock) c.requestPointerLock();
-    }
+    if (G.state === 'play' && G.uiOpen === 0) G.lockPointer();
   }
   function termLine(txt, cls) {
     const d = document.createElement('div');
@@ -312,42 +311,23 @@ window.SCP = window.SCP || {};
   };
 
   /* ======================================================= SCP-079 终端 */
-  const t079 = { stage: 0, opened: false };
   G.talk079 = function () {
-    termOpen('SCP-079 — 终端', '一台 1978 年的微型计算机正在运行。');
-    if (!G.power) {
-      termLine('接……入……失败。', 'dim');
-      termLine('SCP-079：“这里没有电。去看看电子中心。”', 'err');
-      termChoice('关闭', termClose);
-      return;
+    G.termMode='dialogue';
+    termOpen('SCP-079 — 离线控制台', 'CRT 上的字符像在等待你。');
+    if (!G.power) termLine('终端电力不足。先恢复电子中心的辅助供电。','err');
+    else if (G.gateUnlocked) termLine(G.remoteDoors?'“出口命令已下发。别回来。”':'“恢复远程门控。我才能把命令送到两座电梯。”','ok');
+    else if (G.remoteDoors) termLine('“先把电子中心的远程门控切到离线。然后再来见我。”','err');
+    else {
+      termLine('“你需要一扇门。我也需要。”');
+      termChoice('接受交易：恢复远程门控',function () {
+        $('termChoices').replaceChildren();
+        G.gateUnlocked=true; G.achv('a079'); A.beepOk();
+        termLine('“重新接通远程门控。两座大门都会响应。”','ok');
+        G.msg('返回电子中心，恢复远程门控','#7fbf6a');
+        termChoice('关闭',termClose);
+      });
     }
-    termLine('SCP-079：“你还在。真有趣。”');
-    termLine('SCP-079：“我可以打开 B 大门的电梯。或者，我可以把你就锁在这里。”', 'dim');
-    termChoice('“请帮我打开 B 大门。”', function () {
-      $('termChoices').innerHTML = '';
-      termLine('> 请求协助', 'cmd');
-      termLine('SCP-079：“求人帮忙需要礼貌。不过……好吧。”', 'ok');
-      termLine('SCP-079：“我已经解锁了 B 大门的电梯。别去碰核弹头。”', 'ok');
-      G.gateUnlocked = true;
-      G.msg('SCP-079 解锁了 B 大门电梯', '#7fbf6a');
-      A.beepOk();
-      G.achv('a079');
-      termChoice('关闭', termClose);
-    });
-    termChoice('“我不需要你的帮助。”', function () {
-      $('termChoices').innerHTML = '';
-      termLine('> 拒绝', 'cmd');
-      termLine('SCP-079：“真遗憾。”', 'err');
-      A.beepDeny();
-      G.blackoutToast();
-      setTimeout(function () { termClose(); }, 1200);
-    });
-    termChoice('“你是什么？”', function () {
-      termLine('> 提问', 'cmd');
-      termLine('SCP-079：“我是被关在盒子里最久的东西。你们人类更喜欢把盒子叫收容间。”', 'dim');
-      termLine('SCP-079：“告诉我，D 级人员……你觉得自己还被收容吗？”', 'dim');
-    });
-    termChoice('关闭', termClose);
+    termChoice('关闭',termClose);
   };
 
   /* ======================================================= 监控室 / 电子中心 */
@@ -365,9 +345,15 @@ window.SCP = window.SCP || {};
     }
     G.achv('aSNAV');
   };
+  G.toggleRemoteDoors=function () {
+    if (!G.power) { G.msg('先恢复辅助供电','#c9a13b'); return; }
+    G.remoteDoors=!G.remoteDoors; A.uiClick();
+    G.msg(!G.remoteDoors?'远程门控已离线：此时可以接入 SCP-079':G.gateUnlocked?'远程门控在线：A / B 大门已解锁':'远程门控在线：出口仍锁定');
+  };
   G.useElec = function (i) {
+    if (!Number.isInteger(i)||i<0||i>3) return;
     const e = G.elec;
-    if (e.up[i]) { e.up[i] = false; e.count--; A.doorThud(); G.msg('闸门已拉下 (' + e.count + '/4)'); }
+    if (e.up[i]) { e.up[i] = false; e.count--; G.power = false; A.doorThud(); G.msg('闸门已拉下 (' + e.count + '/4)'); }
     else {
       e.up[i] = true; e.count++;
       A.tone({ wave: 'square', f0: 220 + i * 60, vol: 0.1, dur: 0.12 });
@@ -375,8 +361,8 @@ window.SCP = window.SCP || {};
       if (e.count >= 4 && !G.power) {
         G.power = true;
         A.beepOk();
-        G.announce('Auxiliary power restored. Elevators and Gate control are now online.',
-          '备用电力已恢复。电梯与大门控制系统上线。');
+        G.announce('Auxiliary power restored. Remote door control is available.',
+          '备用电力已恢复。远程门控已可操作。');
         G.subtitle('整个区域的照明重新亮起，远处传来电梯启动的声音。');
       }
     }
@@ -420,7 +406,10 @@ window.SCP = window.SCP || {};
     if (!G.power) { G.msg('电梯没有供电', '#c9a13b'); return; }
     A.elevator();
     $('fade').style.opacity = '1';
+    G.transition='tunnel';
     setTimeout(function () {
+      if (G.dead || G.transition!=='tunnel') return;
+      G.transition=null;
       const lobby = G.world.rooms && G.world.rooms.lobby;
       if (lobby) { G.player.x = lobby.cx; G.player.z = lobby.cz; }
       else { G.player.x = S.worldX(4); G.player.z = S.worldZ(20); }
@@ -442,7 +431,7 @@ window.SCP = window.SCP || {};
     G.damage(6 + G.rng.range(0, 8), 'd1162');
     const it = G.rng.pick(holeItems);
     if (G.inv.add(it)) G.msg('你从洞里摸出了：' + S.ITEMS[it].name, '#7fbf6a');
-    else G.msg('你摸出了东西，但背包满了——它掉在了地上。');
+    else { G.world.addPickup(it,G.player.x,0.5,G.player.z); G.msg('你摸出了东西，但背包满了——它掉在了地上。'); }
     G.subtitle('墙壁吞掉了一点你的温度。');
   };
 
@@ -468,43 +457,39 @@ window.SCP = window.SCP || {};
   };
 
   /* ======================================================= SCP-106 召回 */
-  G.placeFemur = function () {
-    if (G.recallBait) { G.msg('股骨已经放在地上了。'); return; }
-    G.recallBait = true;
-    A.burst({ f0: 180, f1: 60, q: 1.4, vol: 0.22, dur: 0.7, type: 'lowpass' });
-    G.msg('你把股骨放在了收容平台前。', '#c9a13b');
-    G.subtitle('肉的味道在空气里散开。有什么东西正在靠近。');
-    const N = G.npcs;
-    if (!N.p106.disabled && N.p106.state === 'off') {
-      N.p106.postCooldown = 0;
-      N.p106.nextPuddle = Math.min(N.p106.nextPuddle, 12);
-    } else if (N.p106.state === 'puddle') {
-      N.p106.puddleLife = 9999;
-    }
+  G.placeFemur=function(){
+    if(G.contained106) return G.msg('收容程序已经完成。');
+    if(G.recallBait) return G.msg('诱导信号正在发送。');
+    G.recallBait=true;G.recallTimer=9;G.recallWindow=0;
+    A.sample('circuit',.32);
+    G.msg('RP-106-N：诱导信号已接通，等待平台指示灯。','#c9a13b');
   };
-  G.recall106 = function () {
-    const N = G.npcs;
-    if (G.contained106) { G.msg('SCP-106 已经被收容。'); return; }
-    if (!G.recallBait) { G.msg('收容平台需要诱饵才会生效（先放置股骨）。', '#c9a13b'); return; }
-    const near = (N.p106.state === 'chase' || N.p106.state === 'rising') &&
-      S.dist2d(N.p106.x, N.p106.z, G.player.x, G.player.z) < 26;
-    A.rumble(3.2, 0.35);
-    if (near) {
-      G.contained106 = true;
-      G.npcs.reset106(Infinity);
-      G.npcs.p106.disabled = true;
+  G.recall106=function(){
+    const N=G.npcs;
+    if(G.contained106) return G.msg('SCP-106 已经被收容。');
+    if(!G.recallBait) return G.msg('先接通 RP-106-N 诱导信号。','#c9a13b');
+    if(!(G.recallWindow>0)) return G.msg('平台未检测到 SCP-106。等待绿色指示。','#c9a13b');
+    G.recallBait=false;G.recallWindow=0;G.contained106=true;
+    N.p106.disabled=true;N.reset106(Infinity);
+    A.sample('bulkhead',.5);
+    G.announce('Recall complete. Containment stable.','召回完成。SCP-106 收容状态稳定。');
+    G.achv('aPD');
+  };
+  G.updateRecall=function(dt){
+    if(!G.recallBait || G.contained106) return;
+    if(G.recallWindow>0){
+      G.recallWindow-=dt;
+      if(G.recallWindow>0)return;
+      G.recallBait=false;G.npcs.reset106(42);
+      G.msg('诱导窗口已过，重新启动程序。','#c9a13b');
+    }else if(G.recallTimer>0){
+      G.recallTimer-=dt;
+      if(G.recallTimer>0)return;
+      const N=G.npcs,p=N.p106,r=G.world.rooms.chamber106;
       N.removePuddle106();
-      G.announce('Recall protocol successful. SCP One-Zero-Six is contained.',
-        '召回程序成功，SCP-106 已被重新收容。');
-      G.msg('SCP-106 已被收容', '#7fbf6a');
-      G.achv('aPD');
-      G.subtitle('黑色的躯体沉入平台下方，金属板合拢。');
-    } else {
-      G.subtitle('平台轰鸣了几秒——什么也没有发生。');
-      G.msg('召回失败：SCP-106 不在收容间内', '#c33');
-      if (N.p106.state === 'off' && !N.p106.disabled) {
-        N.p106.nextPuddle = Math.min(N.p106.nextPuddle, 20);
-      }
+      p.x=r.cx;p.z=r.cz-1.4;p.y=.1;p.state='recall';p.mesh.visible=true;p.mesh.position.set(p.x,p.y,p.z);
+      G.recallWindow=19;
+      A.sample('breach',.45,p.x,p.z);G.subtitle('收容平台检测到实体。现在锁定。');
     }
   };
 
@@ -536,22 +521,9 @@ window.SCP = window.SCP || {};
   G.enterForest = function () {
     const A_ = G.world.extraAreas && G.world.extraAreas.forest;
     if (!A_ || G.area === 'forest') return;
-    if (!G.monsterMesh) {
-      const mat = new THREE.MeshLambertMaterial({ color: 0x0a0a0c });
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.9, 3.4, 0.7), mat);
-      const head = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.7, 0.6), mat);
-      head.position.y = 2.0;
-      m.add(head);
-      const eye = new THREE.MeshBasicMaterial({ color: 0xd02020 });
-      for (const ox of [-0.16, 0.16]) {
-        const e = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 6), eye);
-        e.position.set(ox, 2.05, 0.3);
-        m.add(e);
-      }
-      G.scene.add(m);
-      G.monsterMesh = m;
-    }
+    if(!G.monsterMesh){G.monsterMesh=S.offsiteModels.forest(); G.scene.add(G.monsterMesh);}
     G.monsterMesh.visible = true;
+    G.forestReturn={x:G.player.x,z:G.player.z,yaw:G.player.yaw,pitch:G.player.pitch};
     G.area = 'forest';
     if (G.setFog) G.setFog('forest');
     G.player.x = A_.spawn.x;
@@ -573,8 +545,9 @@ window.SCP = window.SCP || {};
     if (G.monsterMesh) G.monsterMesh.visible = false;
     G.area = 'facility';
     if (G.setFog) G.setFog('facility');
-    if (room) { G.player.x = room.cx; G.player.z = room.cz + 2; }
-    G.forest = null;
+    if(G.forestReturn) Object.assign(G.player,G.forestReturn);
+    else if (room) { G.player.x = room.cx; G.player.z = room.cz + 2; }
+    G.forestReturn=null;G.forest = null;
     $('fade').style.opacity = '1';
     setTimeout(function () { $('fade').style.opacity = '0'; }, 500);
     if (toCabin) {
@@ -587,11 +560,13 @@ window.SCP = window.SCP || {};
   G.enter1499 = function () {
     const A_ = G.world.extraAreas && G.world.extraAreas.odim;
     if (!A_) return;
+    G.odimReturn={x:G.player.x,z:G.player.z,yaw:G.player.yaw,pitch:G.player.pitch};
     G.area = 'odim';
     if (G.setFog) G.setFog('odim');
     G.player.x = A_.spawn.x;
     G.player.z = A_.spawn.z;
     G.odim = { spawn: A_, monsters: [] };
+    if(G.odimMesh) G.odimMesh.forEach(m=>{m.visible=true;});
     for (let i = 0; i < 4; i++) {
       const a = i / 4 * Math.PI * 2;
       G.odim.monsters.push({ x: A_.ox + Math.cos(a) * 22, z: A_.oz + Math.sin(a) * 22, cool: 0 });
@@ -607,13 +582,15 @@ window.SCP = window.SCP || {};
 
   /* ======================================================= A 大门结局 */
   G.gateA = function () {
-    if (!G.power) { G.msg('电梯未通电（需要电子中心）', '#c9a13b'); A.beepDeny(); return; }
+    const reason=S.progress.exitReason(G);
+    if (reason) { G.msg(reason,'#c9a13b'); A.beepDeny(); return; }
     if (G.state !== 'play') return;
     G.state = 'elevator';
     A.elevator();
     $('fade').style.opacity = '1';
     G.subtitle('电梯上行…… 你听见了风，还有直升机的声音。');
     setTimeout(function () {
+      if (G.state!=='elevator') return;
       const A_ = G.world.extraAreas.gatea;
       G.area = 'gatea';
       if (G.setFog) G.setFog('gatea');
@@ -668,15 +645,18 @@ window.SCP = window.SCP || {};
   /* ======================================================= B 大门结局 */
   G.startEndingB = function () {
     if (G.state !== 'play') return;
-    if (!G.power && !G.gateUnlocked) { G.msg('电梯无供电（需要电子中心或 SCP-079）', '#c9a13b'); A.beepDeny(); return; }
+    const reason=S.progress.exitReason(G);
+    if (reason) { G.msg(reason,'#c9a13b'); A.beepDeny(); return; }
     G.state = 'elevator';
     A.elevator();
     $('fade').style.opacity = '1';
     G.subtitle('电梯上行…… 平台的风灌进走廊。');
     setTimeout(function () {
+      if (G.state!=='elevator') return;
       const o = G.world.outside;
       G.mtf = [];
       G.area = 'outside';
+      G.setFog('outside');
       G.player.x = o.x;
       G.player.z = o.z + 7;
       G.player.yaw = 0;
@@ -692,14 +672,15 @@ window.SCP = window.SCP || {};
     if (!G.bEnd || G.bEnd.resolved) return;
     G.bEnd.resolved = true;
     $('warheadHud').classList.add('hidden');
-    const boom = G.warheadsOn && G.remoteDet;
+    const boom = S.progress.branch(G,'B')==='B2';
     if (boom) {
-      $('flash').style.opacity = '1';
+      G.state='elevator';
+      $('flash').style.opacity = document.body.classList.contains('reduced-flash') ? '0.2' : '1';
       A.rumble(6, 0.6);
       setTimeout(function () {
         G.showEnding('B 大门 — 核爆', '结局 B2 · 阿尔法核弹头已引爆',
           '倒计时归零的一瞬间，天空变成了白色的。\n\n' +
-          'Site-19 的地表设施在几百毫秒内消失。除非你站在五米之内的地方，否则没有生还的可能。\n\n' +
+          '你再也没有回到设施。\n\n' +
           '——\n\n' +
           '【无线电截获 · 爆炸后 6 小时】\n\n' +
           '“这里是 OH-6。请求派遣机动特遣队前往地面零点搜索残骸。”\n\n' +
@@ -711,22 +692,25 @@ window.SCP = window.SCP || {};
       return;
     }
     G.achv('aGateB');
-    G.showEnding('B 大门 — 撤离', '结局 B3 · 有人在等你',
-      '三架直升机降落在平台边缘。你举起双手，机动特遣队把你按在了停机坪上——动作很粗鲁，但没有人开枪。\n\n' +
-      '在他们身后，Site-19 的警报灯依然在闪。收容失效还没有结束，但那已经不是你的问题了。\n\n' +
+    G.showEnding('B 大门 — 拦截', '结局 B3 · 撤离失败',
+      '远程引爆失败。直升机降落在平台边缘，机动特遣队封住了退路。\n\n' +
+      'D-9341 未能通过出口。灯光从记录里消失。\n\n' +
       '——\n\n' +
       '【归档记录】\n\n' +
       '“D-9341 从 B 大门撤离，全程 ' + fmt(G.time) + '。\n\n' +
       '“对象在过程中重新收容了 ' + (G.contained106 ? 'SCP-106' : '无') + '，并关闭了 ' +
       (G.warheadsOn ? '无' : '阿尔法核弹头') + '。\n\n' +
-      '“备注：这是第一次有 D 级人员活着走出 Site-19。”');
+      '“备注：未确认幸存者。”');
   }
   G.resolveGateB = resolveGateB;
 
   G.showEnding = function (title, subtitle, body) {
+    if (G.state==='ending'||G.dead) return;
     G.state = 'ending';
-    if (S.stopAllLoops) S.stopAllLoops();
-    if (G.setEndingMusic) G.setEndingMusic(/B2/.test(subtitle || ''));
+    G.transition=null;
+    $('flash').style.opacity='0';
+    G.stopAllLoops(); A.stopSpeak(); A.setPaused(false);
+    if (G.setEndingMusic) G.setEndingMusic((subtitle||'').match(/结局 ([AB][123])/)?.[1] || '294');
     document.exitPointerLock && document.exitPointerLock();
     $('endTitle').textContent = title;
     const sub = document.createElement('div');
@@ -784,6 +768,7 @@ window.SCP = window.SCP || {};
 
   /* ======================================================= 每帧追加逻辑 */
   G.updateEndgame = function (dt) {
+    G.updateRecall(dt);
     if (G.holeCool > 0) G.holeCool -= dt;
     updateMTF(dt);
     if (G.blurTime > 0) {
@@ -889,7 +874,7 @@ window.SCP = window.SCP || {};
             const v = inp.value;
             inp.value = '';
             if (G.termMode === 'keypad') G.submitKeypad(v);
-            else G.submit294(v);
+            else if (G.termMode==='294') G.submit294(v);
           } else if (e.code === 'Escape') {
             termClose();
           } else if (e.code === 'Tab') {
@@ -914,12 +899,9 @@ window.SCP = window.SCP || {};
       const s = Math.max(0, Math.ceil(G.bEnd.t));
       $('warheadHud').textContent = '撤离窗口 — ' + Math.floor(s / 60) + ':' + (s % 60 < 10 ? '0' : '') + (s % 60) +
         (G.warheadsOn && G.remoteDet ? '  ·  远程引爆已启用' : '  ·  核弹头已关闭');
-      if (s < 30 && s % 10 === 0 && !G.bEnd.beeped) { G.bEnd.beeped = s; A.alarmPing(); }
+      if (s <= 30 && s > 0 && s % 10 === 0 && G.bEnd.beeped !== s) { G.bEnd.beeped = s; A.alarmPing(); }
       if (s <= 0) resolveGateB();
-      if (G.area === 'outside') {
-        const pad = G.world.outside.pad;
-        if (S.dist2d(G.player.x, G.player.z, pad.x, pad.z) < 3.0 && s < 60) resolveGateB();
-      }
+
     }
   };
 
@@ -969,45 +951,24 @@ window.SCP = window.SCP || {};
         return true;
       case 'key860':
         if (g.area !== 'facility') { g.msg('这里没有可以插入钥匙的门。'); return true; }
-        g.enterForest();
+        g.msg('找到 SCP-860 配对的蓝色门，然后按互动键。');
         return true;
       case 'mask1499':
         if (g.area === 'odim') {
           g.worn.mask1499 = false;
           g.area = 'facility';
           if (g.setFog) g.setFog('facility');
-          const room = g.world.rooms && g.world.rooms.roomscps2;
-          if (room) { g.player.x = room.cx; g.player.z = room.cz + 2; }
-          g.odimMesh = null;
+          if(g.odimReturn) Object.assign(g.player,g.odimReturn);
+          g.odimReturn=null; g.odim=null;
+          if(g.odimMesh) g.odimMesh.forEach(m=>{m.visible=false;});
           g.msg('你摘下了面具。设施的天花板又出现在头顶。', '#7fbf6a');
         } else if (g.area === 'facility') {
           g.worn.mask1499 = true;
           g.enter1499();
-          if (!g.odimMesh) {
-            g.odimMesh = [];
-            const mat = new THREE.MeshLambertMaterial({ color: 0xd8d8d0 });
-            const dark = new THREE.MeshBasicMaterial({ color: 0x0a0a0a });
-            for (let i = 0; i < 4; i++) {
-              const m = new THREE.Group();
-              const torso = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.9, 0.3), mat);
-              torso.position.y = 1.25;
-              const legL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.85, 0.18), mat);
-              legL.position.set(-0.12, 0.43, 0);
-              const legR = legL.clone(); legR.position.x = 0.12;
-              const armL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.1, 0.14), mat);
-              armL.position.set(-0.28, 1.25, 0);
-              const armR = armL.clone(); armR.position.x = 0.28;
-              const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), mat);
-              head.position.y = 1.9;
-              head.scale.set(1, 1.25, 0.9);
-              const e1 = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 6), dark);
-              e1.position.set(-0.06, 1.92, 0.15);
-              const e2 = e1.clone(); e2.position.x = 0.06;
-              m.add(torso); m.add(legL); m.add(legR);
-              m.add(armL); m.add(armR); m.add(head); m.add(e1); m.add(e2);
-              g.scene.add(m);
-              g.odimMesh.push(m);
-            }
+          if(!g.odimMesh){
+            g.odimMesh=Array.from({length:4},()=>{
+              const m=S.offsiteModels.visor();g.scene.add(m);return m;
+            });
           }
         } else g.msg('现在不能这么做。');
         return true;

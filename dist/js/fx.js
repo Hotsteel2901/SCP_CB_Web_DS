@@ -6,6 +6,11 @@ window.SCP = window.SCP || {};
   const FX = {};
   S.fx = FX;
 
+  FX.prefs=function(key,value){
+    try { if(value===undefined) return localStorage.getItem('scpcb.r4.settings.'+key);
+      localStorage.setItem('scpcb.r4.settings.'+key,String(value));
+    } catch (_) { return null; }
+  };
   const IS_TOUCH = (function () {
     try { return matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window; } catch (e) { return false; }
   })();
@@ -63,14 +68,15 @@ window.SCP = window.SCP || {};
   /* 标准材质工厂：自动补 normalMap / roughness，兼容性优先 */
   FX.std = function (opts) {
     const o = Object.assign({ roughness: 0.82, metalness: 0.06 }, opts || {});
-    if (o.map && !o.normalMap && o.normalStrength !== 0) {
+    if (FX.quality!=='low' && o.map && !o.normalMap && o.normalStrength !== 0) {
       try {
-        const key = '__nm_' + (o.map.uuid || o.map.id);
+        const key = '__nm_' + (o.map.uuid || o.map.id) + '_' + (o.normalStrength || 1);
         if (!FX[key]) FX[key] = FX.normalFrom(o.map.image, o.normalStrength || 1);
         o.normalMap = FX[key];
         o.normalScale = new THREE.Vector2(o.normalScale2 || 0.55, o.normalScale2 || 0.55);
       } catch (e) { /* canvas 不可用则忽略 */ }
     }
+    delete o.normalStrength; delete o.normalScale2;
     if (o.envMapIntensity === undefined) o.envMapIntensity = 0.28;
     return new THREE.MeshStandardMaterial(o);
   };
@@ -93,6 +99,7 @@ window.SCP = window.SCP || {};
 
   /* ---------------------------------------------------------------- 环境反射 */
   FX.initEnvironment = function (renderer, scene) {
+    if(FX.quality==='low') return;
     try {
       const pmrem = new THREE.PMREMGenerator(renderer);
       pmrem.compileCubemapShader();
@@ -183,12 +190,15 @@ window.SCP = window.SCP || {};
   };
 
   /* ---------------------------------------------------------------- 画质分级 / 动态分辨率 */
-  FX.quality = IS_TOUCH ? (FX.lowPower ? 'low' : 'medium') : 'high';
+  const prefQuality=FX.prefs('quality');
+  FX.quality = ['low','medium','high'].includes(prefQuality)?prefQuality:IS_TOUCH?(FX.lowPower?'low':'medium'):'high';
   FX.scale = 1;
   FX.minScale = IS_TOUCH ? 0.55 : 0.7;
 
   FX.applyQuality = function (renderer, camera, scene, q) {
-    FX.quality = q;
+    FX.quality=q;
+    FX.maxScale={low:0.72,medium:0.9,high:1}[q]||1;
+    FX.minScale=q==='low'?0.5:IS_TOUCH?0.55:0.65;
     if (q === 'low') {
       FX.scale = 0.72;
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.2) * FX.scale);
@@ -214,15 +224,15 @@ window.SCP = window.SCP || {};
     FX._t = 0;
     if (FX._fps < 42 && FX.scale > FX.minScale) {
       FX.scale = Math.max(FX.minScale, FX.scale - 0.1);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2) * FX.scale);
+      renderer.setPixelRatio(FX.dpr() * FX.scale);
       if (camera) { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
-    } else if (FX._fps > 58 && FX.scale < 1 && !IS_TOUCH) {
-      FX.scale = Math.min(1, FX.scale + 0.05);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2) * FX.scale);
+    } else if (FX._fps > 58 && FX.scale < FX.maxScale) {
+      FX.scale = Math.min(FX.maxScale, FX.scale + 0.05);
+      renderer.setPixelRatio(FX.dpr() * FX.scale);
       if (camera) { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
     }
   };
 
   /* ---------------------------------------------------------------- 杂项 */
-  FX.dpr = function () { return Math.min(window.devicePixelRatio || 1, IS_TOUCH ? 1.5 : 2); };
+  FX.dpr = function () { return Math.min(window.devicePixelRatio || 1, {low:1.2,medium:1.5,high:2}[FX.quality]); };
 })(window.SCP);

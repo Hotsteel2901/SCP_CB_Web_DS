@@ -177,6 +177,20 @@ body.touch #hud .meter .lbl span:last-child{display:none}
   #touchHint{display:none}
 }
 ::-webkit-scrollbar{width:8px}::-webkit-scrollbar-thumb{background:#333}
+body.reduced-flash #flash{display:none}
+body.reduced-flash #grain,body.reduced-flash #scanlines{animation:none}
+.options{gap:16px;flex-wrap:wrap}
+.options label{font-size:12px;letter-spacing:.04em;color:#ccd9db}
+#launchNote,#saveNote{color:#edbe78}
+#menu{background:radial-gradient(ellipse at 72% 24%,#1a3034 0%,#090f13 46%,#03070a 82%)}
+#menu .panel{border:1px solid #466063;border-top:3px solid #d0a369;background:linear-gradient(120deg,rgba(20,33,36,.97),rgba(8,13,16,.97));box-shadow:0 22px 90px #000b}
+#menu h1{color:#e4e8e3;letter-spacing:.13em;font-weight:720}
+#menu .sub{color:#aecac8}
+#menu .help,#menu .credit{color:#9db1ae}
+#menu .btn:hover,#pause .btn:hover{border-color:#debb83;color:#f4e1bf}
+#menu .warnStripe{opacity:.58}
+@media(max-width:640px){#menu h1{font-size:clamp(23px,8vw,43px)}#menu .panel{max-height:94dvh;overflow:auto}#menu .help{font-size:11px}.options{gap:5px 12px}}
+.mobile-drop{position:absolute;right:2px;bottom:2px;font-size:9px;line-height:1;padding:3px;border:1px solid #687777;background:#172327;color:#dfebdf;border-radius:2px}
 </style>
 </head>
 <body>
@@ -212,27 +226,35 @@ body.touch #hud .meter .lbl span:last-child{display:none}
 <div id="menu" class="overlay">
   <div class="panel">
     <h1>SCP<span>：</span>收容失效</h1>
-    <div class="sub">SITE-19 · CONTAINMENT BREACH · WEB 同人重制</div>
+    <div class="sub">SECURE NETWORK / DEAD CIRCUIT R4 · 独立同人重制</div>
     <div class="warnStripe"></div>
     <div class="row">
       <label style="font-size:13px;color:#888">地图种子</label>
-      <input type="text" id="seedInput" placeholder="留空 = 随机">
+      <input type="text" id="seedInput" maxlength="128" placeholder="留空 = 随机">
       <label style="font-size:13px;color:#888">难度</label>
       <select id="diffInput">
-        <option value="std">标准</option>
+        <option value="safe">Safe · 随处存档</option>
+        <option value="euclid">Euclid · 终端存档</option>
         <option value="keter">Keter</option>
       </select>
       <button class="btn" id="startBtn">▶ 开始游戏</button>
+      <button class="btn hidden" id="loadBtn">读取存档</button>
+      <span id="launchNote" role="status"></span>
     </div>
     <div class="row" style="font-size:12px;color:#777">
       <label>鼠标灵敏度 <input type="range" id="sensInput" min="2" max="20" value="8"></label>
       <label>音量 <input type="range" id="volInput" min="0" max="100" value="80"></label>
     </div>
-    <div class="help">
+    <div class="row options">
+      <label>画质 <select id="qualityInput"><option value="low">低</option><option value="medium">中</option><option value="high">高</option></select></label>
+      <label>曝光 <input type="range" id="exposureInput" min="65" max="130" value="94"></label>
+      <label><input type="checkbox" id="reduceFlash">减少强闪</label>
+      <label><input type="checkbox" id="muteInput">静音</label>
+    </div><div class="help">
       你是 D-9341。今天是你参与 SCP-173 收容室例行清洁的日子——直到整个设施的大门开始失灵。<br>
-      <b>目标：</b>穿过轻收容区 → 重收容区 → 入口区，取得高级钥匙卡，恢复电子中心供电，然后从 <b>A 大门</b> 或 <b>B 大门</b> 撤离。<br><br>
-      <kbd>W A S D</kbd> 移动　<kbd>Shift</kbd> 冲刺　<kbd>Space</kbd> 主动眨眼　<kbd>E</kbd> 互动　<kbd>Tab</kbd> 背包　<kbd>Esc</kbd> 暂停（成就）　<kbd>F3</kbd> 控制台<br><br>
-      · 眨眼条耗尽会强制眨眼。<b>SCP-173 在你目光离开它的每一瞬间移动</b>；只要它处于你的视野方向内（哪怕隔着墙），它就无法动弹。<br>
+      <b>目标：</b>穿过轻收容区 → 重收容区 → 入口区，取得高级钥匙卡，恢复电子中心供电，然后与 SCP-079 交易，然后从 <b>A 大门</b> 或 <b>B 大门</b> 撤离。<br><br>
+      <kbd>W A S D</kbd> 移动　<kbd>Shift</kbd> 冲刺　<kbd>C</kbd> 静步　<kbd>L</kbd> 手电　<kbd>Space</kbd> 主动眨眼　<kbd>E</kbd> 互动　<kbd>Tab</kbd> 背包　<kbd>Esc</kbd> 暂停（成就）　<kbd>F3</kbd> 控制台<br><br>
+      · 眨眼条耗尽会强制眨眼。<b>SCP-173 在你目光离开它的每一瞬间移动</b>；只要它处于你的视野方向内且视线未被遮挡，它就无法动弹。<br>
       · <b>SCP-173 无法穿墙、也不会开门：关上身后的门就是安全的</b>。但当你远离后，它会转移到你附近某个视线不可及的封闭区域——别指望把它永远困住。Keter 难度下它偶尔会撞破普通门。<br>
       · <b>SCP-106</b> 会随机在设施地面留下黑色泥潭，踩上去它就会从泥里爬出来追你；被抓住会坠入口袋维度——找到正确的出口。它的收容间里可以执行召回协议，把它重新收容（A 大门结局会因此不同）。<br>
       · 不要注视 <b>SCP-096</b> 的脸。绝对不要。<br>
@@ -240,7 +262,7 @@ body.touch #hud .meter .lbl span:last-child{display:none}
       · <b>SCP-939 没有眼睛，靠声音捕猎</b>——奔跑会让你在 26 米外被听见。要不要用那块肉引开它们，是你的选择。<br>
       · <b>SCP-966</b> 只有戴上<b>夜视仪</b>才看得见；<b>SCP-049</b> 的触碰会在 40 秒内要你的命（SCP-500 可解）。<br>
       · <b>SCP-294</b>（餐厅）会分配你输入的任何液体。SCP-860 蓝钥匙与 SCP-1499 面具会把你带到别的地方。<br>
-      · 电子中心（入口区）的四个闸门必须全部推上，A / B 大门的电梯才会通电。<br>
+      · 电子中心（入口区）恢复供电后，关闭远程门控 → 找 SCP-079 → 恢复远程门控。<br>
       · 检查点大门可以关上，挡住身后的东西。特斯拉门放电前有预警声。
     </div>
     <div class="credit">同人重制 · 原作《SCP – Containment Breach》by Undertow Games (Regalis)<br>SCP 设定源自 SCP 基金会 Wiki（CC BY-SA 3.0）· 本作贴图/音效均为程序即时生成 · 建议 Chrome/Edge 桌面端游玩</div>
@@ -252,8 +274,9 @@ body.touch #hud .meter .lbl span:last-child{display:none}
 <div id="pause" class="overlay hidden">
   <div class="panel" style="text-align:center">
     <h1 style="font-size:22px">已暂停</h1>
-    <div class="sub" id="pauseSeed"></div>
+    <div class="sub" id="pauseSeed"></div><div class="sub" id="saveNote" role="status"></div>
     <div class="row"><button class="btn" id="resumeBtn">继续</button>
+    <button class="btn" id="saveBtn">保存</button><button class="btn" id="saveQuitBtn">保存并退出</button>
     <button class="btn" id="restartBtn">重开（同一地图）</button>
     <button class="btn danger" id="newMapBtn">新地图</button>
     <button class="btn" id="achvBtn">成就</button></div>
@@ -330,6 +353,9 @@ body.touch #hud .meter .lbl span:last-child{display:none}
 <script src="js/util.js"></script>
 <script src="js/fx.js"></script>
 <script src="js/models.js"></script>
+<script src="js/anomaly-models.js"></script>
+<script src="js/lighting.js"></script>
+<script src="js/soundbank.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/music.js"></script>
 <script src="js/textures.js"></script>
@@ -338,8 +364,12 @@ body.touch #hud .meter .lbl span:last-child{display:none}
 <script src="js/items.js"></script>
 <script src="js/content.js"></script>
 <script src="js/rooms.js"></script>
+<script src="js/intake.js"></script>
 <script src="js/map.js"></script>
+<script src="js/navigation.js"></script>
 <script src="js/npcs.js"></script>
+<script src="js/progression.js"></script>
+<script src="js/checkpoint.js"></script>
 <script src="js/game.js"></script>
 <script src="js/scps.js"></script>
 <script src="js/endgame.js"></script>

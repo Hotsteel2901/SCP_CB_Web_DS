@@ -45,8 +45,8 @@ window.SCP = window.SCP || {};
     consoleOpen: false, god: false, noclip: false, noclipSpeed: 12,
     notarget: false, infStamina: false, superman: false, wire: false,
     showFps: false, debugHud: false, fogOverride: null,
-    power: false, elec: { up: [false, false, false, false], count: 0 },
-    warheadsOn: true, remoteDet: false, contained106: false, recallBait: false,
+    power: false, remoteDoors: true, difficulty: 'safe', transition: null, elec: { up: [false, false, false, false], count: 0 },
+    warheadsOn: true, remoteDet: true, contained106: false, recallBait: false,
     tunnelCode: false, gateUnlocked: false, holeCool: 0, blurTime: 0,
     disease: null, stomach: null, stamEffect: null, blinkEffect: null,
     regent: 0, bEnd: null, gateAState: null, forest: null, odim: null,
@@ -89,6 +89,9 @@ window.SCP = window.SCP || {};
       G.renderer.setClearColor(ex.clear);
       G.hemi.color.setHex(ex.hemi); G.hemi.groundColor.setHex(ex.ground);
       G.hemi.intensity = ex.hi;
+    } else if (area === 'intake') {
+      G.scene.fog.color.setHex(0x0c171c); G.scene.fog.near=2;G.scene.fog.far=26;
+      G.renderer.setClearColor(0x0c171c);G.hemi.color.setHex(0x9cc6ce);G.hemi.groundColor.setHex(0x262f32);G.hemi.intensity=.41;
     } else if (area === 'pd') {
       G.scene.fog.color.setHex(0x150404);
       G.scene.fog.near = 1; G.scene.fog.far = 19;
@@ -106,7 +109,7 @@ window.SCP = window.SCP || {};
       G.scene.fog.near = 2; G.scene.fog.far = 27;
       G.renderer.setClearColor(0x000000);
       G.hemi.color.setHex(0x9aa5b5); G.hemi.groundColor.setHex(0x20232a);
-      G.hemi.intensity = G.lightsOut > 0 ? 0.05 : 0.19;
+      G.hemi.intensity = G.lightsOut > 0 ? 0.07 : 0.28;
     }
     if (G.fogOverride) {
       G.scene.fog.near = G.fogOverride[0];
@@ -116,23 +119,24 @@ window.SCP = window.SCP || {};
   }
   G.setFog = setFog;
 
-  G.init = function (seed) {
+  G.init = function (seed,skipIntake) {
     G.seed = seed;
     G.rng = S.makeRng(seed + ':run');
     const canvas = $('c');
     const touch = S.fx.isTouch;
     G.renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: !touch,
+      antialias: !touch && S.fx.quality==='high',
       powerPreference: 'high-performance',
       alpha: false
     });
-    G.renderer.setPixelRatio(Math.min(devicePixelRatio, touch ? 1.5 : 2));
+    G.renderer.setPixelRatio(S.fx.dpr());
     G.renderer.setSize(innerWidth, innerHeight);
+    canvas.addEventListener('webglcontextlost',e=>{e.preventDefault(); G.msg('图形上下文断开，浏览器恢复后可继续。','#ecb27a');}, {once:true});
     if ('outputEncoding' in G.renderer) G.renderer.outputEncoding = THREE.sRGBEncoding;
     if ('toneMapping' in G.renderer) {
       G.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      G.renderer.toneMappingExposure = 0.79;
+      G.renderer.toneMappingExposure = S.clamp(Number(S.fx.prefs('exposure')||94)/100,0.65,1.3);
     }
     G.scene = new THREE.Scene();
     G.scene.fog = new THREE.Fog(0x05070a, 2, 30);
@@ -163,6 +167,7 @@ window.SCP = window.SCP || {};
     S.fx.applyQuality(G.renderer, G.camera, G.scene, S.fx.quality);
     G.layout = S.genLayout(seed);
     G.world = S.buildWorld(G);
+    G.localLights=S.facilityLights(G);
     G.inv = S.Inventory(G);
     G.npcs = S.createNpcs(G);
     if (S.attachScps) S.attachScps(G);
@@ -182,13 +187,26 @@ window.SCP = window.SCP || {};
     G.npcs.p096.sob = A.makeSob();
     G.loops.gas = A.makeGasHiss();
 
-    setFog('facility');
     setupIntro();
+    if (!skipIntake) {
+      G.area='intake'; G.player.x=G.world.intake.x; G.player.z=G.world.intake.z+3.8;
+      G.subtitle('记录 00 · D-9341 / 到走廊门旁接受押送许可。',8500);
+    }
+    setFog(G.area);
     G.state = 'play';
     G.time = 0;
     $('hud').classList.remove('hidden');
     $('fade').style.opacity = '0';
     updateZoneTag(true);
+    updatePlayer(0);
+  };
+
+  G.enterChamber=function(){
+    if(G.area!=='intake'||!G.world.intake.open) return;
+    G.world.intake.group.visible=false;
+    G.area='facility';G.time=0;G.blink=1;G.blinking=false;G.stamina=1;
+    const sp=G.world.spawn.chamber;G.player.x=sp.x;G.player.z=sp.z;G.player.yaw=0;G.player.pitch=0;
+    setFog('facility');G.msg('收容间 173 · 等候指令。','#e3c486');
   };
 
   function setupIntro() {
@@ -240,7 +258,7 @@ window.SCP = window.SCP || {};
     G.world.mats.lightPanel.color.setHex(0x14161a);
     G.hemi.intensity = 0.06;
     G.plight.intensity = 0.22;
-    if (fn) setTimeout(fn, 120);
+    if (fn) fn();
   }
   G.blackoutToast = function () {
     blackout(6);
@@ -257,13 +275,21 @@ window.SCP = window.SCP || {};
     if (G.blinking) return false;
     const dx = p.x - G.player.x, dz = p.z - G.player.z;
     const d = Math.hypot(dx, dz);
-    if (d > 26) return false;
+    if (d > 26 || !G.canSeePoint(p.x, p.z)) return false;
     G.camera.updateMatrixWorld();
     _frMat.multiplyMatrices(G.camera.projectionMatrix, G.camera.matrixWorldInverse);
     _frustum.setFromProjectionMatrix(_frMat);
     _sph173.center.set(p.x, 0.95, p.z);
     _sph173.radius = 1.0;
     return _frustum.intersectsSphere(_sph173);
+  };
+  G.canSeePoint = function (x, z) {
+    const p = G.player;
+    if (!S.losClear(G.layout, p.x, p.z, x, z, 0.65)) return false;
+    const boxes = G.world.collidersNear(p.x,p.z,'facility');
+    return !boxes.some(b => b.y0 < 1.5 && b.y1 > 1.5 &&
+      !S.pointInAabb(p.x,1.5,p.z,b) && !S.pointInAabb(x,1.5,z,b) &&
+      S.segmentHitsBox(p.x,p.z,x,z,b));
   };
   G.canSee106 = function () {
     const p = G.npcs.p106;
@@ -283,16 +309,9 @@ window.SCP = window.SCP || {};
 
   G.setDoor = function (door, open, silent) {
     if (door.broken) return;
-    door.open = open;
-    A.doorMove(door.big);
-    if (door.checkpoint && open) {
-      setTimeout(() => {
-        if (door.open && !door.broken) {
-          door.open = false;
-          A.doorMove(true);
-        }
-      }, 7000);
-    }
+    door.open = !!open;
+    if (!silent) A.doorMove(door.big,door.x,door.z);
+    door.closeAt = door.checkpoint && open ? G.time + 7 : 0;
   };
   G.tryDoor = function (door) {
     if (door.broken) { A.beepDeny(); return; }
@@ -336,16 +355,8 @@ window.SCP = window.SCP || {};
       s.busy = 3.5;
       A.rumble(3.2, 0.3);
       A.burst({ f0: 900, f1: 300, q: 3, vol: 0.15, dur: 3.0, type: 'bandpass' });
-      const src = s.item, setting = s.setting;
+      s.pending = S.RECIPES(s.item, s.setting, G.rng.next);
       s.item = null;
-      setTimeout(() => {
-        if (G.state !== 'play') return;
-        const result = S.RECIPES(src, setting);
-        const out = G.world.spawn.m914.output;
-        G.world.addPickup(result, out.x, 1.15, out.z);
-        A.beepOk();
-        G.msg('SCP-914 输出：' + S.ITEMS[result].name, '#7fbf6a');
-      }, 3500);
     }
   };
 
@@ -373,11 +384,14 @@ window.SCP = window.SCP || {};
   }
 
   function openOverlay(id) {
+    if (!$(id).classList.contains('hidden')) return;
+    G.keys = {}; G.touchAxis.x = G.touchAxis.y = 0;
     $(id).classList.remove('hidden');
     G.uiOpen++;
     document.exitPointerLock && document.exitPointerLock();
   }
   function closeOverlay(id) {
+    if ($(id).classList.contains('hidden')) return;
     $(id).classList.add('hidden');
     G.uiOpen = Math.max(0, G.uiOpen - 1);
     if (G.state === 'play' && G.uiOpen === 0) lockPointer();
@@ -385,8 +399,10 @@ window.SCP = window.SCP || {};
   function lockPointer() {
     if (S.fx && S.fx.isTouch) return;   // 触屏设备没有指针锁定
     const c = $('c');
-    if (c.requestPointerLock) c.requestPointerLock();
+    if (c.requestPointerLock) { try { const result=c.requestPointerLock(); if(result?.catch) result.catch(()=>{}); } catch (_) {} }
   }
+
+  G.lockPointer=lockPointer;
 
   function renderInv() {
     const grid = $('invGrid');
@@ -411,6 +427,11 @@ window.SCP = window.SCP || {};
         }
         slot.onclick = () => useItem(idx);
         slot.oncontextmenu = (e) => { e.preventDefault(); dropItem(idx); };
+        if(S.fx.isTouch){
+          const drop=document.createElement('button');drop.type='button';drop.className='mobile-drop';
+          drop.textContent='丢弃'; drop.setAttribute('aria-label','丢弃 '+S.ITEMS[id].name);
+          drop.onclick=e=>{e.stopPropagation();dropItem(idx);};slot.appendChild(drop);
+        }
       }
       grid.appendChild(slot);
     });
@@ -468,14 +489,24 @@ window.SCP = window.SCP || {};
     renderInv();
   }
   function dropItem(idx) {
+    if (G.area==='odim' && G.inv.slots[idx]==='mask1499') {G.msg('先摘下面具，再丢弃。');return;}
     const id = G.inv.remove(idx);
     if (!id) return;
-    const fx = G.player.x + G.lookDir.x * 1.1;
-    const fz = G.player.z + G.lookDir.z * 1.1;
-    G.world.addPickup(id, fx, 0.5, fz);
+    const p = G.player;
+    let x = p.x + G.lookDir.x * 1.1, z = p.z + G.lookDir.z * 1.1;
+    if (G.world.collidersNear(x,z,G.area).some(b => S.circleVsAabb(x,z,0.17,b))) { x=p.x; z=p.z; }
+    G.world.addPickup(id,x,0.5,z); G.refreshEquipment();
     A.doorThud();
     renderInv();
   }
+  G.refreshEquipment = function () {
+    const ids={gasmask:['gasmask'],hazmat:['hazmat'],nvg:['nvg','finenvg'],vest:['vest','heavyvest'],scp714:['scp714'],scp427:['scp427'],scp148:['scp148'],snavUlt:['snav_ult']};
+    for (const [k,items] of Object.entries(ids)) if (G.worn[k] && !items.some(i => G.inv.has(i))) G.worn[k]=false;
+    if (!G.inv.has('snav') && !G.worn.snavUlt) G.inv.equipped.snav=false;
+    $('maskVg').style.opacity=G.worn.gasmask||G.worn.hazmat ? '1':'0';
+    $('nvgVg').style.opacity=G.worn.nvg?'1':'0';
+    $('minimap').classList.toggle('hidden',!G.inv.equipped.snav && !G.worn.snavUlt);
+  };
   G.renderInv = renderInv;
   G.useItemAt = useItem;
   G.dropItemAt = dropItem;
@@ -515,6 +546,9 @@ window.SCP = window.SCP || {};
     if (idx < 0) { G.msg('没有夜视仪'); return; }
     useItem(idx);
   };
+  G.saveStationNear=function(){
+    return G.world.saveStations?.some(r=>Math.hypot(G.player.x-r.x,G.player.z-r.z)<2.25)||false;
+  };
   G.pauseGame = function () {
     if (G.state !== 'play' || G.dead) return;
     if (!$('pause').classList.contains('hidden')) { closeOverlay('pause'); return; }
@@ -543,7 +577,9 @@ window.SCP = window.SCP || {};
   G.die = function (cause) {
     if (G.dead) return;
     G.dead = true;
+    G.transition = null;
     G.state = 'dead';
+
     stopAllLoops();
     A.stopSpeak();
     A.sting();
@@ -568,11 +604,14 @@ window.SCP = window.SCP || {};
   G.stopAllLoops = stopAllLoops;
 
   G.toPocketDimension = function () {
-    if (G.god || G.dead) return;
+    if (G.god || G.dead || G.transition || G.area !== 'facility') return;
+    G.transition = 'pd-entry';
     A.pdMoan();
     $('fade').style.opacity = '1';
     G.subtitle('冰冷的手抓住了你。世界向下塌陷——');
     setTimeout(() => {
+      if (G.dead || G.transition !== 'pd-entry') return;
+      G.transition = null;
       G.area = 'pd';
       G.pd = { correct: Math.floor(G.rng.next() * 8), wrong: 0 };
       const c = G.world.pd.center;
@@ -587,9 +626,13 @@ window.SCP = window.SCP || {};
     }, 900);
   };
   function exitPocketDimension() {
+    if (G.transition) return;
+    G.transition='pd-exit';
     $('fade').style.opacity = '1';
     if (G.loops.pdDrone) { G.loops.pdDrone.stop(); G.loops.pdDrone = null; }
     setTimeout(() => {
+      if (G.dead || G.transition !== 'pd-exit') return;
+      G.transition=null;
       G.area = 'facility';
       const visited = [];
       for (const cell of G.layout.cells.values())
@@ -604,48 +647,14 @@ window.SCP = window.SCP || {};
     }, 900);
   }
 
-  G.startEnding = function () {
-    if (G.state !== 'play') return;
-    G.state = 'elevator';
-    A.elevator();
-    $('fade').style.opacity = '1';
-    G.subtitle('电梯上行…… 地面的风声越来越近。');
-    setTimeout(() => {
-      G.area = 'outside';
-      const o = G.world.outside;
-      G.player.x = o.x; G.player.z = o.z + 7;
-      G.player.yaw = 0;
-      setFog('outside');
-      G.state = 'play';
-      $('fade').style.opacity = '0';
-      G.announce('Evacuation transport inbound to platform LZ-B. All cleared personnel stand by.', '撤离运输机正接近 LZ-B 平台，已获许可人员请待命。');
-    }, 4200);
-  };
-  /* 结局配乐：结局界面不再跑 tick()，必须显式切换曲目 */
-  G.setEndingMusic = function (bad) {
-    G.lastEnding = bad ? 'B2' : 'B3';
+  G.setEndingMusic = function (id) {
+    G.lastEnding = id;
     if (!S.music) return;
-    try {
-      S.music.start();
-      S.music.setTension(bad ? 0.86 : 0.12);
-      S.music.setScene(bad ? 'endingBad' : 'endingGood', true);
-    } catch (e) { }
+    const bad = ['B2','B3','294'].includes(id);
+    S.music.start();
+    S.music.setTension(bad ? 0.86 : 0.12);
+    S.music.setScene(bad ? 'endingBad' : 'endingGood', true);
   };
-
-  function finishEnding() {
-    G.state = 'ending';
-    stopAllLoops();
-    G.setEndingMusic(false);
-    document.exitPointerLock && document.exitPointerLock();
-    $('endTitle').textContent = '逃离 — B 大门';
-    $('endBody').textContent =
-      '探照灯从头顶扫过，将你钉在停机坪中央。扩音器里的声音在风里几乎听不清——放下武器，跪下，双手抱头。\n\n' +
-      '你照做了。对一个 D 级人员来说，被机动特遣队按在地上，是今晚发生过的最温柔的事。\n\n' +
-      '在你身后，Site-19 的警报还在闪。收容失效仍未结束——但那已经不是你的问题了。\n\n' +
-      '—— 存活时间 ' + fmtTime(G.time) + ' · 眨眼 ' + G.blinkCount + ' 次 · 开门 ' + G.doorsOpened + ' 次 · 种子 ' + G.seed;
-    $('ending').classList.remove('hidden');
-    $('fade').style.opacity = '0.3';
-  }
 
   function doBlink(dur) {
     if (G.blinking) return;
@@ -703,8 +712,10 @@ window.SCP = window.SCP || {};
     } else {
       G.stamina = Math.min(1, G.stamina + dt / 11 * (stamMult > 1 ? 0.6 : 1));
     }
+    G.playerMotion=moving?(sprint?'sprint':G.keys.KeyC||G.touchCrouch?'crouch':'walk'):'still';
     if (G.infStamina || G.superman) G.stamina = 1;
-    let spd = (sprint ? 6.6 : 3.5) * analog;
+    const crouch=!!(G.keys.KeyC||G.touchCrouch)&&!sprint;
+    let spd=(sprint?6.6:crouch?1.45:3.5)*analog;
     if (G.superman) spd *= 4;
     if (G.noclip) spd = G.noclipSpeed * (sprint ? 2 : 1);
     if (moving) {
@@ -713,22 +724,25 @@ window.SCP = window.SCP || {};
       const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
       const wx = mx * cos + mz * sin;
       const wz = mz * cos - mx * sin;
-      let nx = p.x + wx * spd * dt;
-      let nz = p.z + wz * spd * dt;
-      const res = G.noclip ? { x: nx, z: nz } : S.resolveCircle(nx, nz, 0.36, G.world.collidersNear(nx, nz, G.area));
-      p.x = res.x; p.z = res.z;
+      const distance=spd*dt, steps=Math.max(1,Math.ceil(distance/0.16));
+      for (let i=0;i<steps;i++) {
+        const nx=p.x+wx*distance/steps,nz=p.z+wz*distance/steps;
+        const res=G.noclip?{x:nx,z:nz}:S.resolveCircle(nx,nz,0.36,G.world.collidersNear(nx,nz,G.area));
+        p.x=res.x; p.z=res.z;
+      }
       G.stepT = (G.stepT || 0) - spd * dt;
       if (G.stepT <= 0) {
         G.stepT = 2.4;
         const cell = G.layout.get(S.colOf(p.x), S.rowOf(p.z));
-        A.footstep(sprint, cell ? cell.zone : 'LCZ');
+        A.footstep(sprint,cell?cell.zone:'LCZ',crouch);
       }
       G.bobT = (G.bobT || 0) + dt * (sprint ? 11 : 7);
     }
     G.lookDir.x = -Math.sin(p.yaw);
     G.lookDir.z = -Math.cos(p.yaw);
     const bobY = Math.sin(G.bobT || 0) * (moving ? 0.045 : 0);
-    G.camera.position.set(p.x, 1.62 + bobY, p.z);
+    G.eyeHeight=(G.eyeHeight||1.62)+((crouch?1.16:1.62)-(G.eyeHeight||1.62))*Math.min(1,dt*12);
+    G.camera.position.set(p.x,G.eyeHeight+bobY,p.z);
     G.camera.rotation.y = p.yaw;
     G.camera.rotation.x = p.pitch;
     G.plight.position.set(p.x, 1.88, p.z);
@@ -749,6 +763,7 @@ window.SCP = window.SCP || {};
   function updateZoneTag(force) {
     if (G.area !== 'facility') {
       const lbl = {
+        intake: '收容前接待区 — D–9341',
         pd: '口袋维度 — POCKET DIMENSION',
         outside: 'B 大门 · 顶层平台 — LZ-B',
         forest: 'SCP-860-1 — 针叶林',
@@ -775,17 +790,20 @@ window.SCP = window.SCP || {};
     let best = null, bestD = 99;
     const p = G.player;
     for (const it of G.world.interact) {
+      if ((it.area||'facility')!==G.area) continue;
       const d = S.dist2d(p.x, p.z, it.x, it.z);
       if (d > (it.r || 2)) continue;
+      if(G.area==='facility'&&!it.door&&!S.losClear(G.layout,p.x,p.z,it.x,it.z,.7))continue;
       const dx = (it.x - p.x) / (d || 1), dz = (it.z - p.z) / (d || 1);
       const dot = dx * G.lookDir.x + dz * G.lookDir.z;
       if (d > 0.6 && dot < 0.55) continue;
       if (d < bestD) { bestD = d; best = { type: 'obj', it }; }
     }
     for (const pk of G.world.pickups) {
-      if (pk.taken) continue;
+      if (pk.taken || pk.area !== G.area) continue;
       const d = S.dist2d(p.x, p.z, pk.x, pk.z);
       if (d > 2.0 || d > bestD) continue;
+      if(G.area==='facility'&&!S.losClear(G.layout,p.x,p.z,pk.x,pk.z,.7))continue;
       const dx = (pk.x - p.x) / (d || 1), dz = (pk.z - p.z) / (d || 1);
       const dot = dx * G.lookDir.x + dz * G.lookDir.z;
       if (d > 0.6 && dot < 0.5) continue;
@@ -803,6 +821,8 @@ window.SCP = window.SCP || {};
     }
   }
   function doInteract() {
+    if (G.state !== 'play' || G.dead || G.uiOpen || G.transition) return;
+    updateInteract();
     if (!hintTarget) return;
     if (hintTarget.type === 'pickup') {
       const pk = hintTarget.pk;
@@ -822,10 +842,14 @@ window.SCP = window.SCP || {};
 
   function updateDoors(dt) {
     for (const door of G.layout.doors) {
+      if (door.open && door.closeAt && G.time >= door.closeAt) {
+        if (G.area === 'facility' && S.circleVsAabb(G.player.x,G.player.z,0.5,door.aabb)) door.closeAt=G.time+0.3;
+        else G.setDoor(door,false);
+      }
       const target = (door.open || door.broken) ? 1 : 0;
       if (Math.abs(door.amount - target) < 0.001) continue;
       const spd = door.big ? 0.9 : 1.7;
-      door.amount = S.clamp(door.amount + (target > door.amount ? 1 : -1) * spd * dt, 0, 1);
+      door.amount = target > door.amount ? Math.min(target,door.amount+spd*dt) : Math.max(target,door.amount-spd*dt);
       G.world.updateDoor(door);
     }
   }
@@ -927,23 +951,17 @@ window.SCP = window.SCP || {};
     }
   }
 
-  function updateOutside() {
-    if (G.area !== 'outside') return;
-    const pad = G.world.outside.pad;
-    if (S.dist2d(G.player.x, G.player.z, pad.x, pad.z) < 3.2) finishEnding();
-  }
-
   function updateEvents(dt) {
     if (G.lightsOut > 0) {
       G.lightsOut -= dt;
       if (G.lightsOut <= 0) {
         G.world.mats.lightPanel.color.setHex(0xd8e2ea);
-        if (G.area === 'facility') G.hemi.intensity = 0.19;
+        if (G.area === 'facility') G.hemi.intensity = 0.28;
         G.plight.intensity = 1.02;
         A.flicker();
       }
     }
-    for (const step of G.introSteps) {
+    for (const step of (G.area==='intake'?[]:G.introSteps)) {
       if (!step.done && G.time >= step.t) {
         step.done = true;
         step.fn();
@@ -965,7 +983,14 @@ window.SCP = window.SCP || {};
         G.events.push({ t: G.time + G.rng.range(90, 150), type: 'radioChatter' });
       }
     }
-    if (G.s914.busy > 0) G.s914.busy -= dt;
+    if (G.s914.busy > 0) G.s914.busy = Math.max(0,G.s914.busy-dt);
+    if (G.s914.busy === 0 && G.s914.pending) {
+      const result=G.s914.pending, out=G.world.spawn.m914.output;
+      G.s914.pending=null;
+      G.world.addPickup(result,out.x,1.15,out.z,'facility');
+      A.beepOk(); G.msg('SCP-914 输出：'+S.ITEMS[result].name,'#7fbf6a');
+    }
+    if (G.events.length > 16) G.events=G.events.filter(e=>!e.done);
     if (G.healOverTime && G.healOverTime > 0) {
       const heal = Math.min(G.healOverTime, 12 * dt);
       G.hp = Math.min(100, G.hp + heal);
@@ -992,11 +1017,11 @@ window.SCP = window.SCP || {};
     else if (n.p173.active && S.dist2d(n.p173.x, n.p173.z, G.player.x, G.player.z) < 14) d = Math.max(d, 0.38);
     if (n.extra) {
       for (const e of (n.extra.p939 || [])) {
-        if (e.state === 'hunt' && S.dist2d(e.x, e.z, G.player.x, G.player.z) < 18) d = Math.max(d, 0.62);
+        if (e.state === 'chase' && S.dist2d(e.x, e.z, G.player.x, G.player.z) < 18) d = Math.max(d, 0.62);
       }
     }
-    let scene = 'lcz';
-    if (G.area === 'pd') scene = 'pocket';
+    let scene = G.area==='intake'?'menu':'lcz';
+    if (G.area === 'pd'||G.area==='odim'||G.area==='forest') scene = 'pocket';
     else if (G.area === 'outside' || G.area === 'gatea') scene = 'ez';
     else {
       const cell = G.layout.get(S.colOf(G.player.x), S.rowOf(G.player.z));
@@ -1079,19 +1104,19 @@ window.SCP = window.SCP || {};
     x.fillText('S-NAV', 6, 160);
   }
 
-  let last = 0, mapTick = 0;
+  let last = 0, mapTick = 0, lastRender = -1;
   function tick(dt) {
     G.time += dt;
     updateBlink(dt);
-    if (G.state === 'play') {
+    if (G.state === 'play' && !G.transition) {
       updatePlayer(dt);
       updateInteract();
       updateDoors(dt);
+      if(G.area==='intake' && G.world.intake.open) G.world.intake.panel.position.y=Math.min(4.8,G.world.intake.panel.position.y+dt*3.1);
       updateEvents(dt);
       updateTesla(dt);
       updateGas(dt);
       updatePd();
-      updateOutside();
       updatePickups(dt);
       G.npcs.update173(dt);
       G.npcs.update106(dt);
@@ -1103,10 +1128,9 @@ window.SCP = window.SCP || {};
     // 手电 / 环境光：停电时给一束可依赖的锥光
     if (G.flash) {
       const darkNow = G.lightsOut > 0 || G.area === 'pd';
-      G.flash.intensity += ((darkNow && !G.worn.nvg ? 1.55 : 0) - G.flash.intensity) * Math.min(1, dt * 6);
-      G.flash.visible = G.flash.intensity > 0.01;
+      G.flash.intensity += (((darkNow || G.flashAssist) && !G.worn.nvg ? (darkNow ? 2.5 : 1.8) : 0) - G.flash.intensity) * Math.min(1, dt * 6);
+      G.localLights.update(dt);
     }
-    S.fx.tune(G.renderer, dt, G.camera);
     updateHud();
     mapTick -= dt;
     if (mapTick <= 0) { mapTick = 0.3; drawMinimap(); }
@@ -1114,14 +1138,21 @@ window.SCP = window.SCP || {};
   G._tick = function (dt) { if (G.state !== 'menu' && !G.dead) tick(dt || 0.0167); };
   function frame(now) {
     requestAnimationFrame(frame);
-    const dt = Math.min(0.05, Math.max(0.0001, (now - last) / 1000 || 0.016));
+    const wallDt = Math.max(0.0001, (now - last) / 1000 || 0.016);
+    const dt = Math.min(0.12, wallDt);
     last = now;
     if (G.state === 'menu') return;
     const paused = (G.uiOpen > 0) || (!S.fx.isTouch && !G.pointerLocked && G.state === 'play' && G.time > 1 && !G.consoleOpen);
-    if ((G.state === 'play' || G.state === 'elevator') && !paused && !G.dead) {
-      tick(dt);
+    const inactive = paused || document.hidden;
+    A.setPaused(inactive && G.state !== 'ending' && !G.dead);
+    if ((G.state === 'play' || G.state === 'elevator') && !inactive && !G.dead) {
+      let left=dt;
+      while (left>0.00001 && (G.state==='play'||G.state==='elevator') && !G.dead) {
+        const step=Math.min(1/40,left); tick(step); left-=step;
+      }
+      S.fx.tune(G.renderer, wallDt, G.camera);
     }
-    if (G.renderer) G.renderer.render(G.scene, G.camera);
+    if (G.renderer && !document.hidden && (!inactive || now-lastRender>240)) {G.renderer.render(G.scene,G.camera);lastRender=now;}
     updateFpsHud(dt);
   }
 
@@ -1154,13 +1185,16 @@ window.SCP = window.SCP || {};
 
   function bindInput() {
     addEventListener('keydown', (e) => {
-      if (G.state === 'menu') return;
+      if (G.state === 'menu' || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '')) return;
+      if (e.code === 'F5' && G.state === 'play') { if (!e.repeat) G.saveCheckpoint(false); e.preventDefault(); return; }
+      if (e.code === 'KeyL' && G.state === 'play' && G.uiOpen === 0 && !e.repeat) { G.flashAssist=!G.flashAssist; return; }
       if (e.code === 'F3') { e.preventDefault(); G.toggleConsole(); return; }
       if (G.consoleOpen) {
         if (e.code === 'Escape') G.toggleConsole();
         return;
       }
-      G.keys[e.code] = true;
+      if (!G.uiOpen) G.keys[e.code] = true;
+      if (e.repeat && ['Tab','Space','KeyE','Escape'].includes(e.code)) return;
       if (e.code === 'Tab') {
         e.preventDefault();
         if (!$('inv').classList.contains('hidden')) closeOverlay('inv');
@@ -1179,7 +1213,9 @@ window.SCP = window.SCP || {};
       }
     });
     addEventListener('keyup', (e) => { G.keys[e.code] = false; });
-    addEventListener('blur', () => { G.keys = {}; });
+    const clearInput=()=>{ G.keys={}; G.touchAxis.x=G.touchAxis.y=0; G.touchSprint=false; G.touchCrouch=false; };
+    addEventListener('blur',clearInput);
+    document.addEventListener('visibilitychange',clearInput);
     addEventListener('mousemove', (e) => {
       if (!G.pointerLocked || G.state !== 'play' || G.uiOpen > 0) return;
       G.player.yaw -= e.movementX * G.sens;
@@ -1199,7 +1235,7 @@ window.SCP = window.SCP || {};
     });
     addEventListener('resize', () => {
       if (!G.renderer) return;
-      G.renderer.setPixelRatio(Math.min(devicePixelRatio, S.fx.isTouch ? 1.5 : 2) * S.fx.scale);
+      G.renderer.setPixelRatio(S.fx.dpr() * S.fx.scale);
       G.renderer.setSize(innerWidth, innerHeight);
       G.camera.aspect = innerWidth / innerHeight;
       G.camera.updateProjectionMatrix();
@@ -1656,7 +1692,7 @@ window.SCP = window.SCP || {};
         break;
       }
       case 'ending':
-        if (G.state === 'play') { G.toggleConsole(); G.startEnding(); }
+        if (G.state === 'play') { G.toggleConsole(); G.startEndingB(); }
         else conMsg('Not available now.', C_WARN);
         break;
       case 'unlockexits': {
@@ -1736,20 +1772,60 @@ window.SCP = window.SCP || {};
     const urlParams = new URLSearchParams(location.search);
     const seedFromUrl = urlParams.get('seed');
     if (seedFromUrl) $('seedInput').value = seedFromUrl;
-    if (urlParams.get('diff') === 'keter') $('diffInput').value = 'keter';
-    $('startBtn').onclick = () => {
-      let seed = $('seedInput').value.trim();
-      if (!seed) seed = Math.random().toString(36).slice(2, 8).toUpperCase();
-      G.keter = $('diffInput').value === 'keter';
-      $('menu').classList.add('hidden');
-      $('loading').classList.remove('hidden');
+    $('diffInput').value=S.progress.difficulty(urlParams.get('diff'));
+    const saved=S.checkpoint.read();
+    $('loadBtn').classList.toggle('hidden',!saved);
+    let starting=false;
+    function start(snapshot) {
+      if(starting) return;
+      starting=true;
+      const seed=snapshot?.seed || $('seedInput').value.trim().slice(0,128) || Math.random().toString(36).slice(2,8).toUpperCase();
+      G.difficulty=snapshot?.diff || S.progress.difficulty($('diffInput').value);
+      G.keter=G.difficulty==='keter';
+      $('menu').classList.add('hidden'); $('loading').classList.remove('hidden');
+      try { A.init(); A.resume(); } catch (_) {}
+      // Pointer lock requires the real button click, not the deferred map generation callback.
+      lockPointer();
       setTimeout(() => {
-        G.init(seed);
-        if (S.mobile) S.mobile.init(G);
-        $('loading').classList.add('hidden');
-        lockPointer();
-      }, 60);
-    };
+        try {
+          G.init(seed,!!snapshot);
+          if (snapshot) S.checkpoint.restore(G,snapshot);
+          if (S.mobile) S.mobile.init(G);
+          $('loading').classList.add('hidden');
+          if (snapshot?.diff==='keter' && !S.checkpoint.clear()) G.msg('本地存储限制：无法消费 Keter 存档。','#c33');
+          if (!S.fx.isTouch && !G.pointerLocked) G.msg('点击游戏画面启用鼠标控制','#7db4e8');
+        } catch (e) {
+          G.state='menu'; $('loading').classList.add('hidden'); $('menu').classList.remove('hidden');
+          $('launchNote').textContent='无法进入设施：'+e.message;
+          document.exitPointerLock?.(); console.error(e);
+        }
+      },60);
+    }
+    $('startBtn').onclick=()=>start(null);
+    $('loadBtn').onclick=()=>start(S.checkpoint.read());
+    function saveFeedback(q) {
+      const ok=S.checkpoint.write(G,q);
+      const text=ok?'存档成功：'+G.seed :
+        !G.breach?'收容失效开始后才能存档。':G.area!=='facility'?'本存档只记录设施内部。':
+        G.consoleUsed?'使用调试控制台后不能保存正常进度。':G.difficulty==='keter'&&!q?'Keter 只允许保存并退出。':
+        G.difficulty==='euclid'&&!G.saveStationNear()?'Euclid：靠近亮起的保存终端再试。':'无法保存：浏览器存储不可用，或者当前正在转换区域。';
+      $('saveNote').textContent=text;
+      if (!$('pause').classList.contains('hidden')) return ok;
+      G.msg(text,ok?'#7fbf6a':'#c9a13b'); return ok;
+    }
+    $('saveBtn').onclick=()=>saveFeedback(false);
+    $('saveQuitBtn').onclick=()=>{ if(saveFeedback(true)) location.search='?diff='+G.difficulty; };
+    G.saveCheckpoint=saveFeedback;
+    const pref=S.fx.prefs;
+    $('qualityInput').value=S.fx.quality;
+    $('qualityInput').onchange=e=>{S.fx.quality=e.target.value; pref('quality',e.target.value);};
+    $('exposureInput').value=pref('exposure')||'94';
+    $('exposureInput').oninput=e=>pref('exposure',e.target.value);
+    $('reduceFlash').checked=pref('flash')==='1'||(!pref('flash')&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+    document.body.classList.toggle('reduced-flash',$('reduceFlash').checked);
+    $('reduceFlash').onchange=e=>{pref('flash',e.target.checked?'1':'0');document.body.classList.toggle('reduced-flash',e.target.checked);};
+    $('muteInput').checked=pref('mute')==='1'; A.setMuted($('muteInput').checked);
+    $('muteInput').onchange=e=>{pref('mute',e.target.checked?'1':'0'); A.setMuted(e.target.checked);};
     const syncSens = (v) => { G.sens = v * 0.0003; $('sensInput').value = v; $('sensInput2').value = v; };
     const syncVol = (v) => { G.volume = v / 100; A.setVolume(G.volume); $('volInput').value = v; $('volInput2').value = v; };
     $('sensInput').oninput = (e) => syncSens(+e.target.value);
@@ -1758,12 +1834,12 @@ window.SCP = window.SCP || {};
     $('volInput2').oninput = (e) => syncVol(+e.target.value);
     syncSens(8);
     $('resumeBtn').onclick = () => closeOverlay('pause');
-    const sameMapUrl = () => { location.search = '?seed=' + encodeURIComponent(G.seed) + (G.keter ? '&diff=keter' : ''); };
+    const sameMapUrl = () => { location.search = '?seed=' + encodeURIComponent(G.seed) + '&diff=' + G.difficulty; };
     $('restartBtn').onclick = sameMapUrl;
-    $('newMapBtn').onclick = () => { location.search = G.keter ? '?diff=keter' : ''; };
+    $('newMapBtn').onclick = () => { location.search = '?diff='+G.difficulty; };
     $('retryBtn').onclick = sameMapUrl;
-    $('retryNewBtn').onclick = () => { location.search = G.keter ? '?diff=keter' : ''; };
-    $('endMenuBtn').onclick = () => { location.search = G.keter ? '?diff=keter' : ''; };
+    $('retryNewBtn').onclick = () => { location.search = '?diff='+G.difficulty; };
+    $('endMenuBtn').onclick = () => { location.search = '?diff='+G.difficulty; };
     $('docClose').onclick = () => closeOverlay('reader');
     $('pickCancel').onclick = () => closeOverlay('pick');
     $('invClose').onclick = () => closeOverlay('inv');

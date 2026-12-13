@@ -77,9 +77,9 @@ window.SCP = window.SCP || {};
 
     N.pass173 = function (door) {
       if (door.broken) return true;
-      return door.open || door.amount > 0.7;
+      return door.amount >= 0.7;
     };
-    N.pass096 = function (door) { return true; };
+    N.pass096 = function (door) { return N.pass173(door)||(!door.checkpoint&&!door.locked); };
 
     function cellOf(x, z) { return L.get(S.colOf(x), S.rowOf(z)); }
 
@@ -144,21 +144,8 @@ window.SCP = window.SCP || {};
         const myCell = cellOf(p.x, p.z);
         const plCell = cellOf(px, pz);
         if (myCell && plCell) {
-          if (p.repath <= 0 || !p.path) {
-            p.path = S.findPath(L, myCell, plCell, N.pass173);
-            if (p.path && p.path.length > 1) p.path.shift();
-            p.repath = 0.6;
-          }
-          let tx = px, tz = pz;
-          if (p.path && p.path.length && myCell !== plCell) {
-            const nxt = p.path[0];
-            tx = S.worldX(nxt.c); tz = S.worldZ(nxt.r);
-            if (S.dist2d(p.x, p.z, tx, tz) < 1.2) {
-              p.path.shift();
-              if (p.path.length) { tx = S.worldX(p.path[0].c); tz = S.worldZ(p.path[0].r); }
-              else { tx = px; tz = pz; }
-            }
-          }
+          const waypoint=S.nav.roomWaypoint(g,p,px,pz,dt,N.pass173);
+          const tx=waypoint?.x ?? p.x, tz=waypoint?.z ?? p.z;
           const spd = p.speed;
           const dx = tx - p.x, dz = tz - p.z;
           const dd = Math.hypot(dx, dz);
@@ -192,7 +179,7 @@ window.SCP = window.SCP || {};
                 if (Math.abs(door.x - p.x) < 2.4 && Math.abs(door.z - p.z) < 2.4) {
                   door.broken = true; door.open = true; door.amount = 1;
                   W.updateDoor(door);
-                  S.audio.doorBreak();
+                  S.audio.doorBreak(door.x,door.z);
                   g.subtitle('（金属门被硬生生撞开的巨响）');
                   p.breaks = (p.breaks || 0) + 1;
                   p.path = null;
@@ -203,12 +190,12 @@ window.SCP = window.SCP || {};
           }
         }
         d = S.dist2d(p.x, p.z, px, pz);
-        if (d < 0.9 && !g.introLock173 && S.losClear(L, px, pz, p.x, p.z, 0.25)) {
+        if (d < 0.9 && !g.introLock173 && g.canSeePoint(p.x,p.z)) {
           g.kill173();
         }
       }
 
-      if (playing) {
+      if (playing && !observed) {
         p.reloc = (p.reloc === undefined ? 3 : p.reloc - dt);
         if (p.reloc <= 0) {
           p.reloc = g.rng.range(1.1, 2.2);
@@ -223,7 +210,7 @@ window.SCP = window.SCP || {};
       p.moving = moved;
       if (p.scrape) p.scrape.set(moved ? S.clamp(1.6 - d / 18, 0, 0.5) : 0, 0.08);
       p.mesh.position.set(p.x, 0, p.z);
-      p.mesh.rotation.y = Math.atan2(px - p.x, pz - p.z);
+      if (moved) p.mesh.rotation.y = Math.atan2(px - p.x, pz - p.z);
     };
 
     N.removePuddle106 = function () {
@@ -306,6 +293,7 @@ window.SCP = window.SCP || {};
       const p = N.p106, g = game;
       const inPlay = g.state === 'play' && !g.dead && !g.notarget;
       const inFacility = g.area === 'facility';
+      if(p.state==='recall'){p.mesh.visible=inFacility;return;}
 
       if (p.state === 'off') {
         p.mesh.visible = false;
@@ -429,7 +417,7 @@ window.SCP = window.SCP || {};
         if (g.state === 'play' && g.area === 'facility' && !g.blinking && !g.notarget && d < 24) {
           const dirX = (p.x - px) / d, dirZ = (p.z - pz) / d;
           const dot = dirX * g.lookDir.x + dirZ * g.lookDir.z;
-          if (dot > 0.55 && S.losClear(L, px, pz, p.x, p.z, 0.25)) {
+          if (dot > 0.70 && S.nav.faceVisible(g,p,px,pz) && g.canSeePoint(p.x,p.z) && Math.abs(g.player.pitch)<.65) {
             p.seen = (p.seen || 0) + dt;
             if (p.seen > 0.25) {
               p.state = 'enrage'; p.t = 0;
@@ -454,6 +442,7 @@ window.SCP = window.SCP || {};
           g.msg('跑。', '#c33');
         }
       } else if (p.state === 'chase') {
+        if(!p.scream) p.scream=A.makeScream();
         if (p.stun > 0) {
           p.stun -= dt;
         } else {
@@ -461,34 +450,22 @@ window.SCP = window.SCP || {};
           const myCell = cellOf(p.x, p.z);
           const plCell = cellOf(px, pz);
           if (myCell && plCell && g.area === 'facility') {
-            if (p.repath <= 0 || !p.path) {
-              p.path = S.findPath(L, myCell, plCell, N.pass096);
-              if (p.path && p.path.length > 1) p.path.shift();
-              p.repath = 0.5;
-            }
-            let tx = px, tz = pz;
-            if (p.path && p.path.length && myCell !== plCell) {
-              const nxt = p.path[0];
-              tx = S.worldX(nxt.c); tz = S.worldZ(nxt.r);
-              if (S.dist2d(p.x, p.z, tx, tz) < 1.0) {
-                p.path.shift();
-                if (p.path.length) { tx = S.worldX(p.path[0].c); tz = S.worldZ(p.path[0].r); }
-                else { tx = px; tz = pz; }
-              }
-            }
+            const waypoint=S.nav.roomWaypoint(g,p,px,pz,dt,N.pass096);
+            const tx=waypoint?.x??p.x,tz=waypoint?.z??p.z;
             const spd = 8.6;
             const dx = tx - p.x, dz = tz - p.z;
             const dd = Math.hypot(dx, dz);
             if (dd > 0.01) {
-              p.x += dx / dd * Math.min(spd * dt, dd);
-              p.z += dz / dd * Math.min(spd * dt, dd);
+              const nx=p.x+dx/dd*Math.min(spd*dt,dd),nz=p.z+dz/dd*Math.min(spd*dt,dd);
+              const res=S.resolveCircle(nx,nz,.29,W.collidersNear(nx,nz,'facility'));
+              p.x=res.x;p.z=res.z;
             }
             p.mesh.rotation.y = Math.atan2(px - p.x, pz - p.z);
             for (const door of L.doors) {
-              if (!door.broken && door.amount < 0.9 && Math.abs(door.x - p.x) < 1.6 && Math.abs(door.z - p.z) < 1.6) {
+              if (!door.locked && !door.checkpoint && !door.broken && door.amount < 0.9 && Math.abs(door.x - p.x) < 1.6 && Math.abs(door.z - p.z) < 1.6) {
                 door.broken = true; door.amount = 1; door.open = true;
                 W.updateDoor(door);
-                S.audio.doorBreak();
+                S.audio.doorBreak(door.x,door.z);
               }
             }
             if (W.tesla && Math.abs(p.z - W.tesla.z) < 1 && Math.abs(p.x - W.tesla.x) < 2 && W.tesla.state === 'zap') {
@@ -507,7 +484,7 @@ window.SCP = window.SCP || {};
       p.mesh.position.set(p.x, 0, p.z);
     };
 
-    N.killDClass = function (i) {
+    N.killDClass = function (i, silent) {
       const dc = N.dclass[i];
       if (!dc || dc.dead) return;
       dc.dead = true;
@@ -516,7 +493,7 @@ window.SCP = window.SCP || {};
       dc.mesh.position.x = dc.x + game.rng.range(-0.5, 0.5);
       dc.mesh.position.z = dc.z + game.rng.range(-0.3, 0.6);
       W.addDecal(T.blood, dc.mesh.position.x, dc.mesh.position.z, 2.4);
-      S.audio.neckSnap();
+      if (!silent) S.audio.neckSnap();
     };
 
     return N;

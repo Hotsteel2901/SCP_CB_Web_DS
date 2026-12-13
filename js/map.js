@@ -40,6 +40,7 @@ window.SCP = window.SCP || {};
     }
 
     const W = {
+      lights: [],
       colliders: new Map(),
       doors: L.doors,
       interact: [],
@@ -62,7 +63,8 @@ window.SCP = window.SCP || {};
     function addBox(mat, w, h, d, x, y, z, ry, solid, cell) {
       bucket(mat).push({ geo: S.texturedBoxGeo(w, h, d, 4), matrix: S.boxAt(x, y, z, ry) });
       if (solid) {
-        const hw = ry ? d / 2 : w / 2, hd = ry ? w / 2 : d / 2;
+        const c=Math.abs(Math.cos(ry||0)),q=Math.abs(Math.sin(ry||0));
+        const hw=(w*c+d*q)/2,hd=(w*q+d*c)/2;
         const cc = cell || { c: S.colOf(x), r: S.rowOf(z) };
         colList(cc.c, cc.r).push(S.aabb(x, z, hw + 0.0, hd + 0.0, y - h / 2, y + h / 2));
       }
@@ -94,7 +96,7 @@ window.SCP = window.SCP || {};
     };
     W.removePuddle = function (p) {
       if (!p) return;
-      if (p.mesh) { scene.remove(p.mesh); p.mesh = null; }
+      if (p.mesh) { scene.remove(p.mesh); p.mesh.geometry.dispose(); p.mesh.material.dispose(); p.mesh = null; }
     };
     W.isWalkable = function (x, z, r) {
       const cell = L.get(S.colOf(x), S.rowOf(z));
@@ -117,25 +119,28 @@ window.SCP = window.SCP || {};
     }
     W.addSign = addSign;
 
-    function addPickup(id, x, y, z) {
+    function addPickup(id, x, y, z, area = game.area) {
       const mat = new THREE.SpriteMaterial({ map: game.ICONS[id + '_tex'] || game.ICONS['doc_tex'], transparent: true });
       const sp = new THREE.Sprite(mat);
       sp.scale.set(0.42, 0.42, 0.42);
       sp.position.set(x, y, z);
       scene.add(sp);
-      const pk = { id, sprite: sp, x, y0: y, z, taken: false, t: rng.range(0, 6) };
+      const pk = { id, area, sprite: sp, x, y0: y, z, taken: false, t: rng.range(0, 6) };
       W.pickups.push(pk);
       return pk;
     }
     W.addPickup = addPickup;
 
     function addLight(color, intensity, dist, x, y, z) {
-      const li = new THREE.PointLight(color, intensity, dist);
-      li.position.set(x, y, z);
-      scene.add(li);
-      return li;
+      const f={color,intensity,dist,x,y,z,zone:S.zoneOf(S.rowOf(z))};
+      W.lights.push(f);
+      return f;
     }
 
+    function dynamicLight(color,intensity,dist,x,y,z) {
+      const l=new THREE.PointLight(color,intensity,dist);
+      l.position.set(x,y,z); scene.add(l); return l;
+    }
     function corpse(x, z, mat, ry) {
       addBox(mat, 0.55, 0.3, 1.5, x, 0.15, z, ry, false);
       addBox(mats.white, 0.3, 0.26, 0.3, x + Math.sin(ry || 0) * 0.9, 0.14, z + Math.cos(ry || 0) * 0.9, 0, false);
@@ -179,6 +184,9 @@ window.SCP = window.SCP || {};
       const cx = S.worldX(cell.c), cz = S.worldZ(cell.r);
       addBox(zm.floor, CELL + WT, 0.3, CELL + WT, cx, -0.15, cz, 0, false, cell);
       addBox(mats.ceil, CELL + WT, 0.3, CELL + WT, cx, H + 0.15, cz, 0, false, cell);
+      const fixtures={LCZ:[0xddedff,.72],CPA:[0xf0ac74,.58],HCZ:[0x9dc8e7,.54],CPB:[0x90b3ed,.51],EZ:[0xdcf4cc,.83],GATE:[0xece8c9,.81]};
+      const [cTint,cIntensity]=fixtures[cell.zone]||fixtures.LCZ;
+      addLight(cTint,cIntensity,9.5,cx,H-.26,cz);
       // 灯具：金属灯槽 + 发光面板 + 吊杆（合并进静态几何）
       addBox(mats.dark, 1.72, 0.12, 0.56, cx, H - 0.06, cz, 0, false, cell);
       bucket(mats.lightPanel).push({ geo: new THREE.PlaneGeometry(1.58, 0.42).rotateX(Math.PI / 2), matrix: S.boxAt(cx, H - 0.125, cz) });
@@ -441,6 +449,7 @@ window.SCP = window.SCP || {};
       door.x = x; door.z = z;
       door.aabb = horiz ? S.aabb(x, z, GAP / 2 + 0.2, 0.3, 0, 3) : S.aabb(x, z, 0.3, GAP / 2 + 0.2, 0, 3);
       W.interact.push({
+        door,
         x, z, y: 1.4, r: 2.2,
         hint: () => {
           if (door.broken) return '门已损坏';
@@ -474,6 +483,16 @@ window.SCP = window.SCP || {};
       wm.rotation.y = Math.PI;
       scene.add(wm);
       addSign(S.makeSignTex('SCP-173', '收容间 · EUCLID', { border: '#c33' }), cx - 2.8, 2.5, cz + CELL / 2 - 0.22, Math.PI, 2, 0.5);
+      const amber=new THREE.MeshBasicMaterial({color:0xb98e4d});
+      const plate=S.fx.std({color:0x3c4a4e,roughness:.59,metalness:.5});
+      for(const side of [-1,1]){
+        for(let y=.35;y<3.65;y+=.28)addBox(plate,.08,.036,2.5,cx+side*3.69,y,cz-.44,0,false,cell);
+        addBox(amber,.040,.030,3.8,cx+side*1.55,.021,cz-.58,0,false,cell);
+        addBox(mats.dark,.35,.18,.43,cx+side*.93,3.58,cz-.44,0,false,cell);
+        addBox(side===1?amber:mats.screen,.18,.065,.26,cx+side*.93,3.476,cz-.44,0,false,cell);
+      }
+      for(let i=0;i<9;i++)addBox(amber,.19,.028,.11,cx+(i-4)*.26,.018,cz+1.22,.16,false,cell);
+      addSign(S.makeSignTex('双人互视','保持最少一人观察',{border:'#d1a457'}),cx,2.68,cz-3.77,0,1.76,.42);
       addLight(0xfff2dd, 0.9, 11, cx, H - 0.6, cz);
       W.spawn.p173 = { x: cx, z: cz - 1.2 };
       W.spawn.chamber = { x: cx, z: cz + 2.6 };
@@ -614,6 +633,7 @@ window.SCP = window.SCP || {};
       addBox(mats.metal, 4.2, 0.4, 4.2, cx, 3.8, cz - 1.6, 0.78, false, cell);
       addDecal(T.corrosion, cx, cz + 1.6, 3.4);
       addDecal(T.corrosion, cx - 2.4, cz + 0.4, 2.2);
+      addPickup('keycard5', cx - 2.7, .58, cz + 2.45);
       addPickup('doc_pd', cx + 2.4, 0.5, cz + 2.4);
       addSign(S.makeSignTex('SCP-106', '收容间 · KETER — 收容失效', { border: '#c33', fg2: '#c33' }), cx, 3.2, cz - CELL / 2 + 0.28, 0, 2.6, 0.65);
       corpse(cx - 2.2, cz + 2.2, mats.navy, 0.8);
@@ -638,7 +658,7 @@ window.SCP = window.SCP || {};
       corpse(cx - 0.8, cz + 1.8, mats.navy, 1.2);
       corpse(cx + 1.4, cz - 2.0, mats.orange, 4.0);
       W.spawn.p096 = { x: cx, z: cz };
-      W.light096 = addLight(0xffffff, 0.65, 9, cx, H - 0.6, cz);
+      W.light096 = dynamicLight(0xffffff, 0.65, 9, cx, H - 0.6, cz);
     };
     SB.office4 = function (cell, cx, cz) {
       addBox(mats.wood, 2.6, 0.1, 1.3, cx, 0.85, cz - 2, 0, true, cell);
@@ -674,7 +694,7 @@ window.SCP = window.SCP || {};
       W.interact.push({
         x: cx, z: cz - 1.9, y: 1.3, r: 2.0,
         hint: () => '[E] 启动电梯 — 顶层平台',
-        action: () => game.startEnding()
+        action: () => game.startEndingB()
       });
       W.spawn.gate = { x: cx, z: cz - 1.5 };
     };
@@ -690,6 +710,16 @@ window.SCP = window.SCP || {};
       W.rooms[cell.special.type] = { cell: cell, cx: S.worldX(cell.c), cz: S.worldZ(cell.r) };
       const fn = EXTRA_ROOMS[cell.special.type] || SB[cell.special.type];
       if (fn) fn(cell, S.worldX(cell.c), S.worldZ(cell.r), RCTX);
+    }
+
+    W.saveStations=[];
+    for(const type of ['storage','testroom','server','office4','offices','room079','eleccenter','surveillance','lobby']){
+      const r=W.rooms[type];if(!r)continue;
+      const away=Object.keys(r.cell.open).find(d=>!r.cell.open[d])||'s',d=S.DIRS[away];
+      const x=r.cx+d.dc*3.69,z=r.cz-d.dr*3.69;
+      const rot={n:0,s:Math.PI,e:-Math.PI/2,w:Math.PI/2}[away];
+      addSign(S.makeSignTex('保存终端','EUCLID / F5',{border:'#6fdfad'}),x,1.74,z,rot,1.3,.43);
+      W.saveStations.push({x:r.cx+d.dc*2.75,z:r.cz-d.dr*2.75});
     }
 
     for (const cell of L.cells.values()) {
@@ -748,7 +778,7 @@ window.SCP = window.SCP || {};
       }
       W.pdRim = rim;
       W.pd = { center: { x: PD.ox, z: PD.oz }, exits };
-      W.pdLight = addLight(0x661111, 0.9, 30, PD.ox, 4, PD.oz);
+      W.pdLight = dynamicLight(0x661111, 0.9, 30, PD.ox, 4, PD.oz);
     }
 
     {
@@ -758,6 +788,8 @@ window.SCP = window.SCP || {};
       W.outsideColliders = outCols;
       addBox(mats.metal, 34, 1.0, 0.4, O.ox, 0.5, O.oz + 10, 0, false);
       outCols.push(S.aabb(O.ox, O.oz + 10, 17, 0.3, 0, 1.2));
+      addBox(mats.metal,34,1,.4,O.ox,.5,O.oz-10,0,false);
+      outCols.push(S.aabb(O.ox,O.oz-10,17,.26,0,1.2));
       addBox(mats.metal, 0.4, 1.0, 20, O.ox - 17, 0.5, O.oz, 0, false);
       outCols.push(S.aabb(O.ox - 17, O.oz, 0.3, 10, 0, 1.2));
       addBox(mats.metal, 0.4, 1.0, 20, O.ox + 17, 0.5, O.oz, 0, false);
@@ -795,17 +827,33 @@ window.SCP = window.SCP || {};
       addSign(S.makeSignTex('GATE B — 顶层平台', '等待撤离 · LZ-B', { border: '#7fbf6a' }), O.ox, 4.2, O.oz + 12.4 - 2.01, Math.PI, 5, 1.25);
     }
 
-    for (const [mat, list] of buckets) {
-      if (!list.length) continue;
-      const merged = S.mergeGeos(list);
-      const mesh = new THREE.Mesh(merged, mat);
-      mesh.frustumCulled = false;
-      scene.add(mesh);
+    // Keep batching, but give the renderer spatial bounds instead of one uncullable map-sized mesh.
+    for(const [mat,list] of buckets){
+      const groups=new Map();
+      for(const entry of list){
+        const e=entry.matrix.elements,k=Math.floor(e[12]/24)+':'+Math.floor(e[14]/24);
+        if(!groups.has(k))groups.set(k,[]);
+        groups.get(k).push(entry);
+      }
+      for(const group of groups.values()){
+        const merged=S.mergeGeos(group); if(!merged)continue;
+        merged.computeBoundingSphere();
+        const mesh=new THREE.Mesh(merged,mat);
+        mesh.matrixAutoUpdate=false;scene.add(mesh);
+        for(const entry of group)entry.geo.dispose();
+      }
     }
+    buckets.clear();
 
-    if (S.buildExtraAreas) S.buildExtraAreas(RCTX);
-
+    const doorGrid=new Map();
+    for(const d of L.doors){
+      const k=S.key(S.colOf(d.x),S.rowOf(d.z));
+      if(!doorGrid.has(k))doorGrid.set(k,[]);
+      doorGrid.get(k).push(d);
+    }
     W.extraColliders = {};
+    if (S.buildExtraAreas) S.buildExtraAreas(RCTX);
+    S.buildIntake(RCTX);
     W.collidersNear = function (x, z, area) {
       if (area === 'pd') return W.pdColliders.concat(W.pdRim);
       if (area === 'outside') return W.outsideColliders;
@@ -822,13 +870,11 @@ window.SCP = window.SCP || {};
       const out = [];
       for (let dc = -1; dc <= 1; dc++)
         for (let dr = -1; dr <= 1; dr++) {
-          const li = W.colliders.get(S.key(c + dc, r + dr));
+          const k=S.key(c+dc,r+dr),li=W.colliders.get(k);
           if (li) for (const b of li) out.push(b);
+          const doors=doorGrid.get(k);
+          if(doors)for(const d of doors) if(Math.abs(d.x-x)<6&&Math.abs(d.z-z)<6&&d.amount<.7&&!d.broken)out.push(d.aabb);
         }
-      for (const d of L.doors) {
-        if (Math.abs(d.x - x) < 6 && Math.abs(d.z - z) < 6 && d.amount < 0.7 && !d.broken)
-          out.push(d.aabb);
-      }
       return out;
     };
 

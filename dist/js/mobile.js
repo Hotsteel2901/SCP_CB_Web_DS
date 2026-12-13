@@ -43,7 +43,8 @@ window.SCP = window.SCP || {};
     };
     mk('tInteract', 'E', '互动', 'primary');
     mk('tBlink', '◉', '眨眼');
-    mk('tSprint', '»', '冲刺');
+    mk('tSprint','»','冲刺');
+    mk('tCrouch','↓','静步');
     const side = el('div', '', root);
     side.id = 'touchSide';
     const mkSide = (id, label) => {
@@ -144,6 +145,8 @@ window.SCP = window.SCP || {};
     };
     canvas.addEventListener('pointerup', up);
     canvas.addEventListener('pointercancel', up);
+    canvas.addEventListener('lostpointercapture',up);
+    document.addEventListener('visibilitychange',()=>{if(document.hidden){resetJoy();lookId=null;}});
 
     const tap = (id, fn, repeat) => {
       const b = document.getElementById(id);
@@ -172,6 +175,7 @@ window.SCP = window.SCP || {};
       G.touchSprint = !G.touchSprint;
       document.getElementById('tSprint').classList.toggle('on', G.touchSprint);
     });
+    tap('tCrouch',()=>{G.touchCrouch=!G.touchCrouch;document.getElementById('tCrouch').classList.toggle('on',G.touchCrouch);});
     tap('tInv', () => G.toggleInventory());
     tap('tMap', () => G.toggleSnav());
     tap('tNvg', () => G.toggleNvg());
