@@ -99,8 +99,7 @@ window.SCP = window.SCP || {};
       }
       if(Array.isArray(s.roomEvents))g.world.events?.forEach((e,i)=>{const r=s.roomEvents[i];if(r&&r.type===e.type)Object.assign(e,pick(r,['done','count','timer','phase']));});
     }
-    g.npcs.p096.mesh.scale.y=g.npcs.p096.state==='idle'?.62:1;
-    g.npcs.p096.mesh.rotation.x=g.npcs.p096.state==='idle'?.5:0;
+    S.characters.pose096(g.npcs.p096.mesh,g.npcs.p096.state==='idle');
     if(g.npcs.p106.state==='recall')g.npcs.p106.mesh.visible=true;
     if (s.puddle && coord(s.puddle.x) && coord(s.puddle.z)) {
       g.npcs.p106.puddle=g.world.addPuddle(s.puddle.x,s.puddle.z, Math.max(0.5,Math.min(5,s.puddle.size||2)));

@@ -1,0 +1,85 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<title>R5 / Actor Atelier</title>
+<style>
+html,body{margin:0;background:#101920;color:#d9e6dd;font:15px monospace}canvas{display:block;margin:0 auto}#log{position:fixed;top:3px;left:6px;color:#badaae}body.done #log{display:none}
+</style>
+<div id="log">Drawing live assets...</div><canvas id="sheet"></canvas>
+<script src="../lib/three.min.js"></script>
+<script src="../js/util.js"></script><script src="../js/fx.js"></script>
+<script>
+window.addEventListener('error',e=>{window.qaError=String(e.error||e.message);});
+const srcs=['character-art.js','models.js','anomaly-models.js'];
+for(const s of srcs)document.write('<script src="../js/'+s+'"><'+'/script>');
+</script>
+<script>
+const labels={
+'escort':'Site-19 / Escort','mtf':'Epsilon / Response','chaos':'Chaos / Field crew','dclass':'D-Class / Intake','researcher':'Research / Lab coat','zombie':'049-2 / Infected attendant','bio008':'008 / Quarantine worker','possessed':'035 / Host',
+'173':'173 / Caster-07','106':'106 / The Old Man','096':'096 / Shy Guy','049':'049 / The Doctor','939':'939 / Eyeless Hunter','966':'966 / Sleep Killer','372':'372 / Peripheral Jumper','513-1':'513-1 / Stalker','035-mask':'035 / Mask',
+'1048':'1048 / Teddy','1048-A':'1048-A / Builder','duck':'Duck / Easter egg','860-3':'860-3 / Forest dweller','1499-1':'1499-1 / Ashland walker','1123':'1123 / Anomalous skull'
+};
+const sections=[
+ ['PERSONNEL / I',['escort','mtf','chaos','dclass']],
+ ['PERSONNEL / II',['researcher','zombie','bio008','possessed','035-mask']],
+ ['CONTAINMENT / I',['173','106','096','049']],
+ ['CONTAINMENT / II',['939','966','372','513-1']],
+ ['MISCELLANY / I',['1048','1048-A','duck','1123']],
+ ['OFF-SITE',['860-3','1499-1']]
+];
+const q=new URLSearchParams(location.search);
+const part=Math.min(5,Math.max(0,+(q.get('set')||0)));
+const [section,ids]=sections[part];
+const w=324,h=220,header=77,sheet=document.getElementById('sheet');
+sheet.width=1094;sheet.height=header+(h+32)*ids.length+8;
+const ctx=sheet.getContext('2d');
+ctx.fillStyle='#101920';ctx.fillRect(0,0,sheet.width,sheet.height);
+ctx.fillStyle='#dce7df';ctx.font='bold 26px monospace';ctx.fillText('DEAD CIRCUIT / ACTOR ATELIER',24,32);
+ctx.fillStyle='#92b2ae';ctx.font='15px monospace';ctx.fillText(section+'   |   R5 PRODUCTION GEOMETRY + UV MATERIALS',25,56);
+const r=new THREE.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:true});
+r.setPixelRatio(1);r.setSize(w,h);r.outputEncoding=THREE.sRGBEncoding;
+r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=.96;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x263640);
+const hemi=new THREE.HemisphereLight(0xe6f1ff,0x6e5c4e,.62);scene.add(hemi);
+function light(color,intensity,x,y,z){
+ const d=new THREE.DirectionalLight(color,intensity);d.position.set(x,y,z);scene.add(d);
+}
+light(0xffe5c9,.82,2,4,4);light(0xc3dcff,.27,-3,2,2);light(0x79adc5,.54,-1,4,-3);
+const grid=new THREE.GridHelper(10,40,0x536772,0x364954);grid.position.y=-.002;scene.add(grid);
+const cam=new THREE.OrthographicCamera();
+const report={section,rows:[],errors:[]};
+function render(){
+ for(let row=0;row<ids.length;row++){
+    const id=ids[row],g=SCP.characters.create(id);
+    const y=header+row*(h+32);
+    scene.add(g);
+    const b=new THREE.Box3().setFromObject(g), span=b.getSize(new THREE.Vector3()),mid=b.getCenter(new THREE.Vector3());
+    const hspan=id==='035-mask'?.40:Math.max(.44,span.y);
+    const size=Math.max(hspan,span.x*.75,span.z*.78)*1.20;
+    const views=[['FRONT',0],['SIDE',Math.PI*.5],['BACK',Math.PI]];
+    const mats=new Set(),unpainted=[];
+    g.traverse(o=>{
+      if(!o.isMesh||o.name==='contact-shadow')return;
+      mats.add(o.material.name);
+      if(!o.material.name.startsWith('R5/'))unpainted.push(o.name);
+    });
+    const records=[];
+    ctx.fillStyle='#d9e6dd';ctx.font='bold 17px monospace';ctx.fillText(labels[id],24,y+20);
+    ctx.fillStyle='#b9c8b7';ctx.font='12px monospace';ctx.fillText(mats.size+' painted materials',sheet.width-203,y+20);
+    views.forEach(([label,a],i)=>{
+       cam.top=size*.5;cam.bottom=-size*.5;cam.left=-size*.5*(w/h);cam.right=-cam.left;
+       const aimY=id==='035-mask'?mid.y:Math.max(.13,mid.y);
+       cam.position.set(Math.sin(a)*5+mid.x,aimY+.20,Math.cos(a)*5+mid.z);
+       cam.lookAt(mid.x,aimY,mid.z);cam.updateProjectionMatrix();
+       r.render(scene,cam);
+       const x=24+i*(w+33);ctx.drawImage(r.domElement,x,y+28,w,h);
+       ctx.fillStyle='#17272d';ctx.fillRect(x+7,y+34,63,19);
+       ctx.fillStyle='#dfca9c';ctx.font='12px monospace';ctx.fillText(label,x+11,y+48);
+       records.push({label,triangles:r.info.render.triangles,calls:r.info.render.calls});
+    });
+    scene.remove(g);
+    report.rows.push({id,colors:mats.size,unpainted,views:records});
+ }
+ window.gallery=report;
+ document.body.classList.add('done');
+}
+setTimeout(render,0);
+</script>

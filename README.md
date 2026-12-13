@@ -1,4 +1,4 @@
-# SCP：收容失效 · Dead Circuit R4
+# SCP：收容失效 · Dead Circuit R5
 
 这是独立的浏览器同人重制版，以 Regalis 的 PC 原作 **1.3.11** 为对照。游戏本体不联网，不下载外部素材。历史 GitHub Pages 不是这个尚未发布的构建。
 
@@ -32,5 +32,7 @@
 - CHROME=/path/to/chromium sh tests/run-browser.sh：浏览器回归；需要 Python Playwright。带自动化夹具的步骤不能视为完整实玩通关。
 - python3 tools/build.py /path/to/output：生成无开发依赖的静态目录。
 - node tools/render-sfx.cjs audio/sfx：导出音效 WAV；本地启动服务器后，运行 SCP_URL=http://127.0.0.1:8000 CHROME=/path/to/chromium python3 tools/render-score.py audio/score 导出配乐预览。
+
+R5 更新：全套 23 项角色与可视异常资产重建，含角色材质、三视图与场景实摄的复现脚本。细节和完整出场矩阵见 [R5 角色验收](docs/R5-CHARACTERS.md)。
 
 署名、上游参考与适用许可见 [ATTRIBUTION.md](ATTRIBUTION.md)。细节、对照差异和验证范围见 [R4 验证报告](docs/R4-REPORT.md)。

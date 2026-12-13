@@ -38,16 +38,6 @@ window.SCP = window.SCP || {};
   };
 
   /* -------------------------------------------------- 模型 */
-  function humanoid(mats, o) {
-    const opts = Object.assign({}, o, {
-      torso: (mats && mats.torso) || (mats && mats.skin),
-      pants: (mats && mats.skin),
-      sleeve: (mats && mats.torso) || (mats && mats.skin),
-      skin: (mats && mats.skin) || undefined
-    });
-    return S.models.humanoid(opts);
-  }
-
   function build049(T) { return S.models.build049(T); }
   function build939(T) { return S.models.build939(T); }
   function build966(T) { return S.models.build966(T); }
@@ -198,7 +188,7 @@ window.SCP = window.SCP || {};
           const moving=dist2(e.x,e.z,target.x,target.z)>.7;
           const waypoint=moving?S.nav.roomWaypoint(G,e,target.x,target.z,dt,S.nav.passOpen):null;
           const moved=waypoint?stepToward(e,waypoint.x,waypoint.z,e.state==='chase'?e.speed*(G.keter?1.12:1):e.state==='investigate'?2.5:1.3,dt,.39):0;
-          walkAnim(e,e.t,moved>0.002?.46:0);
+          S.characters.gait(m,e.t,moved>0.002?.42:0,e.state==='chase');
           face(m,e.x,e.z,target.x,target.z);
           if(d<1.18&&G.canSeePoint(e.x,e.z)&&!G.god&&!G.notarget){A.roar939(e.x,e.z);G.die('d939');}
         };
@@ -244,8 +234,7 @@ window.SCP = window.SCP || {};
     if (W.spawn.p372) {
       const sp = W.spawn.p372;
       const e = { x: sp.x, z: sp.z, cool: rng.range(20, 45), show: 0 };
-      const m = build966(T);
-      m.traverse(function (o) { if (o.material) { o.material = o.material.clone(); o.material.opacity = 0.5; } });
+      const m = S.characters.create('372');
       m.visible = false;
       game.scene.add(m);
       EXTRA.p372 = e;
@@ -276,14 +265,7 @@ window.SCP = window.SCP || {};
 
     /* ---------------------------------------------------- SCP-035 被占有者 */
     if (W.spawn.possessed) {
-      const m = humanoid({ skin: new THREE.MeshLambertMaterial({ color: 0xcfc8bc }),
-        torso: new THREE.MeshLambertMaterial({ color: 0xe6e2d6 }) },
-        { legLen: 0.95, torsoH: 0.8, armLen: 0.9 });
-      const maskM = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10),
-        new THREE.MeshLambertMaterial({ color: 0xf0ece0 }));
-      maskM.position.y = 2.0;
-      maskM.scale.set(1, 1.2, 0.6);
-      m.add(maskM);
+      const m = S.characters.create('possessed');
       const e = { mesh: m, x: W.spawn.possessed.x, z: W.spawn.possessed.z, t: 0, hit: 0, laugh: 0 };
       m.position.set(e.x, 0, e.z);
       game.scene.add(m);
@@ -422,9 +404,7 @@ window.SCP = window.SCP || {};
         spawns.push({ x: W.rooms.medbay.cx - 2.2, z: W.rooms.medbay.cz + 2.0 });
       }
       for (const sp of spawns) {
-        const skin = new THREE.MeshLambertMaterial({ color: 0x8a9a72 });
-        const m = humanoid({ skin: skin, torso: new THREE.MeshLambertMaterial({ color: 0xe4e0d4 }) },
-          { legLen: 0.95, torsoH: 0.75, armLen: 0.95 });
+        const m = S.characters.create(sp.kind==='bio008'?'bio008':'zombie');
         const e = {
           mesh: m, x: sp.x, z: sp.z, home: { x: sp.x, z: sp.z }, t: rng.range(0, 6),
           hit: 0, moan: rng.range(2, 8), wander: null

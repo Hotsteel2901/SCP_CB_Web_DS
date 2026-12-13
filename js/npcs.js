@@ -6,10 +6,6 @@ window.SCP = window.SCP || {};
     return S.models.build173(T);
   }
 
-  function humanoid(mats, opts) {
-    return S.models.humanoid(Object.assign({}, opts, { torso: (mats && mats.torso) || (mats && mats.skin), pants: (mats && mats.skin), sleeve: (mats && mats.torso) || (mats && mats.skin) }));
-  }
-
   function build106(T) {
     return S.models.build106(T);
   }
@@ -18,8 +14,8 @@ window.SCP = window.SCP || {};
     return S.models.build096(T);
   }
 
-  function buildDClass() {
-    return S.models.dclass();
+  function buildDClass(i) {
+    return S.models.dclass(i);
   }
 
   S.createNpcs = function (game) {
@@ -60,13 +56,12 @@ window.SCP = window.SCP || {};
     N.p096.mesh.position.set(N.p096.x, 0, N.p096.z);
     N.p096.mesh.rotation.y = N.p096.yaw;
     N.p096.sitPose = true;
-    N.p096.mesh.scale.y = 0.62;
-    N.p096.mesh.rotation.x = 0.5;
+    S.characters.pose096(N.p096.mesh,true);
     game.scene.add(N.p096.mesh);
 
     N.dclass = [];
     for (let i = 0; i < 2; i++) {
-      const m = buildDClass();
+      const m = buildDClass(i);
       const px = W.spawn.chamber.x + (i === 0 ? -1.2 : 1.2);
       const pz = W.spawn.chamber.z - 0.6;
       m.position.set(px, 0, pz);
@@ -421,8 +416,7 @@ window.SCP = window.SCP || {};
             p.seen = (p.seen || 0) + dt;
             if (p.seen > 0.25) {
               p.state = 'enrage'; p.t = 0;
-              p.mesh.scale.y = 1;
-              p.mesh.rotation.x = 0;
+              S.characters.pose096(p.mesh,false);
               S.audio.scream096Start();
               if (p.sob) p.sob.set(0, 0.1);
               g.subtitle('你看到了它的脸。');

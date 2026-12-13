@@ -170,10 +170,9 @@ window.SCP = window.SCP || {};
     const m = ctx.mats;
     ctx.addBox(m.metal, 1.4, 1.1, 1.4, cx, 0.55, cz - 1.2, 0.5, true, cell);
     ctx.addBox(m.white, 1.0, 0.08, 1.0, cx, 1.12, cz - 1.2, 0.5, false, cell);
-    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10),
-      new THREE.MeshLambertMaterial({ map: ctx.T.skin096 }));
-    skull.position.set(cx, 1.42, cz - 1.2);
-    skull.scale.set(1, 1.1, 1.2);
+    const skull=S.characters.create('1123');
+    skull.position.set(cx,1.23,cz-1.2);
+    skull.rotation.y=.26;
     ctx.scene.add(skull);
     ctx.addBox(m.dark, 0.7, 1.6, 0.6, cx + 2.8, 0.8, cz + 2.8, 0, true, cell);
     ctx.addPickup('d1123', cx + 2.8, 1.7, cz + 2.8);
@@ -336,17 +335,16 @@ window.SCP = window.SCP || {};
     ctx.W.gasCells.add(S.key(cell.c, cell.r));
     ctx.W.bioCells = ctx.W.bioCells || new Set();
     ctx.W.bioCells.add(S.key(cell.c, cell.r));
-    ctx.W.spawn.zombies = [{ x: cx + 2.0, z: cz + 2.0, home: { x: cx + 2.0, z: cz + 2.0 } }];
+    ctx.W.spawn.zombies = [{ kind:'bio008',x: cx + 2.0, z: cz + 2.0, home: { x: cx + 2.0, z: cz + 2.0 } }];
     sgn(ctx, 'SCP-008', '僵尸瘟疫 · 生化危害', { border: '#c33', fg2: '#c33' }, cx, 3.2, cz - 4 + 0.28, 0, 3.0, 0.62);
   };
 
   R.room035 = function (cell, cx, cz, ctx) {
     const m = ctx.mats;
     ctx.addBox(m.dark, 2.0, 1.4, 2.0, cx, 0.7, cz - 2.2, 0, true, cell);
-    const mask = new THREE.Mesh(new THREE.SphereGeometry(0.45, 14, 12),
-      new THREE.MeshLambertMaterial({ color: 0xe8e4d8 }));
-    mask.position.set(cx, 1.7, cz - 2.2);
-    mask.scale.set(1, 1.2, 0.6);
+    const mask=S.characters.create('035-mask');
+    mask.position.set(cx,1.72,cz-2.2);
+    mask.scale.setScalar(1.54);
     ctx.scene.add(mask);
     ctx.addBox(m.white, 0.9, 0.1, 0.9, cx, 1.42, cz - 2.2, 0, false, cell);
     ctx.addPickup('d035', cx - 2.8, 0.5, cz + 2.8);

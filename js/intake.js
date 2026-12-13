@@ -49,7 +49,7 @@ window.SCP=window.SCP||{};
     label('D–9341','收容部门 / 例行测试',0,2.65,5.74,3.0,.63,Math.PI);
     label('收容间 173','保持视线 / 抵达后待命',0,2.55,-15.74,3.9,.83,0);
     label('人员登记','PRIORITY: ESCORT',-2.1,2.29,-.78,1.8,.48,0);
-    const guard=S.models.mtf();guard.position.set(x+1.4,0,z-2.45);guard.rotation.y=-.3;group.add(guard);
+    const guard=S.characters.create('escort');guard.position.set(x+1.4,0,z-2.45);guard.rotation.y=-.3;group.add(guard);
     const a={x,z,group,panel,doorAabb,c,lock,open:false,brief:false};
     W.intake=a;W.extraColliders[AREA]=c;
     function it(ox,oz,r,hint,action){W.interact.push({x:x+ox,z:z+oz,r,y:1.4,area:AREA,hint,action});}

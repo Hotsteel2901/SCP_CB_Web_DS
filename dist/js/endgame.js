@@ -608,7 +608,7 @@ window.SCP = window.SCP || {};
         spawnMTF(A_.ox - 6, A_.oz - 6, 3);
       } else {
         G.announce('Gate A surface. Chaos Insurgency team on site.', 'A 大门地表。混沌分裂者小队已抵达。');
-        spawnMTF(A_.ox + 8, A_.oz - 4, 2);
+        spawnMTF(A_.ox + 8, A_.oz - 4, 2,'chaos');
       }
     }, 3800);
   };
@@ -725,17 +725,14 @@ window.SCP = window.SCP || {};
   };
 
   /* ======================================================= 机动特遣队（结局演出） */
-  function mtfMesh() {
-    return S.models.mtf();
-  }
-  function spawnMTF(x, z, n) {
+  function spawnMTF(x, z, n, role='mtf') {
     for (let i = 0; i < n; i++) {
-      const m = mtfMesh();
+      const m = S.characters.create(role,i);
       const px = x + (i - (n - 1) / 2) * 1.6;
       m.position.set(px, 0, z);
       G.scene.add(m);
       G.mtf = G.mtf || [];
-      G.mtf.push({ mesh: m, x: px, z: z, t: Math.random() * 3, cool: 0 });
+      G.mtf.push({ mesh: m, x: px, z: z, t: Math.random() * 3, cool: 0, role });
     }
   }
   function updateMTF(dt) {
@@ -758,7 +755,7 @@ window.SCP = window.SCP || {};
       u.mesh.rotation.y = Math.atan2(G.player.x - u.x, G.player.z - u.z);
       if (d < 5.0 && u.cool <= 0) {
         u.cool = 6;
-        G.subtitle('MTF：“放下双手！跪在地上！”');
+        G.subtitle(u.role==='chaos'?'混沌分裂者：“这边，快走。”':'MTF：“别动，双手放在我看得到的地方。”');
         A.tone({ wave: 'square', f0: 420, vol: 0.08, dur: 0.1 });
       }
       u.cool -= dt;
@@ -813,6 +810,7 @@ window.SCP = window.SCP || {};
       }
       if (G.monsterMesh) {
         G.monsterMesh.position.set(m.x, 0, m.z);
+        S.characters.gait(G.monsterMesh,m.t,d>1?.38:0,d<8);
         G.monsterMesh.rotation.y = Math.atan2(G.player.x - m.x, G.player.z - m.z);
         G.monsterMesh.visible = d < 60;
       }
@@ -851,7 +849,10 @@ window.SCP = window.SCP || {};
       }
       if (G.odimMesh) {
         for (let i = 0; i < G.odimMesh.length; i++) {
-          G.odimMesh[i].position.set(G.odim.monsters[i].x, 0, G.odim.monsters[i].z);
+          const mo=G.odim.monsters[i],rig=G.odimMesh[i].userData;
+          const d=Math.hypot(G.player.x-mo.x,G.player.z-mo.z),sw=Math.sin(G.time*5+i*.6)*(d>2?.28:.035);
+          rig.legL.rotation.x=sw;rig.legR.rotation.x=-sw;rig.armL.rotation.x=sw*.55;rig.armR.rotation.x=-sw*.55;
+          G.odimMesh[i].position.set(mo.x,0,mo.z);
           G.odimMesh[i].rotation.y = Math.atan2(G.player.x - G.odim.monsters[i].x, G.player.z - G.odim.monsters[i].z);
         }
       }

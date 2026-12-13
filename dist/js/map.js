@@ -142,8 +142,16 @@ window.SCP = window.SCP || {};
       l.position.set(x,y,z); scene.add(l); return l;
     }
     function corpse(x, z, mat, ry) {
-      addBox(mat, 0.55, 0.3, 1.5, x, 0.15, z, ry, false);
-      addBox(mats.white, 0.3, 0.26, 0.3, x + Math.sin(ry || 0) * 0.9, 0.14, z + Math.cos(ry || 0) * 0.9, 0, false);
+      const id=mat===mats.navy?'escort':mat===mats.orange?'dclass':'researcher';
+      const m=S.characters.create(id,Math.abs(Math.round((ry||0)*10))%2);
+      m.userData.sceneRole='fallen-'+id;
+      const h=m.userData;
+      h.armL.rotation.set(.26,0,-.40);h.armR.rotation.set(-.22,0,.24);
+      h.legL.rotation.z=.07;h.legR.rotation.z=-.14;h.head.rotation.z=.17;
+      if(m.getObjectByName('contact-shadow'))m.remove(m.getObjectByName('contact-shadow'));
+      m.position.set(x-.41*Math.sin(ry||0),.16,z-.41*Math.cos(ry||0));
+      m.rotation.order='YXZ';m.rotation.y=ry||0;m.rotation.x=-Math.PI*.5;
+      scene.add(m);
       addDecal(T.blood, x, z, rng.range(1.6, 2.6));
     }
 

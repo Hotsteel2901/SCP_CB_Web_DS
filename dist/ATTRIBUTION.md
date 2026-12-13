@@ -1,11 +1,11 @@
 # Attribution / 署名
 
-**SCP: Containment Breach — Web / Dead Circuit R4** is an unofficial fan remake.
+**SCP: Containment Breach — Web / Dead Circuit R5** is an unofficial fan remake.
 It is not represented as a release by Undertow Games or the SCP Wiki.
 
 - *SCP – Containment Breach* was created by Joonas “Regalis” Rikkonen / Undertow Games and its credited contributors. See the [upstream source](https://github.com/Regalis11/scpcb/tree/edb8fe0840b78f14d1aef3a0bf6174630e7be296), [upstream credits](https://github.com/Regalis11/scpcb/blob/edb8fe0840b78f14d1aef3a0bf6174630e7be296/Credits.txt), and [1.3.11 version declaration](https://github.com/Regalis11/scpcb/blob/edb8fe0840b78f14d1aef3a0bf6174630e7be296/Main.bb). The behavior was studied; no upstream Blitz code, binary, maps, recording, or textures are bundled.
 - SCP terms, concepts, and characters are adapted from the SCP Wiki. The relevant license is [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) per the [SCP Wiki Licensing Guide](https://scp-wiki.wikidot.com/licensing-guide). See the official [attribution metadata](https://scp-wiki.wikidot.com/attribution-metadata) and linked article history for individual provenance and contributors.
-- The game uses an independently designed angular sculpture for SCP-173. Neither the former article photograph, Izumi Katō’s Untitled 2004 sculpture nor the original game’s model or face textures are included in this package. The Fault Marker model is not a recreation of that sculpture.
+- The game uses an independently designed humanoid concrete casting for SCP-173. Neither the former article photograph, Izumi Katō’s Untitled 2004 sculpture nor the original game’s model or face textures are included in this package. The Caster-07 model is not a recreation of that sculpture.
 - Three.js is vendored and retains its separate MIT license in [lib/THREE-LICENSE.txt](lib/THREE-LICENSE.txt). The remaining repository baseline’s authorship is recorded in the [Hotsteel2901 repository](https://github.com/Hotsteel2901/SCP_CB_Web_DS) and its history. Repository-level re-licensing of code with no established grant is not asserted. Obtain the owner’s approval for a public distribution, retain these notices, and comply with ShareAlike on SCP-derived creative material.
 
 | SCP source article | Credits in wiki metadata |
