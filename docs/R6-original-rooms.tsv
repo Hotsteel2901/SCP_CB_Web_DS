@@ -1,0 +1,97 @@
+原版房型	rooms.ini 行	形状	配置区／实际例外	Web 对应	归类	实现差异或缺失依据	原版程序补充参考
+lockroom	21	2C	LCZ/EZ	lockroom	功能近似/形状参考	LCZ 双门可实际互锁；原也可在 EZ，内置限时与门状态转换非逐项等同，候选取决于既有双门。	MapSystem.bb:2194；Web: js/r6-hall-rooms.js
+173	29	1	特置	intake / chamber173	功能近似/形状参考	押送接待、授权门与收容间分区；未复刻原地牢通道、押送路径和原片段。	MapSystem.bb:4382；UpdateEvents.bb:346
+start	36	1	特置	chamber173	功能近似/形状参考	失效后的专用开场房，D 级遭遇与出口已做；演出和后续尸体触发不逐项相同。	MapSystem.bb:3940
+room1123	43	2	LCZ	room1123	功能近似/形状参考	入内看见骷髅触发伤害/闪回提示；未切入原版专用记忆关卡，改为单入口。	MapSystem.bb:4776；UpdateEvents.bb:6629
+room1archive	51	1	LCZ	archive	功能近似/形状参考	有货架和可搜拾物；藏品位置/生成表简化。	MapSystem.bb:4654；UpdateEvents.bb:8686
+room2storage	58	2	LCZ	recursive	功能近似/形状参考	对应 recursive 的循环事件，而不是发一级卡的 storage；原来直通储藏走廊改为 Web 的重复回圈，非全套出入口与事件。	MapSystem.bb:2755；UpdateEvents.bb:4476
+room3storage	66	3	LCZ	storage939	功能近似/形状参考	原版多层地下仓库、多个巡逻个体；Web 同层仓库有声音追踪，未保留三向通行/地下电梯。	MapSystem.bb:3265；UpdateEvents.bb:4918
+room2tesla_lcz	74	2	LCZ		通用占位/未实现	已有检查点 B 的同族 Tesla，但不是轻区直式型号或安放密度。	rooms.ini 按行复查
+endroom	81	1	LCZ/EZ		通用占位/未实现	仅继承单入口死路；缺红灯与不能打开的终端大门这套专有结构。	MapSystem.bb:4182
+room012	89	2	LCZ	room012	功能近似/形状参考	有乐谱、强迫接近与伤害；原地下拘束和目击演出未移植，改为单入口。	MapSystem.bb:3566；UpdateEvents.bb:5053
+room205	97	1	LCZ	room205	功能近似/形状参考	有灯、影子和异象；原每组影子姿态与事件节拍未全部还原。	MapSystem.bb:4141；UpdateEvents.bb:6206
+room2	105	2	LCZ		通用占位/未实现	通用直走廊具有二门拓扑，没有独立原型权重、几何或专属材质。	MapSystem.bb:1670
+room2_2	112	2	LCZ		通用占位/未实现	全局偶见风机/风扇元素，不等于专有墙通风口走廊。	MapSystem.bb:3551
+room2_3	119	2	LCZ		通用占位/未实现	普通直廊无该型号的大跨度和地灯组合。	MapSystem.bb:5023
+room2_4	126	2	LCZ		通用占位/未实现	普通直廊没有独立的不可开侧门；原版可叠加事件也未对应。	MapSystem.bb:5400
+room2_5	133	2	LCZ		通用占位/未实现	没有该型号的降低顶板和对应可读空间。	rooms.ini 按行复查
+room2C	140	2C	LCZ		通用占位/未实现	有普通二向直角转角；未分原单独房型与几何。	MapSystem.bb:1672
+room2c2	147	2C	LCZ		通用占位/未实现	有轻区色调的普通转角，未分该专属组合。	rooms.ini 按行复查
+room2closets	154	2	LCZ	closets	功能近似/形状参考	有储物柜、气体防护补给和 173 场景；原版联通廊/两名 NPC 行为仅压缩。	MapSystem.bb:3802；UpdateEvents.bb:2613
+room2elevator	163	2	LCZ	room2elevator	功能近似/形状参考	LCZ 两向走廊和实体侧置电梯；选定一处有守卫走进门与分段声音/闸板，原摄像抖动、音轨、守卫全状态和随机抽房非逐项等同。	MapSystem.bb:2904；UpdateEvents.bb:2700；Web: js/r6-hall-rooms.js
+room2doors	170	2	LCZ	room2doors	功能近似/形状参考	LCZ 有普通双门时才可生成，双门互锁、红/警示构件可辨；ini shape=2，但描述为红光 T 型，且原 room2doors173 事件未移入。	MapSystem.bb:4307；Web: js/r6-hall-rooms.js
+room2scps	177	2	LCZ	room2scps	功能近似/形状参考	LCZ 直廊分隔四个三级小隔间，可取 714、1025、860 并查看 427 转运单；上游还在中间布置两道三级门，Web 侧室机制不截断主路。	MapSystem.bb:4023；Web: js/r6-side-rooms.js
+room860	184	2	特置	paired blue door / forest	功能近似/形状参考	蓝钥匙打开配对门，进出 Web 林区；未还原原房两端连接、各阶段和完整森林布局。	MapSystem.bb:2111；UpdateEvents.bb:6407
+room2testroom2	190	2	LCZ	testroom	功能近似/形状参考	有二级卡、窗口/173 破窗声；侧实验室被压缩成单入口房，非原动线与玻璃路径。	MapSystem.bb:2694
+room3	197	3	LCZ		通用占位/未实现	有通用三岔路；缺背墙隔笼形制。	MapSystem.bb:1674
+room3_2	204	3	LCZ		通用占位/未实现	通用三岔近似拓扑，不单独实现原版针对这一编号的资源与布局。	rooms.ini 按行复查
+room4	211	4	LCZ		通用占位/未实现	通用十字口；未构建原版室内悬空金属步道。	MapSystem.bb:1676；UpdateEvents.bb:5027
+room4_2	218	4	LCZ		通用占位/未实现	通用十字口；未独立分配原版的另一型十字。	rooms.ini 按行复查
+roompj	225	1	LCZ	roompj	功能近似/形状参考	有 SCP-372 余光事件和维护门代码线索；观察设施与原始记号触发非逐项相同。	MapSystem.bb:2527
+914	233	1	LCZ	room914	功能近似/形状参考	单入口、旋钮、进料、运转与产物；Web 出货事务完整但全部原版配方、概率及机器细节不同。	MapSystem.bb:4328；UpdateEvents.bb:7351
+room2gw	240	2	LCZ	gasCorridor	功能近似/形状参考	气体区、伤害与防毒面具兼容；原版污染闸的双门时序没有由 gasCorridor 复刻。	MapSystem.bb:5059
+room2gw_b	247	2	LCZ		通用占位/未实现	普通气体区不是原破损损态的独立专属房。	UpdateEvents.bb:7696
+room1162	254	2C	LCZ	room1162	功能近似/形状参考	墙洞能交换物品；原为有两个方向的转角，Web 叶房/兑换池不同。	MapSystem.bb:5166；UpdateEvents.bb:7752
+room2scps2	261	2	LCZ	roomscps2	功能近似/形状参考	有 1499 与 500 隔离场景；原来两门走廊及锁/小事件浓缩。	MapSystem.bb:5181；UpdateEvents.bb:7719
+room2sl	268	2	LCZ	surveillance	功能近似/形状参考	有三级卡门与轻区解封控制；摄像、双门房和异常演出仍简化。	MapSystem.bb:5236；UpdateEvents.bb:8108
+lockroom3	276	2C	LCZ		通用占位/未实现	缺原版破损气闸和另行开通的旁路；普通转角不算。	MapSystem.bb:5419
+room4info	283	4	LCZ		通用占位/未实现	普通四岔路，没有四向资讯中心专用结构与标识组合。	rooms.ini 按行复查
+room3_3	290	3	LCZ		通用占位/未实现	普通三岔未分第三套独立结构。	rooms.ini 按行复查
+checkpoint1	297	2	LCZ-HCZ（区界）	checkpoint A	功能近似/形状参考	分区门卡和监控封锁生效；原版格局、动画和配置触发仍不同。	MapSystem.bb:2589
+008	305	1	HCZ	room008	功能近似/形状参考	需携防护装备实地封盖以开放 CPB；隔离布局、原始电梯/感染表现为适配。	MapSystem.bb:3046；UpdateEvents.bb:7129
+room035	313	1	HCZ	room035	功能近似/形状参考	隔离宿主、放行选择、侵蚀提示；完整阀门、扩散阶段、原对话省略。	MapSystem.bb:3129；UpdateEvents.bb:5210
+room049	320	2	HCZ	room049	功能近似/形状参考	有发电/馈电、四级卡和医生入场；无原版完整两部可用电梯与负高度病区。	MapSystem.bb:3434；UpdateEvents.bb:5649
+room106	331	1	HCZ	chamber106	功能近似/形状参考	有四级入口、五级卡、诱饵计时与召回窗口；多层步行动线和原实验室人物/过场简化。	MapSystem.bb:4542；UpdateEvents.bb:6003
+room513	340	3	HCZ	room513	功能近似/形状参考	铃与反复 513-1 恐惧事件存在；三向走廊改为叶房，幻听、桌位和镜头效果不等同。	MapSystem.bb:3215
+coffin	348	1	HCZ	coffin	功能近似/形状参考	有 895 屏幕事件；地下棺椁、楼梯及监视碰撞流程浓缩。	MapSystem.bb:4194；UpdateEvents.bb:1544
+room966	357	3	HCZ	room966	功能近似/形状参考	群体活动、夜视发现、疲劳触发存在；三向结构和原作追猎窗口不同。	MapSystem.bb:3234；UpdateEvents.bb:6610
+endroom2	366	1	HCZ		通用占位/未实现	重区有普通单向死路，未实现该红灯 HCZ 尽头的独立资源。	rooms.ini 按行复查
+testroom	373	2	HCZ	testroom682	功能近似/形状参考	有 682 文件、观察道具；未保留两向路和穿过巨大试验厅的尺寸。	MapSystem.bb:3778；UpdateEvents.bb:6841
+tunnel	382	2	HCZ		通用占位/未实现	旧表误把 tunnelgate 计为基础隧道；普通 HCZ 走廊不区分原版这个二门直式型号。	rooms.ini 按行复查
+tunnel2	391	2	HCZ		通用占位/未实现	没有独立侧置熔断盒和在此放置 173 的版本。	MapSystem.bb:3626；UpdateEvents.bb:6915
+room2Ctunnel	400	2C	HCZ		通用占位/未实现	三/四向或基础走廊不是重区隧道专用弯房；缺专用布局。	rooms.ini 按行复查
+room2nuke	409	2	HCZ	nuke	功能近似/形状参考	五级门、控制阿尔法与远控可改 B 结局；无原版上/下层 Omega 与整段直廊。	MapSystem.bb:2940；UpdateEvents.bb:2807
+room2pipes	417	2	HCZ	pipes	功能近似/形状参考	原型管道、106 可由墙现身；原上下笼网段和可通行端口被压缩。	MapSystem.bb:3634
+room2pit	426	2	HCZ	room2pit	功能近似/形状参考	重区双向架空栈桥，实心护栏限制路线；未复刻持续喷气事件（原 room2pit）。	MapSystem.bb:2664；UpdateEvents.bb:4015；Web: js/r6-hall-rooms.js
+room3pit	435	3	HCZ	room3pit	功能近似/形状参考	三向架空桥和实心护栏；选定一处有坑底声音鸭子，原背墙大箱体和其他随机剧本未逐项复刻。	MapSystem.bb:3648；Web: js/r6-hall-rooms.js
+room4pit	444	4	HCZ	room4pit	功能近似/形状参考	四向架空平台和支桥/护栏；没有还原原版中央大型方体及其绕行设计。	UpdateEvents.bb:8504；Web: js/r6-hall-rooms.js
+room2servers	451	2	HCZ	corridor096 / server	功能近似/形状参考	有重区 096 目视触发与服务器房；原 096 杀守卫的固定两门剧本未重制。	MapSystem.bb:3669；UpdateEvents.bb:4167
+room2shaft	460	2	HCZ（生成）		通用占位/未实现	三级卡功能不是房型证据；缺不工作电梯和可探索的专属维修井。	MapSystem.bb:2804；UpdateEvents.bb:8694；MapSystem.bb:7417
+room2tunnel	467	2	HCZ	tunnelgate / maintenance	功能近似/形状参考	可输入线索开 HCZ 电梯，经维护层搜索发电机；实体网格、可返回与条件捷径。原程序生成算法、遭遇和两端原电梯位置不同。	MapSystem.bb:3004；UpdateEvents.bb:3135；Web: js/r6-maintenance.js
+room3tunnel	476	3	HCZ	room3tunnel	功能近似/形状参考	HCZ 三向独立管路房，有隔板和可行走分岔；不是维护电梯区；原配置的附带 096 或其它事件未逐项复刻。	MapSystem.bb:2733；UpdateEvents.bb:5014；Web: js/r6-hall-rooms.js
+room4tunnels	485	4	HCZ		通用占位/未实现	普通重区十字不是原专用四向隧道。	UpdateEvents.bb:7677
+room2tesla_hcz	494	2	HCZ	checkpoint B Tesla	功能近似/形状参考	共用 CPB 内 Tesla 能实际通阻，但原版是重区独立直廊，不能算完整对应。	rooms.ini 按行复查
+room3z2	501	3	HCZ		通用占位/未实现	通用重区三岔只复用形状，无独立原型/事件。	MapSystem.bb:5406
+room2cpit	508	2C	HCZ		通用占位/未实现	普通拐角无转角坑桥和中心方块组合。	MapSystem.bb:5477
+room2pipes2	516	2	HCZ		通用占位/未实现	同族 pipes 见 room2pipes；未区分第二遍布管廊型。	rooms.ini 按行复查
+checkpoint2	524	2	HCZ-EZ（区界）	checkpoint B	功能近似/形状参考	卡与封盖检查有效；原版 CPB 通道结构与分布联动未逐项移植。	MapSystem.bb:2629
+room079	532	1	EZ（配置）／HCZ（生成）	room079	功能近似/形状参考	原 ini 写 zone3；CreateMap L7405 列入 HCZ 的 ROOM1 段，Web R6 采用实际生成区域；远控交易近似，机柜与时序简化。	MapSystem.bb:2547；UpdateEvents.bb:5891；MapSystem.bb:7405
+lockroom2	541	2C	EZ（生成）		通用占位/未实现	096 当前主要位于重区对应场景，不能折算为 EZ 常开门、正中坐姿的这一触发房。	MapSystem.bb:2266；MapSystem.bb:7448
+exit1	548	1	EZ	gateB / outside	功能近似/形状参考	实装入口、可上行电梯和 B2/B3；原地表完整时空演出另有差异。	MapSystem.bb:2425；UpdateEvents.bb:19,9170
+gateaentrance	556	1	EZ	gateaentrance	功能近似/形状参考	五级门后同类 A 电梯；入口布局、附带设施与原图不同。	MapSystem.bb:2407；UpdateEvents.bb:1871
+gatea	563	1	特置	gatea	功能近似/形状参考	地表 106 分支与隧道/守卫选择可触发；桥、高架工程、直升机和原对白演出不等同。	MapSystem.bb:2300；UpdateEvents.bb:9599
+medibay	570	2	EZ	medbay / medbay2	功能近似/形状参考	有医用品和 049-2；原有一段二门通廊接医务区，Web 制作为叶房。	MapSystem.bb:5455；UpdateEvents.bb:8568
+room2z3	577	2	EZ		通用占位/未实现	仅普通入口区直走廊，不含该室办公室式框架布局。	rooms.ini 按行复查
+room2cafeteria	584	2	EZ	cafeteria	功能近似/形状参考	有食堂和 294；原楼梯下行和双门主廊未逐项等同。	MapSystem.bb:2917；UpdateEvents.bb:2521
+room2Cz3	593	2C	EZ		通用占位/未实现	普通入口区拐角，无双靠墙长凳的独立模型与分布。	rooms.ini 按行复查
+room2ccont	600	2C	EZ	eleccenter	功能近似/形状参考	电子中心恢复供电、切换远控；四个断路器是 Web 近似，并非原转角几何或 lever 精确。	MapSystem.bb:4510；UpdateEvents.bb:2576
+room2offices	608	2	EZ	offices	功能近似/形状参考	办公家具/可搜索；入口区办公室改简化单入口，LCZ 的 office2 不计原入口区同名房。	MapSystem.bb:3847
+room2offices2	615	2	EZ	offices2	功能近似/形状参考	有办公室和其独立视觉/互动；垂直楼梯与下层路线未复建。	MapSystem.bb:3866；UpdateEvents.bb:2829
+room2offices3	623	2	EZ		通用占位/未实现	通用办公室不算原两隔室、二楼版本。	MapSystem.bb:3900；UpdateEvents.bb:2839
+room2offices4	630	2	EZ	office4	功能近似/形状参考	有独立办公室及文档，原门和空间方向改为叶房。	MapSystem.bb:5226
+room2poffices	637	2	EZ	room2poffices	功能近似/形状参考	EZ 直廊内 GEARS 封锁、MAYNARD 种子代码、HARP 7816 与补给。原纸条原文、第二条原线索位置和资产未逐项复刻。	MapSystem.bb:2843；Web: js/r6-side-rooms.js
+room2poffices2	644	2	EZ	room2poffices2	功能近似/形状参考	EZ 直廊带 Dr. L 与会议室两小房；前者受远控，后者刷三级卡，含烧焦短笺与站点计划；远控触发窗口、原文及内部动线为适配。	MapSystem.bb:2872；UpdateEvents.bb:4142；Web: js/r6-side-rooms.js
+room2sroom	651	2	EZ	sroom	功能近似/形状参考	有入口安保/钥匙卡/道具，但原来二门通道接办公室且含 420-J。	MapSystem.bb:2783
+room2toilets	658	2	EZ	toilets	功能近似/形状参考	有 789-J 洗手间幽灵事件；原二门和触发持续时间有简化。	MapSystem.bb:2740
+room2tesla	665	2	EZ	checkpoint B Tesla	功能近似/形状参考	已有相同电弧机制，但没有独立 EZ Tesla 厅。	MapSystem.bb:4250；UpdateEvents.bb:2854
+room3servers	672	3	EZ	servers3	功能近似/形状参考	有独立服务器布置；不是原三岔迷宫、整个 173 出场路线。	MapSystem.bb:3731；UpdateEvents.bb:4887
+room3servers2	680	3	EZ	room3servers2	功能近似/形状参考	EZ 三向机柜区与死侧检修岛；原延长的高架栈桥尺度和可通行层级未完整复建。	MapSystem.bb:3762；Web: js/r6-hall-rooms.js
+room3z3	688	3	EZ		通用占位/未实现	仅入口区三岔通用走廊，缺独立原型。	MapSystem.bb:5015
+room4z3	695	4	EZ		通用占位/未实现	仅入口区四岔通用走廊，缺独立原型。	rooms.ini 按行复查
+room1lifts	702	1	EZ		通用占位/未实现	无双电梯的入口区封尾空间；A/B 电梯属于其他房。	MapSystem.bb:5028；UpdateEvents.bb:8716
+room3gw	709	3	EZ	room3gw	功能近似/形状参考	EZ 三向窗翼/观察站，不运行原污染气闸时序。原作有模板与 builder，正常生成器的分配行 7452 已注释，Web 作为可生成变体。	MapSystem.bb:5130、7452；Web: js/r6-hall-rooms.js
+room2servers2	716	2	EZ	room2servers2	功能近似/形状参考	EZ 两向通讯机柜与三级夜视维护柜，取用状态保存；原不设此收益。	MapSystem.bb:5044；Web: js/r6-hall-rooms.js
+room3offices	723	3	EZ	room3offices	功能近似/形状参考	EZ 三出口独立行政台/档案，下方避让路径与实体办公侧室；家具/档案仍为 Web 设计。	MapSystem.bb:5214；Web: js/r6-hall-rooms.js
+room2z3_2	730	2	EZ		通用占位/未实现	仅入口区二门通用走廊，无第二办公室直廊原型。	rooms.ini 按行复查
+pocketdimension	737	1	特置	pd	功能近似/形状参考	106 接触能入内，有误门、伤害和返回；烧焦便笺给 Maynard 办公室的种子代码。原多房分支、异空间角色、位移和关卡结尾未全复刻。	MapSystem.bb:4860；UpdateEvents.bb:1955
+dimension1499	743	1	特置	odim	功能近似/形状参考	佩戴可入内、遭遇和返回原处；原教堂、群体事件和视觉细节未齐。	MapSystem.bb:5494；UpdateEvents.bb:8604

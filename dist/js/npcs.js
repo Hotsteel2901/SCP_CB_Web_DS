@@ -88,120 +88,49 @@ window.SCP = window.SCP || {};
       }
       const px = g.player.x, pz = g.player.z;
       let d = S.dist2d(p.x, p.z, px, pz);
-      const observed = g.canSee173();
+      const observed = d<15 && g.canSee173();
       const playing = !g.dead && g.state === 'play' && !g.notarget;
       let moved = false;
 
-      function teleportCloser() {
-        const myCell = cellOf(p.x, p.z);
-        const plCell = cellOf(px, pz);
-        if (!myCell || !plCell) return;
-        const minKeep = g.keter ? 7.5 : 15.5;
-        let best = null, bestD = d - 0.6;
-        for (let dc = -1; dc <= 1; dc++) {
-          for (let dr = -1; dr <= 1; dr++) {
-            if (!dc && !dr) continue;
-            const cell = L.get(myCell.c + dc, myCell.r + dr);
-            if (!cell || cell === plCell) continue;
-            const tx = S.worldX(cell.c), tz = S.worldZ(cell.r);
-            const dp = S.dist2d(tx, tz, px, pz);
-            if (dp < minKeep) continue;
-            if (S.losClear(L, px, pz, tx, tz, 0.25)) continue;
-            if (dp < bestD) { bestD = dp; best = { tx, tz }; }
-          }
-        }
-        if (best) { p.x = best.tx; p.z = best.tz; p.path = null; }
-      }
-
-      function teleportFar() {
-        const plCell = cellOf(px, pz);
-        if (!plCell) return;
-        const cands = [];
-        for (let dc = -3; dc <= 3; dc++) {
-          for (let dr = -3; dr <= 3; dr++) {
-            const ring = Math.max(Math.abs(dc), Math.abs(dr));
-            if (ring < 2 || ring > 3) continue;
-            const cell = L.get(plCell.c + dc, plCell.r + dr);
-            if (!cell) continue;
-            const tx = S.worldX(cell.c), tz = S.worldZ(cell.r);
-            if (S.losClear(L, px, pz, tx, tz, 0.25)) continue;
-            cands.push({ tx, tz });
-          }
-        }
-        if (cands.length) {
-          const t = cands[Math.floor(g.rng.next() * cands.length)];
-          p.x = t.tx; p.z = t.tz; p.path = null;
-        }
-      }
-
-      if (playing && !observed && d < 26) {
-        p.repath -= dt;
-        const myCell = cellOf(p.x, p.z);
-        const plCell = cellOf(px, pz);
-        if (myCell && plCell) {
-          const waypoint=S.nav.roomWaypoint(g,p,px,pz,dt,N.pass173);
-          const tx=waypoint?.x ?? p.x, tz=waypoint?.z ?? p.z;
-          const spd = p.speed;
-          const dx = tx - p.x, dz = tz - p.z;
-          const dd = Math.hypot(dx, dz);
-          if (dd > 0.05) {
-            let remaining = Math.min(spd * dt, dd, 4);
-            const ux = dx / dd, uz = dz / dd;
-            let nx = p.x, nz = p.z;
-            while (remaining > 0.0001) {
-              const st = Math.min(0.2, remaining);
-              remaining -= st;
-              const res = S.resolveCircle(nx + ux * st, nz + uz * st, 0.33, W.collidersNear(nx, nz, 'facility'));
-              nx = res.x; nz = res.z;
+      // NPCs.bb: enemy coordinates are sampled only on close visual contact.
+      // Occlusion is NOT a new destination. No graph route to the live player.
+      const pc=cellOf(px,pz),nc=cellOf(p.x,p.z);
+      const contact=playing&&d<10&&g.canSeePoint(p.x,p.z);
+      if(contact){p.lastSeenX=px;p.lastSeenZ=pz;p.hasLastSeen=true;}
+      if(playing&&!observed&&d<=24){
+        if(p.hasLastSeen){
+          const dx=p.lastSeenX-p.x,dz=p.lastSeenZ-p.z,len=Math.hypot(dx,dz);
+          if(len>.08){
+            let left=Math.min(p.speed*dt,len);
+            while(left>.0001){
+              const step=Math.min(left,.14);left-=step;
+              const tx=p.x+step*dx/len,tz=p.z+step*dz/len;
+              const hit=S.resolveCircle(tx,tz,.32,W.collidersNear(tx,tz,'facility'));
+              if(Math.hypot(hit.x-tx,hit.z-tz)>.045){p.hasLastSeen=false;break;}
+              p.x=hit.x;p.z=hit.z;moved=true;
             }
-            const npd = S.dist2d(nx, nz, px, pz);
-            if (npd < 0.5 && npd > 0.0001) {
-              const k = 0.5 - npd;
-              nx += (nx - px) / npd * k;
-              nz += (nz - pz) / npd * k;
-            }
-            if (Math.hypot(nx - p.x, nz - p.z) > 0.005) moved = true;
-            p.x = nx; p.z = nz;
-          }
+          }else p.hasLastSeen=false;
         }
-        if (g.keter) {
-          p.breakT = (p.breakT === undefined ? g.rng.range(5, 10) : p.breakT - dt);
-          if (p.breakT <= 0) {
-            p.breakT = g.rng.range(8, 16);
-            if ((p.breaks || 0) < 5) {
-              for (const door of L.doors) {
-                if (door.broken || door.open || door.locked || door.checkpoint || door.level > 0) continue;
-                if (Math.abs(door.x - p.x) < 2.4 && Math.abs(door.z - p.z) < 2.4) {
-                  door.broken = true; door.open = true; door.amount = 1;
-                  W.updateDoor(door);
-                  S.audio.doorBreak(door.x,door.z);
-                  g.subtitle('（金属门被硬生生撞开的巨响）');
-                  p.breaks = (p.breaks || 0) + 1;
-                  p.path = null;
-                  break;
-                }
-              }
-            }
-          }
+        // The original can operate a nearby ordinary button. Never break a keyed door or checkpoint.
+        p.buttonTimer=(p.buttonTimer??1.8)-dt;
+        if(p.buttonTimer<=0){
+          p.buttonTimer=g.rng.range(1.2,3.6);
+          const d=nc&&Object.values(nc.doors).find(o=>o&&!o.open&&!o.broken&&!o.locked&&!o.big&&!o.checkpoint&&o.level===0&&Math.hypot(o.x-p.x,o.z-p.z)<1.05);
+          if(d)g.setDoor(d,true);
         }
-        d = S.dist2d(p.x, p.z, px, pz);
-        if (d < 0.9 && !g.introLock173 && g.canSeePoint(p.x,p.z)) {
-          g.kill173();
+        if(contact&&Math.hypot(px-p.x,pz-p.z)<.65&&!g.introLock173&&g.canSeePoint(p.x,p.z))g.kill173();
+      }else if(playing&&!observed&&d>50&&pc&&nc&&pc.zone===nc.zone&&!['gateB','gateaentrance'].includes(pc.special?.type)){
+        p.reloc=(p.reloc??7)-dt;
+        if(p.reloc<=0){
+          p.reloc=g.rng.range(8,18);
+          const choices=[];
+          for(const c of L.cells.values()){
+            const x=S.worldX(c.c),z=S.worldZ(c.r),ax=Math.abs(x-px),az=Math.abs(z-pz);
+            if(c.zone===pc.zone&&!c.special&&ax>15&&ax<25&&az>15&&az<25&&!g.canSeePoint(x,z)&&W.isWalkable(x,z,.36))choices.push({x,z});
+          }
+          if(choices.length){const spot=g.rng.pick(choices);p.x=spot.x;p.z=spot.z;p.hasLastSeen=false;}
         }
       }
-
-      if (playing && !observed) {
-        p.reloc = (p.reloc === undefined ? 3 : p.reloc - dt);
-        if (p.reloc <= 0) {
-          p.reloc = g.rng.range(1.1, 2.2);
-          if (d > 48) {
-            if (g.rng.chance(0.45)) teleportFar();
-          } else if (d > 26) {
-            if (g.rng.chance(0.5)) teleportCloser();
-          }
-        }
-      }
-
       p.moving = moved;
       if (p.scrape) p.scrape.set(moved ? S.clamp(1.6 - d / 18, 0, 0.5) : 0, 0.08);
       p.mesh.position.set(p.x, 0, p.z);
@@ -232,40 +161,15 @@ window.SCP = window.SCP || {};
         }
         if (!x && !z) return false;
       } else {
-        const pc = S.colOf(g.player.x), pr = S.rowOf(g.player.z);
-        const cands = [];
-        for (let dc = -3; dc <= 3; dc++) {
-          for (let dr = -3; dr <= 3; dr++) {
-            const ring = Math.max(Math.abs(dc), Math.abs(dr));
-            if (ring > 3) continue;
-            const cell = L.get(pc + dc, pr + dr);
-            if (!cell || (cell.special && cell.special.type === 'chamber173')) continue;
-            const cx = S.worldX(cell.c), cz = S.worldZ(cell.r);
-            for (let k = 0; k < 6; k++) {
-              const tx = cx + g.rng.range(-3.1, 3.1);
-              const tz = cz + g.rng.range(-3.1, 3.1);
-              if (S.dist2d(tx, tz, g.player.x, g.player.z) < 4.5) continue;
-              if (!W.isWalkable(tx, tz, 0.55)) continue;
-              cands.push({ x: tx, z: tz, ring });
-            }
-          }
-        }
-        if (!cands.length) return false;
-        const weights = cands.map(c => c.ring === 0 ? 4 : c.ring === 1 ? 3 : c.ring === 2 ? 1.6 : 0.9);
-        let total = 0;
-        for (const w of weights) total += w;
-        let r = g.rng.next() * total;
-        let pick = cands[0];
-        for (let i = 0; i < cands.length; i++) {
-          r -= weights[i];
-          if (r <= 0) { pick = cands[i]; break; }
-        }
-        x = pick.x; z = pick.z;
+        // Natural emergence follows the timer and starts at the player's former feet.
+        // There is no need to walk back onto a randomly seeded trap to activate 106.
+        x=g.player.x; z=g.player.z;
       }
       p.puddle = W.addPuddle(x, z, g.rng.range(1.8, 2.5));
       p.x = x; p.z = z;
       p.state = 'puddle';
       p.t = 0;
+      p.naturalRise=!force;
       p.puddleLife = force ? 9999 : g.rng.range(45, 80);
       return true;
     };
@@ -288,6 +192,7 @@ window.SCP = window.SCP || {};
       const p = N.p106, g = game;
       const inPlay = g.state === 'play' && !g.dead && !g.notarget;
       const inFacility = g.area === 'facility';
+      if(g.contained106&&p.state!=='recall'){if(p.state!=='off')N.reset106();p.disabled=true;p.mesh.visible=false;return;}
       if(p.state==='recall'){p.mesh.visible=inFacility;return;}
 
       if (p.state === 'off') {
@@ -317,7 +222,7 @@ window.SCP = window.SCP || {};
         }
         const dp = S.dist2d(g.player.x, g.player.z, p.x, p.z);
         if (dp < 6 && g.rng.chance(dt * 0.6)) A.drip106();
-        if (dp < (pu ? pu.size / 2 + 0.35 : 1.2)) {
+        if (p.naturalRise ? p.t>=1.35 : dp < (pu ? pu.size / 2 + 0.35 : 1.2)) {
           p.y = -2.6;
           p.state = 'rising';
           p.t = 0;
@@ -410,11 +315,13 @@ window.SCP = window.SCP || {};
       if (p.state === 'idle') {
         if (p.sob) p.sob.set(S.clamp(0.5 - d / 26, 0, 0.35), 0.2);
         if (g.state === 'play' && g.area === 'facility' && !g.blinking && !g.notarget && d < 24) {
-          const dirX = (p.x - px) / d, dirZ = (p.z - pz) / d;
-          const dot = dirX * g.lookDir.x + dirZ * g.lookDir.z;
-          if (dot > 0.70 && S.nav.faceVisible(g,p,px,pz) && g.canSeePoint(p.x,p.z) && Math.abs(g.player.pitch)<.65) {
-            p.seen = (p.seen || 0) + dt;
-            if (p.seen > 0.25) {
+          const head=p.mesh.userData.head;
+          p.mesh.updateWorldMatrix(true,true);
+          const face=head.getWorldPosition(p.faceWorld||(p.faceWorld=new THREE.Vector3()));
+          const visible=S.nav.faceVisible(g,p,px,pz) && g.pointInView(face) && g.canSeePoint(face.x,face.z,face.y);
+          if (visible) {
+            p.seen=1;
+            {
               p.state = 'enrage'; p.t = 0;
               S.characters.pose096(p.mesh,false);
               S.audio.scream096Start();
@@ -425,11 +332,11 @@ window.SCP = window.SCP || {};
           } else p.seen = 0;
         } else p.seen = 0;
       } else if (p.state === 'enrage') {
-        p.mesh.rotation.y += Math.sin(p.t * 22) * 0.06;
+        p.mesh.rotation.y=p.yaw+Math.sin(p.t*(p.t<5.6?3:14))*(p.t<5.6?.035:.08);
         const u = p.mesh.userData;
         u.armL.rotation.x = -2.6 + Math.sin(p.t * 14) * 0.2;
         u.armR.rotation.x = -2.6 - Math.sin(p.t * 14) * 0.2;
-        if (p.t > 11) {
+        if (p.t > 5.6+4.1+18) {
           p.state = 'chase'; p.t = 0;
           p.scream = S.audio.makeScream();
           p.scream.set(0.32, 0.4);
@@ -469,7 +376,7 @@ window.SCP = window.SCP || {};
             const sw = Math.sin(p.t * 14) * 0.7;
             u.legL.rotation.x = sw; u.legR.rotation.x = -sw;
             u.armL.rotation.x = -2.4; u.armR.rotation.x = -2.4;
-            if (d < 1.15 && !g.dead && !g.notarget) g.kill096();
+            if (d < 1.15 && !g.dead && !g.notarget && g.canSeePoint(p.x,p.z)) g.kill096();
           }
         }
         if (p.scream) p.scream.set(S.clamp(0.5 - d / 40, 0.05, 0.4), 0.3);

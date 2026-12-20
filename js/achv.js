@@ -41,6 +41,7 @@ window.SCP = window.SCP || {};
   }
 
   G.achv = function (id) {
+    if(G.consoleUsed)return;
     if (!id || unlocked[id]) return false;
     const a = S.ACHIEVEMENTS.filter(function (x) { return x.id === id; })[0];
     if (!a) return false;

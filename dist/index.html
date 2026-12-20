@@ -86,7 +86,7 @@ body.blink #lidBottom{transform:translateY(0)}
 #conLog div{color:#ddd;white-space:pre-wrap}
 #conRow{display:flex;align-items:center;border-top:1px solid #333;background:rgba(0,0,0,.55)}
 #conRow span{color:#e8e850;padding:7px 0 7px 12px;font-size:13px}
-#conInput{flex:1;background:transparent;border:0;outline:0;color:#fff;font-family:inherit;font-size:13px;padding:7px 10px;user-select:text;-webkit-user-select:text}
+#conInput{min-width:0;flex:1;background:transparent;border:0;outline:0;color:#fff;font-family:inherit;font-size:13px;padding:7px 10px;user-select:text;-webkit-user-select:text}
 #fpsHud{position:fixed;top:14px;left:14px;z-index:12;color:#7fbf6a;font-size:12px;font-family:'Courier New',Consolas,monospace;white-space:pre;display:none;text-shadow:0 0 4px #000;pointer-events:none}
 #nvgVg{position:fixed;inset:0;z-index:12;pointer-events:none;opacity:0;transition:opacity .25s;background:radial-gradient(ellipse at center,rgba(90,255,140,.14) 25%,rgba(0,40,10,.72) 100%);box-shadow:0 0 120px rgba(0,0,0,.9) inset}
 #warheadHud{position:fixed;top:46px;left:50%;transform:translateX(-50%);z-index:14;background:rgba(30,0,0,.7);border:1px solid #c33;color:#ffd0d0;font-size:14px;letter-spacing:2px;padding:5px 16px;pointer-events:none}
@@ -116,6 +116,14 @@ body.blink #lidBottom{transform:translateY(0)}
 #termInput{flex:1;background:transparent;border:0;outline:0;color:#d8ffe0;font-family:inherit;font-size:14px;user-select:text;-webkit-user-select:text}
 #termChoices{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 
+/* Keep physical keypad, output and close action inside short phone viewports. */
+#termBox{box-sizing:border-box;display:flex;flex-direction:column;max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);overflow:hidden}
+#termLog{flex:1 1 300px;min-height:1.8em;overscroll-behavior:contain}
+#termChoices{flex:0 1 auto;overflow-y:auto;min-height:0;touch-action:pan-y}
+#termBox:has(#termChoices>button:nth-child(10)) #termChoices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+#termBox:has(#termChoices>button:nth-child(10)) #termChoices .btn{min-width:0;padding:6px 4px;min-height:32px}
+#termBox:has(#termInput[hidden]) #termRow{display:none}
+@media(max-height:480px){#termBox{padding:8px 12px}#termBox:has(#termChoices>button:nth-child(10)) #termChoices{grid-template-columns:repeat(5,minmax(0,1fr))}}
 /* ============ 触屏 UI ============ */
 #c{touch-action:none}
 #touchUI{display:none}
@@ -219,14 +227,14 @@ body.reduced-flash #grain,body.reduced-flash #scanlines{animation:none}
 <div id="flash"></div>
 <div id="fpsHud"></div>
 <div id="console" class="hidden">
-  <div id="conLog"></div>
-  <div id="conRow"><span>&gt;</span><input id="conInput" autocomplete="off" spellcheck="false"></div>
+  <div style="padding:5px 10px;color:#94c4cf">设施诊断 · F3 / Esc 关闭 <button id="conClose" type="button">关闭</button></div><div id="conLog" role="log"></div>
+  <div id="conRow"><span>&gt;</span><input id="conInput" aria-label="控制台命令" autocomplete="off" spellcheck="false"><button id="conComplete">补全</button><button id="conSend">执行</button></div>
 </div>
 
 <div id="menu" class="overlay">
   <div class="panel">
     <h1>SCP<span>：</span>收容失效</h1>
-    <div class="sub">SECURE NETWORK / DEAD CIRCUIT R5 · 独立同人重制</div>
+    <div class="sub">SECURE NETWORK / DEAD CIRCUIT R6 · 独立同人重制</div>
     <div class="warnStripe"></div>
     <div class="row">
       <label style="font-size:13px;color:#888">地图种子</label>
@@ -252,10 +260,9 @@ body.reduced-flash #grain,body.reduced-flash #scanlines{animation:none}
       <label><input type="checkbox" id="muteInput">静音</label>
     </div><div class="help">
       你是 D-9341。今天是你参与 SCP-173 收容室例行清洁的日子——直到整个设施的大门开始失灵。<br>
-      <b>目标：</b>穿过轻收容区 → 重收容区 → 入口区，取得高级钥匙卡，恢复电子中心供电，然后与 SCP-079 交易，然后从 <b>A 大门</b> 或 <b>B 大门</b> 撤离。<br><br>
+      <b>目标：</b>穿过轻收容区 → 重收容区 → 入口区，取得高级钥匙卡，在轻收容监控室解除封锁、封闭重收容区 008 容器，在入口区电子中心切断远程门控，返回重收容区与 SCP-079 交易再恢复门控，然后从 <b>A 大门</b> 或 <b>B 大门</b> 撤离。<br><br>
       <kbd>W A S D</kbd> 移动　<kbd>Shift</kbd> 冲刺　<kbd>C</kbd> 静步　<kbd>L</kbd> 手电　<kbd>Space</kbd> 主动眨眼　<kbd>E</kbd> 互动　<kbd>Tab</kbd> 背包　<kbd>Esc</kbd> 暂停（成就）　<kbd>F3</kbd> 控制台<br><br>
-      · 眨眼条耗尽会强制眨眼。<b>SCP-173 在你目光离开它的每一瞬间移动</b>；只要它处于你的视野方向内且视线未被遮挡，它就无法动弹。<br>
-      · <b>SCP-173 无法穿墙、也不会开门：关上身后的门就是安全的</b>。但当你远离后，它会转移到你附近某个视线不可及的封闭区域——别指望把它永远困住。Keter 难度下它偶尔会撞破普通门。<br>
+      · 注视 SCP-173 可以阻止它移动；看向别处或眨眼时，近距离且互相无遮挡才会暴露新位置。隔墙不是追踪信号。它有时会操作手边没上锁的普通门。<br>
       · <b>SCP-106</b> 会随机在设施地面留下黑色泥潭，踩上去它就会从泥里爬出来追你；被抓住会坠入口袋维度——找到正确的出口。它的收容间里可以执行召回协议，把它重新收容（A 大门结局会因此不同）。<br>
       · 不要注视 <b>SCP-096</b> 的脸。绝对不要。<br>
       · <b>SCP-914</b> 可以精炼钥匙卡（旋钮调至“精”再拉动拉杆）。<br>
@@ -277,7 +284,7 @@ body.reduced-flash #grain,body.reduced-flash #scanlines{animation:none}
     <div class="sub" id="pauseSeed"></div><div class="sub" id="saveNote" role="status"></div>
     <div class="row"><button class="btn" id="resumeBtn">继续</button>
     <button class="btn" id="saveBtn">保存</button><button class="btn" id="saveQuitBtn">保存并退出</button>
-    <button class="btn" id="restartBtn">重开（同一地图）</button>
+    <button class="btn" id="pauseConsole">控制台</button><button class="btn" id="restartBtn">重开（同一地图）</button>
     <button class="btn danger" id="newMapBtn">新地图</button>
     <button class="btn" id="achvBtn">成就</button></div>
     <div class="row" style="font-size:12px;color:#777">
@@ -374,6 +381,9 @@ body.reduced-flash #grain,body.reduced-flash #scanlines{animation:none}
 <script src="js/game.js"></script>
 <script src="js/scps.js"></script>
 <script src="js/endgame.js"></script>
+<script src="js/r6-side-rooms.js"></script>
+<script src="js/r6-hall-rooms.js"></script>
+<script src="js/r6-maintenance.js"></script>
 <script src="js/achv.js"></script>
 <script src="js/mobile.js"></script>
 </body>

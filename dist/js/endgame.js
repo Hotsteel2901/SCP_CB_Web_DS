@@ -160,6 +160,13 @@ window.SCP = window.SCP || {};
         ox, 5.6, oz + 11.4, Math.PI, 6, 1.4);
       W.extraAreas = W.extraAreas || {};
       W.extraAreas.gatea = { ox: ox, oz: oz, spawn: { x: ox, z: oz + 10 }, pad: { x: ox, z: oz + 6 } };
+      if(ctx.game.layout.version===6){
+        const dest={x:ox+9,z:oz-11};
+        for(const dx of [-1.8,1.8])bx(N,ctx.mats.metal,.32,3.4,8,dest.x+dx,1.7,dest.z+1.2,0,true);
+        bx(N,ctx.mats.dark,3.9,.35,8,dest.x,3.55,dest.z+1.2,0,false);
+        ctx.addSign(S.makeSignTex('勤务隧道','SERVICE TUNNEL',{border:'#cda559'}),dest.x,2.7,dest.z+5.35,0,3,.6);
+        ring.position.set(dest.x,.03,dest.z);W.extraAreas.gatea.pad=dest;
+      }
     }
   };
 
@@ -177,11 +184,12 @@ window.SCP = window.SCP || {};
     ctx.addBox(m.metal, 4.0, H, 0.5, cx, H / 2, cz - 3.0, 0, true, cell);
     ctx.addBox(m.metal, 0.5, H, 3.0, cx - 2.2, H / 2, cz - 1.8, 0, true, cell);
     ctx.addBox(m.metal, 0.5, H, 3.0, cx + 2.2, H / 2, cz - 1.8, 0, true, cell);
-    ctx.addBox(m.dark, 3.0, 1.0, 1.0, cx, 0.5, cz + 2.4, 0, true, cell);
+    const deskX=ctx.game.layout.version===6?cx+2.35:cx,deskZ=ctx.game.layout.version===6?cz+.65:cz+2.4;
+    ctx.addBox(m.dark, ctx.game.layout.version===6?1.75:3, 1.0, 1.0, deskX, 0.5, deskZ, 0, true, cell);
     for (let i = 0; i < 3; i++) {
       const s = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.7),
         new THREE.MeshBasicMaterial({ color: 0x9fe0b2 }));
-      s.position.set(cx - 1.0 + i * 1.0, 1.9, cz + 1.85);
+      s.position.set(deskX + (i-1)*(ctx.game.layout.version===6?.54:1),1.9,deskZ-.55);
       s.rotation.x = -0.3;
       ctx.scene.add(s);
     }
@@ -192,7 +200,7 @@ window.SCP = window.SCP || {};
     ctx.addSign(S.makeSignTex('B 大门 · 控制室', 'GATE B — ELEVATOR / WARHEAD CONTROL', { border: '#7fbf6a' }),
       cx, 3.3, cz - 2.98 + 0.24, 0, 5.4, 0.7);
     ctx.W.interact.push({
-      x: cx, z: cz + 2.4, y: 1.1, r: 2.2,
+      x: deskX, z: deskZ, y: 1.1, r: 2.2,
       hint: function () {
         const g = ctx.game;
         if (!g.power) return '控制台无供电（需要电子中心）';
@@ -332,6 +340,10 @@ window.SCP = window.SCP || {};
 
   /* ======================================================= 监控室 / 电子中心 */
   G.useSurveillance = function () {
+    if(G.layout.version===6){
+      if(!G.lockdownLifted){G.lockdownLifted=true;A.beepOk();G.subtitle('区域管制：轻收容区检查点已允许刷卡通行。');}
+      G.msg('轻收容区封锁已解除','#7fbf6a');return;
+    }
     if (!G.power) { G.msg('监控终端没有供电', '#c9a13b'); A.beepDeny(); return; }
     let n = 0;
     for (const c of G.layout.cells.values()) if (!c.visited) { c.visited = true; n++; }
@@ -457,10 +469,25 @@ window.SCP = window.SCP || {};
   };
 
   /* ======================================================= SCP-106 召回 */
+  // UpdateEvents.bb room106: transmission runs the sequence; magnets must be down
+  // at 2500/70 s and raised at 3200/70 s. No staged human/voice assets here.
+  G.open106Panel=function(){
+    G.termMode='dialogue';termOpen('RP-106-N · 收容控制台','本面板暂停游戏。关闭后时间继续。');
+    termLine('传输：'+(G.audio106?'在线':'断开')+'　磁悬浮：'+(G.magnets106?'升起':'降下'));
+    termLine(G.contained106?'状态：已收容。':G.recallWindow>0?'实体已到达。现在升起磁悬浮并等候确认。':G.recallBait?'诱导进行中。保持传输在线及平台降下。':'程序：降下平台 → 开启传输 → 启动诱导 → 等待检测 → 升起平台。','sys');
+    const act=(t,fn)=>termChoice(t,()=>{fn();termClose();});
+    if(!G.contained106){
+      act(G.magnets106?'降下磁悬浮':'升起磁悬浮',()=>{G.magnets106=!G.magnets106;A.sample('circuit',.24);});
+      if(!(G.recallWindow>0))act(G.audio106?'关闭声音传输':'开启声音传输',()=>{G.audio106=!G.audio106;A.sample('circuit',.24);});
+      if(!G.recallBait)act('启动诱导',G.placeFemur);
+    }
+    termChoice('关闭',termClose);
+  };
   G.placeFemur=function(){
     if(G.contained106) return G.msg('收容程序已经完成。');
     if(G.recallBait) return G.msg('诱导信号正在发送。');
-    G.recallBait=true;G.recallTimer=9;G.recallWindow=0;
+    if(G.layout.version===6&&!G.audio106)return G.msg('声音传输未接通。','#c9a13b');
+    G.recallBait=true;G.recallTimer=G.layout.version===6?2500/70:9;G.recallWindow=0;
     A.sample('circuit',.32);
     G.msg('RP-106-N：诱导信号已接通，等待平台指示灯。','#c9a13b');
   };
@@ -477,18 +504,27 @@ window.SCP = window.SCP || {};
   };
   G.updateRecall=function(dt){
     if(!G.recallBait || G.contained106) return;
+    const strict=G.layout.version===6;
+    if(strict&&!G.audio106)return;
+    const fail=()=>{G.recallBait=false;G.recallTimer=0;G.recallWindow=0;
+      const N=G.npcs,p=N.p106,s=G.world.rooms.chamber106.toWorld(0,-1.4);
+      N.removePuddle106();Object.assign(p,{x:s.x,z:s.z,y:0,state:'chase',t:0,chaseLimit:55,unseen:0});p.mesh.visible=true;p.mesh.position.set(s.x,0,s.z);
+      G.msg('平台控制时机错误，SCP-106 未被收容。','#c33');
+    };
     if(G.recallWindow>0){
       G.recallWindow-=dt;
       if(G.recallWindow>0)return;
+      if(strict){if(G.magnets106){G.recallWindow=.001;G.recall106();}else fail();return;}
       G.recallBait=false;G.npcs.reset106(42);
       G.msg('诱导窗口已过，重新启动程序。','#c9a13b');
     }else if(G.recallTimer>0){
       G.recallTimer-=dt;
       if(G.recallTimer>0)return;
+      if(strict&&G.magnets106){fail();return;}
       const N=G.npcs,p=N.p106,r=G.world.rooms.chamber106;
       N.removePuddle106();
-      p.x=r.cx;p.z=r.cz-1.4;p.y=.1;p.state='recall';p.mesh.visible=true;p.mesh.position.set(p.x,p.y,p.z);
-      G.recallWindow=19;
+      const spot=r.toWorld(0,-1.4);p.x=spot.x;p.z=spot.z;p.y=.1;p.state='recall';p.mesh.visible=true;p.mesh.position.set(p.x,p.y,p.z);
+      G.recallWindow=strict?700/70:19;
       A.sample('breach',.45,p.x,p.z);G.subtitle('收容平台检测到实体。现在锁定。');
     }
   };
@@ -502,7 +538,7 @@ window.SCP = window.SCP || {};
     G.msg('感染：SCP-049（40 秒内使用 SCP-500 可治愈）', '#c33');
   };
   G.infect008 = function () {
-    if (G.god || G.worn.hazmat) return;
+    if (G.god || G.worn.hazmat || G.infect.t008>0) return;
     G.infect.t008 = 60;
     G.msg('感染：SCP-008（60 秒内使用 SCP-500 可治愈）', '#c33');
   };
@@ -599,7 +635,12 @@ window.SCP = window.SCP || {};
       G.player.z = A_.spawn.z;
       G.player.yaw = 0;
       G.player.pitch = 0;
-      G.gateAState = { t: 0, done: false };
+      G.gateAState = { t: 0, done: false,phase:0 };
+      if(!G.contained106&&G.layout.version===6){
+        const actor=G.npcs.p106.mesh;
+        actor.visible=true;actor.position.set(A_.ox-6,-1.7,A_.oz+1);
+        G.gateAState.actor=actor;
+      }
       G.state = 'play';
       $('fade').style.opacity = '0';
       if (G.contained106) {
@@ -607,7 +648,7 @@ window.SCP = window.SCP || {};
           'A 大门地表。不明人员，立刻跪下。');
         spawnMTF(A_.ox - 6, A_.oz - 6, 3);
       } else {
-        G.announce('Gate A surface. Chaos Insurgency team on site.', 'A 大门地表。混沌分裂者小队已抵达。');
+        G.announce('Gate A. Containment breach on the surface.', 'A 大门地表出现收容突破。警戒转向桥面，东侧勤务隧道可通行。');
         spawnMTF(A_.ox + 8, A_.oz - 4, 2,'chaos');
       }
     }, 3800);
@@ -662,9 +703,9 @@ window.SCP = window.SCP || {};
       G.player.yaw = 0;
       G.state = 'play';
       $('fade').style.opacity = '0';
-      G.bEnd = { t: 75, resolved: false };
+      G.bEnd = { t: 75, resolved: false,phase:0 };
       $('warheadHud').classList.remove('hidden');
-      G.announce('Evacuation transport inbound to platform LZ-B. Stand by.', '撤离运输机正接近 LZ-B 平台，请待命。');
+      G.announce('Gate B surface. All units report.', 'B 大门地表，所有单位报告。平台没有响应撤离请求。');
       if (!(G.warheadsOn && G.remoteDet)) spawnMTF(o.x - 12, o.z + 4, 3);
     }, 4200);
   };
@@ -817,7 +858,7 @@ window.SCP = window.SCP || {};
       if (d < 1.4 && !G.god && !G.dead) {
         G.DEATHS_EXT = G.DEATHS_EXT || {};
         G.DEATHS_EXT.d860 = {
-          title: '你死了', body: '探索队记录 860-1\n\n对象在针叶林中被 SCP-860-3 追上。\n\n' +
+          title: '你死了', body: '探索队记录 860-1\n\n对象在针叶林中被 SCP-860-2 追上。\n\n' +
             '根据现场残骸判断，对象没有走到小木屋。'
         };
         G.die('d860');
@@ -890,13 +931,24 @@ window.SCP = window.SCP || {};
     if (G.area === 'gatea' && G.gateAState) {
       G.gateAState.t += dt;
       const A_ = G.world.extraAreas.gatea;
-      if (S.dist2d(G.player.x, G.player.z, A_.pad.x, A_.pad.z) < 3.2) resolveGateA();
-      else if (G.gateAState.t > 22) resolveGateA();
+      const seq=G.gateAState;
+      if(G.layout.version===6){
+        if(seq.actor){
+          seq.actor.visible=seq.t<11;seq.actor.position.y=seq.t<3?Math.min(0,-1.7+seq.t*.7):seq.t>8?-Math.min(2,(seq.t-8)*.7):0;
+          seq.actor.position.z=A_.oz+1-Math.min(seq.t,8)*.48;
+          if(seq.phase===0&&seq.t>=3){seq.phase=1;A.sample('breach',.40,A_.ox-6,A_.oz);G.subtitle('广播：“接触 SCP-106。地表人员撤出桥面。”');}
+        }
+        if(G.contained106?(seq.t>5&&G.mtf.some(u=>Math.hypot(u.x-G.player.x,u.z-G.player.z)<4.3)):
+          (seq.t>=3&&Math.hypot(G.player.x-A_.pad.x,G.player.z-A_.pad.z)<2))resolveGateA();
+      }else if(Math.hypot(G.player.x-A_.pad.x,G.player.z-A_.pad.z)<3.2||seq.t>22)resolveGateA();
     }
 
     /* B 大门倒计时 */
     if (G.bEnd && !G.bEnd.resolved) {
       G.bEnd.t -= dt;
+      if(G.bEnd.phase===0&&G.bEnd.t<69){G.bEnd.phase=1;A.rumble(1.2,.18);G.subtitle('无线电：SCP-682 已突破外围防线。');}
+      else if(G.bEnd.phase===1&&G.bEnd.t<36){G.bEnd.phase=2;A.alarmPing();G.subtitle('广播：站点已失守，请求远程起爆。');}
+      else if(G.bEnd.phase===2&&G.bEnd.t<9){G.bEnd.phase=3;A.beepDeny();G.subtitle(G.warheadsOn&&G.remoteDet?'警报保持长鸣。':'无线电：起爆未响应，地表小组报告目视目标。');}
       const s = Math.max(0, Math.ceil(G.bEnd.t));
       $('warheadHud').textContent = '撤离窗口 — ' + Math.floor(s / 60) + ':' + (s % 60 < 10 ? '0' : '') + (s % 60) +
         (G.warheadsOn && G.remoteDet ? '  ·  远程引爆已启用' : '  ·  核弹头已关闭');

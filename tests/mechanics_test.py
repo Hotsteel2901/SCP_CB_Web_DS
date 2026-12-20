@@ -36,9 +36,13 @@ with sync_playwright() as pw:
     R['939 falls back after sound memory expires']=e.state==='patrol';
     g.npcs.p106.disabled=false;g.notarget=true;
     const rc=g.world.rooms.chamber106;g.player.x=rc.cx+2.55;g.player.z=rc.cz+2.6;
-    g.placeFemur();g.recall106();R['106 requires detected presence']=!g.contained106;
-    for(let i=0;i<100;i++)g._tick(.1);
-    R['106 approaches recall platform']=g.npcs.p106.state==='recall'&&g.recallWindow>0;g.recall106();
+    g.placeFemur();R['106 refuses inactive sound transmission']=!g.recallBait;
+    g.audio106=true;g.placeFemur();g.recall106();R['106 requires detected presence']=!g.contained106;
+    for(let i=0;i<360;i++)g.updateRecall(.1);R['106 raised platform spoils the lure']=!g.contained106&&!g.recallBait&&g.npcs.p106.state==='chase';
+    g.magnets106=false;g.placeFemur();g.audio106=false;const paused=g.recallTimer;g.updateRecall(5);R['106 broadcast off pauses sequence']=g.recallTimer===paused;g.audio106=true;
+    for(let i=0;i<360;i++)g.updateRecall(.1);
+    R['106 approaches recall platform']=g.npcs.p106.state==='recall'&&g.recallWindow>0;
+    g.magnets106=true;for(let i=0;i<102;i++)g.updateRecall(.1);
     R['106 containment completion sets A2 condition']=g.contained106&&C.progress.branch(g,'A')==='A2';
     g.notarget=false;
     R['Euclid cannot save away from terminal']=!C.progress.canSave(g,false);

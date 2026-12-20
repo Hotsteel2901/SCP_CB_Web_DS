@@ -125,6 +125,13 @@ window.SCP = window.SCP || {};
     }
     return hi>0.03&&lo<0.97;
   };
+  S.rayBox3=function(x,y,z,a,b,c,q){
+    let lo=.005,hi=.995;
+    for(const [p,d,min,max] of [[x,a-x,q.x0,q.x1],[y,b-y,q.y0,q.y1],[z,c-z,q.z0,q.z1]]){
+      if(Math.abs(d)<1e-8){if(p<min||p>max)return false;continue;}
+      const t=(min-p)/d,u=(max-p)/d;lo=Math.max(lo,Math.min(t,u));hi=Math.min(hi,Math.max(t,u));if(lo>hi)return false;
+    }return true;
+  };
   S.circleVsAabb = function (px, pz, r, b) {
     const cx = S.clamp(px, b.x0, b.x1);
     const cz = S.clamp(pz, b.z0, b.z1);

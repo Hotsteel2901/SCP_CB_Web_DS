@@ -60,8 +60,10 @@ window.SCP = window.SCP || {};
       if (!W.colliders.has(k)) W.colliders.set(k, []);
       return W.colliders.get(k);
     }
+    const prototypes=new Map();
+    function template(w,h,d){const id=w+'|'+h+'|'+d;if(!prototypes.has(id))prototypes.set(id,S.texturedBoxGeo(w,h,d,4));return prototypes.get(id);}
     function addBox(mat, w, h, d, x, y, z, ry, solid, cell) {
-      bucket(mat).push({ geo: S.texturedBoxGeo(w, h, d, 4), matrix: S.boxAt(x, y, z, ry) });
+      bucket(mat).push({ geo: template(w,h,d), matrix: S.boxAt(x,y,z,1,1,1,ry) });
       if (solid) {
         const c=Math.abs(Math.cos(ry||0)),q=Math.abs(Math.sin(ry||0));
         const hw=(w*c+d*q)/2,hd=(w*q+d*c)/2;
@@ -190,7 +192,7 @@ window.SCP = window.SCP || {};
     for (const cell of L.cells.values()) {
       const zm = zoneMats[cell.zone];
       const cx = S.worldX(cell.c), cz = S.worldZ(cell.r);
-      addBox(zm.floor, CELL + WT, 0.3, CELL + WT, cx, -0.15, cz, 0, false, cell);
+      if(!S.r6HallHasPit?.(cell))addBox(zm.floor, CELL + WT, 0.3, CELL + WT, cx, -0.15, cz, 0, false, cell);
       addBox(mats.ceil, CELL + WT, 0.3, CELL + WT, cx, H + 0.15, cz, 0, false, cell);
       const fixtures={LCZ:[0xddedff,.72],CPA:[0xf0ac74,.58],HCZ:[0x9dc8e7,.54],CPB:[0x90b3ed,.51],EZ:[0xdcf4cc,.83],GATE:[0xece8c9,.81]};
       const [cTint,cIntensity]=fixtures[cell.zone]||fixtures.LCZ;
@@ -214,7 +216,7 @@ window.SCP = window.SCP || {};
 
       let opens = 0;
       for (const d in S.DIRS) if (cell.open[d]) opens++;
-      if (!cell.special && opens >= 2) {
+      if (!cell.special && !cell.sideType && !cell.hallType && opens >= 2) {
         for (const d in S.DIRS) {
           if (cell.open[d]) continue;
           if (d === 'n') addBox(zm.wall, CELL, H, WT, cx, H / 2, cz - INSET - WT / 2, 0, true, cell);
@@ -227,11 +229,11 @@ window.SCP = window.SCP || {};
         if (rng.chance(0.12))
           addBox(mats.dark, 0.9, 0.9, 0.9, cx + rng.range(-1, 1), 0.45, cz + rng.range(-1, 1), rng.range(0, 3), true, cell);
         if (rng.chance(0.1)) addDecal(T.blood, cx + rng.range(-1.5, 1.5), cz + rng.range(-1.5, 1.5), rng.range(0.8, 1.6));
-      } else if (!cell.special && opens === 1 && rng.chance(0.7)) {
+      } else if (!cell.special && !cell.sideType && !cell.hallType && opens === 1 && rng.chance(0.7)) {
         addBox(mats.dark, 1.2, 1.0, 0.8, cx + rng.range(-2.4, 2.4), 0.5, cz + rng.range(-2.4, 2.4), rng.range(0, 3), true, cell);
         if (rng.chance(0.5)) addBox(mats.dark, 0.8, 0.7, 0.6, cx + rng.range(-2.4, 2.4), 0.35, cz + rng.range(-2.4, 2.4), rng.range(0, 3), true, cell);
       }
-      if (!cell.special && rng.chance(0.1)) {
+      if (!cell.special && !cell.sideType && !cell.hallType && rng.chance(0.1)) {
         const side = rng.pick(['n', 's', 'e', 'w']);
         if (!cell.open[side]) {
           const inn = (opens >= 2) ? INSET : CELL / 2 - 0.25;
@@ -308,7 +310,7 @@ window.SCP = window.SCP || {};
       // 走廊管线：沿墙上方走一根粗管 + 两根细管
       let opens = 0;
       for (const d in S.DIRS) if (cell.open[d]) opens++;
-      if (!cell.special && opens >= 2 && rng.chance(0.55)) {
+      if (!cell.special && !cell.sideType && !cell.hallType && opens >= 2 && rng.chance(0.55)) {
         const horiz = rng.chance(0.5);
         const zoff = horiz ? -inner + 0.34 : 0;
         const xoff = horiz ? 0 : inner - 0.34;
@@ -329,7 +331,7 @@ window.SCP = window.SCP || {};
       }
 
       // 杂物：靠墙摆放，绝不影响通行
-      if (!cell.special && opens >= 2) {
+      if (!cell.special && !cell.sideType && !cell.hallType && opens >= 2) {
         const r = rng.next();
         const sides = ['n', 's', 'e', 'w'].filter((d) => !cell.open[d]);
         const side = sides.length ? sides[Math.floor(rng.next() * sides.length)] : null;
@@ -462,6 +464,7 @@ window.SCP = window.SCP || {};
         hint: () => {
           if (door.broken) return '门已损坏';
           if (door.locked) return '控制失效 · 无法开启';
+          const seal=game.checkpointReason(door);if(!door.open&&seal)return seal;
           if (door.level > 0) return (door.open ? '[E] 关闭' : '[E] 需要 ' + door.level + ' 级钥匙卡');
           return door.open ? '[E] 关闭闸门' : '[E] 开启闸门';
         },
@@ -641,8 +644,15 @@ window.SCP = window.SCP || {};
       addBox(mats.metal, 4.2, 0.4, 4.2, cx, 3.8, cz - 1.6, 0.78, false, cell);
       addDecal(T.corrosion, cx, cz + 1.6, 3.4);
       addDecal(T.corrosion, cx - 2.4, cz + 0.4, 2.2);
-      addPickup('keycard5', cx - 2.7, .58, cz + 2.45);
-      addPickup('doc_pd', cx + 2.4, 0.5, cz + 2.4);
+      if(L.version===6){addBox(mats.metal,.82,.61,.56,cx-.95,.305,cz+1.45,0,true,cell);addPickup('keycard5',cx-.95,.71,cz+1.45);}
+      else addPickup('keycard5',cx-2.7,.58,cz+2.45);
+      if(L.version===6){
+        // One labelled panel, visible and reachable from the approach; keep loose notes off its hit target.
+        addBox(mats.metal,1.15,.8,.48,cx+1.78,.4,cz+1.35,0,true,cell);
+        addBox(mats.dark,.92,.12,.39,cx+1.78,.86,cz+1.35,0,false,cell);
+        addSign(S.makeSignTex('RP-106-N','传输 / 诱导 / 磁悬浮',{border:'#98b8a1'}),cx+1.78,1.36,cz+1.36,0,1.35,.41);
+        addPickup('doc_pd',cx+2.85,.55,cz-.78);
+      }else addPickup('doc_pd', cx + 2.4, 0.5, cz + 2.4);
       addSign(S.makeSignTex('SCP-106', '收容间 · KETER — 收容失效', { border: '#c33', fg2: '#c33' }), cx, 3.2, cz - CELL / 2 + 0.28, 0, 2.6, 0.65);
       corpse(cx - 2.2, cz + 2.2, mats.navy, 0.8);
     };
@@ -713,11 +723,40 @@ window.SCP = window.SCP || {};
     };
     const EXTRA_ROOMS = S.ROOMS || {};
     W.rooms = {};
+    for(const c of L.cells.values()){
+      if(c.sideType)S.decorateR6Side?.(RCTX,c,c.sideType);
+      else if(c.hallType)S.decorateR6Halls?.(RCTX,c,c.hallType);
+    }
     for (const cell of L.cells.values()) {
       if (!cell.special) continue;
       W.rooms[cell.special.type] = { cell: cell, cx: S.worldX(cell.c), cz: S.worldZ(cell.r) };
       const fn = EXTRA_ROOMS[cell.special.type] || SB[cell.special.type];
-      if (fn) fn(cell, S.worldX(cell.c), S.worldZ(cell.r), RCTX);
+      if(!fn)continue;
+      const r=W.rooms[cell.special.type],open=Object.keys(cell.open).filter(k=>cell.open[k]);
+      // End-room interiors are authored with an entrance on the south wall. A random
+      // north entrance used to lead straight into the back of desks/tanks.
+      const angle=L.version===6&&open.length===1&&!['chamber173','gateB'].includes(cell.special.type)?
+        ({s:0,n:Math.PI,e:Math.PI/2,w:-Math.PI/2}[open[0]]||0):0;
+      const cos=Math.round(Math.cos(angle)),sin=Math.round(Math.sin(angle));
+      r.toWorld=(dx,dz)=>({x:r.cx+dx*cos+dz*sin,z:r.cz-dx*sin+dz*cos});
+      if(!angle){fn(cell,r.cx,r.cz,RCTX);continue;}
+      const startScene=scene.children.length,startBoxes=colList(cell.c,cell.r).length;
+      const sizes=new Map([...buckets].map(([m,b])=>[m,b.length]));
+      const listKeys=['interact','pickups','lights','events','gasSprites'];
+      const sizesW=listKeys.map(k=>W[k]?.length||0),spawns={...W.spawn};
+      fn(cell,r.cx,r.cz,RCTX);
+      const matrix=new THREE.Matrix4().makeTranslation(r.cx,0,r.cz).multiply(new THREE.Matrix4().makeRotationY(angle)).multiply(new THREE.Matrix4().makeTranslation(-r.cx,0,-r.cz));
+      const rot=o=>{if(!o||!Number.isFinite(o.x)||!Number.isFinite(o.z))return;const v=r.toWorld(o.x-r.cx,o.z-r.cz);o.x=v.x;o.z=v.z;};
+      for(const [m,bucket] of buckets)for(let i=sizes.get(m)||0;i<bucket.length;i++)bucket[i].matrix.premultiply(matrix);
+      for(const o of scene.children.slice(startScene)){o.updateMatrix();o.applyMatrix4(matrix);}
+      for(const q of colList(cell.c,cell.r).slice(startBoxes)){
+        const a=r.toWorld(q.x0-r.cx,q.z0-r.cz),b=r.toWorld(q.x1-r.cx,q.z1-r.cz);
+        q.x0=Math.min(a.x,b.x);q.x1=Math.max(a.x,b.x);q.z0=Math.min(a.z,b.z);q.z1=Math.max(a.z,b.z);
+      }
+      listKeys.forEach((k,i)=>(W[k]||[]).slice(sizesW[i]).forEach(rot));
+      function rotateSpawn(o){if(!o||typeof o!=='object'||o.isObject3D)return;rot(o);for(const v of Object.values(o))if(v&&typeof v==='object')rotateSpawn(v);}
+      for(const [k,v] of Object.entries(W.spawn))if(v!==spawns[k])rotateSpawn(v);
+
     }
 
     W.saveStations=[];
@@ -786,6 +825,7 @@ window.SCP = window.SCP || {};
       }
       W.pdRim = rim;
       W.pd = { center: { x: PD.ox, z: PD.oz }, exits };
+      if(L.version===6)S.decorateR6SideClue?.(RCTX);
       W.pdLight = dynamicLight(0x661111, 0.9, 30, PD.ox, 4, PD.oz);
     }
 
@@ -851,7 +891,17 @@ window.SCP = window.SCP || {};
         for(const entry of group)entry.geo.dispose();
       }
     }
-    buckets.clear();
+    buckets.clear();prototypes.clear();
+    // Reject whole static scene tiles beyond opaque facility fog. Dynamic actors, pickups,
+    // doors, lights, and manually animated objects keep their own visibility.
+    const tiles=new Map();
+    for(const o of scene.children.slice()){
+      if(!o.isMesh||o.matrixAutoUpdate!==false||!o.geometry?.boundingSphere)continue;
+      const sphere=o.geometry.boundingSphere,k=Math.floor(sphere.center.x/24)+':'+Math.floor(sphere.center.z/24);
+      let tile=tiles.get(k);if(!tile){tile={group:new THREE.Group(),bounds:new THREE.Box3()};tiles.set(k,tile);scene.add(tile.group);}
+      const v=sphere.center,rr=sphere.radius;tile.bounds.expandByPoint(new THREE.Vector3(v.x-rr,v.y-rr,v.z-rr));tile.bounds.expandByPoint(new THREE.Vector3(v.x+rr,v.y+rr,v.z+rr));tile.group.add(o);
+    }
+    W.cullTiles=()=>{const cam=game.camera.position,far=game.scene.fog.far+3;for(const t of tiles.values())t.group.visible=t.bounds.distanceToPoint(cam)<far;};
 
     const doorGrid=new Map();
     for(const d of L.doors){
@@ -861,7 +911,21 @@ window.SCP = window.SCP || {};
     }
     W.extraColliders = {};
     if (S.buildExtraAreas) S.buildExtraAreas(RCTX);
+    S.buildR6Maintenance?.(RCTX);
     S.buildIntake(RCTX);
+    const indices=new Map();
+    W.nearby=function(name,x,z,area,range=1){
+      const list=W[name];let ix=indices.get(name);
+      if(!ix||ix.len!==list.length||ix.first!==list[0]||ix.last!==list.at(-1)){
+        ix={len:list.length,first:list[0],last:list.at(-1),bins:new Map(),cache:new Map()};indices.set(name,ix);
+        for(const item of list){const k=(item.area||'facility')+':'+S.key(S.colOf(item.x),S.rowOf(item.z));if(!ix.bins.has(k))ix.bins.set(k,[]);ix.bins.get(k).push(item);}
+      }
+      const c=S.colOf(x),r=S.rowOf(z),k=area+':'+S.key(c,r)+':'+range;
+      if(ix.cache.has(k))return ix.cache.get(k);
+      const result=[];for(let i=c-range;i<=c+range;i++)for(let j=r-range;j<=r+range;j++){const bin=ix.bins.get(area+':'+S.key(i,j));if(bin)result.push(...bin);}
+      if(ix.cache.size>=128)ix.cache.clear();ix.cache.set(k,result);return result;
+    };
+    const broadPhase=new Map();
     W.collidersNear = function (x, z, area) {
       if (area === 'pd') return W.pdColliders.concat(W.pdRim);
       if (area === 'outside') return W.outsideColliders;
@@ -875,14 +939,19 @@ window.SCP = window.SCP || {};
         return out;
       }
       const c = S.colOf(x), r = S.rowOf(z);
-      const out = [];
-      for (let dc = -1; dc <= 1; dc++)
-        for (let dr = -1; dr <= 1; dr++) {
-          const k=S.key(c+dc,r+dr),li=W.colliders.get(k);
-          if (li) for (const b of li) out.push(b);
-          const doors=doorGrid.get(k);
-          if(doors)for(const d of doors) if(Math.abs(d.x-x)<6&&Math.abs(d.z-z)<6&&d.amount<.7&&!d.broken)out.push(d.aabb);
+      const index=S.key(c,r);
+      let cached=broadPhase.get(index);
+      if(!cached){
+        cached={fixed:[],doors:[]};broadPhase.set(index,cached);
+        for(let dc=-1;dc<=1;dc++)for(let dr=-1;dr<=1;dr++){
+          const k=S.key(c+dc,r+dr),li=W.colliders.get(k);if(li)cached.fixed.push(...li.filter(b=>b.y0<1.78&&b.y1>.08));
+          const doors=doorGrid.get(k);if(doors)cached.doors.push(...doors);
         }
+      }
+      let out=cached.fixed;
+      for(const d of cached.doors)if(!d.broken&&d.amount<.7&&Math.abs(d.x-x)<6&&Math.abs(d.z-z)<6){
+        if(out===cached.fixed)out=out.slice();out.push(d.aabb);
+      }
       return out;
     };
 

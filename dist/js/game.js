@@ -14,7 +14,7 @@ window.SCP = window.SCP || {};
     d939: { title: '你死了', body: '事件记录 #939-HUNT\n\nD-9341 的遗体在储藏区被发现，创伤符合 SCP-939 的捕食方式。\n\n调查记录：走廊内的脚步声记录显示，对象在被捕食前曾奔跑约 40 米。\n\n它们看不见你。它们只是听得见你。' },
     d966: { title: '你死了', body: '事件记录 #966-REM\n\nD-9341 在走廊内失去生命体征。体表无外伤，脑活动在死亡前出现长时间的异常波动。\n\n建议：在 966 活动区域内始终保持清醒，并配备夜视设备。' },
     d035: { title: '你死了', body: '事件记录 #035-POS\n\nD-9341 与 SCP-035 发生了物理接触。\n\n对象目前仍在使用 D-9341 的身体活动，并向回收人员微笑。\n\n处理建议：不要回话。' },
-    d1048: { title: '你死了', body: '事件记录 #1048-A\n\n回收人员在走廊内发现 D-9341，耳道与颅内结构在 3 秒内被破坏。\n\n现场有一只由耳朵构成的泰迪熊。它没有动。' },
+    d1048: { title: '你死了', body: '事件记录 #1048-A\n\n回收人员在走廊内发现 D-9341，记录显示，走廊的尖啸停止后，对象出现了异常生长。\n\n现场有一只由耳朵构成的泰迪熊。它没有动。' },
     d513: { title: '你死了', body: '事件记录 #513-1\n\nD-9341 的遗体面朝墙壁，双手捂住耳朵。\n\n调查结论：对象在此前摇响了 SCP-513。\n\n记录到此为止——因为写下这段话的人后来也摇响了它。' },
     d205: { title: '你死了', body: '事件记录 #205-SHADOW\n\nD-9341 被发现在 SCP-205 的灯光下死亡，面部肌肉呈现极度的恐惧。\n\n监控显示，死亡前 20 秒内走廊里没有其他人。' },
     d1123: { title: '你死了', body: '事件记录 #1123-MEM\n\nD-9341 在接触 SCP-1123 后陷入长达 6 分钟的无意识状态，随后死亡。\n\n对象在最后说了一句话，记录为："他们让我数到最后一排。"' },
@@ -22,7 +22,7 @@ window.SCP = window.SCP || {};
     d1025: { title: '你死了', body: '事件记录 #1025-READ\n\nD-9341 死于未经治疗的急性阑尾炎。\n\n附注：对象在此之前阅读了 SCP-1025 的第 47 页。' },
     d0492: { title: '你死了', body: '事件记录 #049-2\n\nD-9341 在近距离遭到一名 SCP-049-2 实例的攻击。\n\n实例的前身是本站的一名研究人员。它已经不会再回答了。\n\n附注：SCP-500 可以清除感染，但不能让已经站起来的人重新躺下去。' },
     d1499: { title: '你死了', body: '事件记录 #1499-1\n\nD-9341 在摘下面具前被 1499-1 实例追上。\n\n现场只有面具。面具里面的镜片是干净的。' },
-    d860: { title: '你死了', body: '事件记录 #860-3\n\nD-9341 在 SCP-860-1 的针叶林中被 860-3 追上。\n\n探索记录：跑向小木屋。它比人快。' },
+    d860: { title: '你死了', body: '事件记录 #860-2\n\nD-9341 在 SCP-860-1 的针叶林中被 860-2 追上。\n\n探索记录：跑向小木屋。它比人快。' },
     d427: { title: '你死了', body: '事件记录 #427-MUT\n\nD-9341 长时间佩戴 SCP-427，身体结构发生不可逆的改变。\n\n挂坠仍挂在它的脖子上。' },
     d895: { title: '你死了', body: '事件记录 #895-CAM\n\nD-9341 在 SCP-895 收容间的监控画面前停留了太久。\n\n现场没有发现外伤。' },
     d294: { title: '你死了', body: '事件记录 #294-SCP\n\nD-9341 从 SCP-294 中取出了一种液体，并在无人阻止的情况下喝下了它。' },
@@ -46,7 +46,7 @@ window.SCP = window.SCP || {};
     notarget: false, infStamina: false, superman: false, wire: false,
     showFps: false, debugHud: false, fogOverride: null,
     power: false, remoteDoors: true, difficulty: 'safe', transition: null, elec: { up: [false, false, false, false], count: 0 },
-    warheadsOn: true, remoteDet: true, contained106: false, recallBait: false,
+    audio106:false,magnets106:true,generator049:false,feed049:false,warheadsOn: true, remoteDet: true, contained106: false, recallBait: false,
     tunnelCode: false, gateUnlocked: false, holeCool: 0, blurTime: 0,
     disease: null, stomach: null, stamEffect: null, blinkEffect: null,
     regent: 0, bEnd: null, gateAState: null, forest: null, odim: null,
@@ -119,7 +119,7 @@ window.SCP = window.SCP || {};
   }
   G.setFog = setFog;
 
-  G.init = function (seed,skipIntake) {
+  G.init = function (seed,skipIntake,mapVersion=6) {
     G.seed = seed;
     G.rng = S.makeRng(seed + ':run');
     const canvas = $('c');
@@ -165,7 +165,8 @@ window.SCP = window.SCP || {};
     S.fx.initEnvironment(G.renderer, G.scene);
     S.fx.initPost();
     S.fx.applyQuality(G.renderer, G.camera, G.scene, S.fx.quality);
-    G.layout = S.genLayout(seed);
+    G.layout = S.genLayout(seed,mapVersion);
+    G.blinkWindow=mapVersion===5?9.5:S.progress.blinkWindow(G.seed,G.difficulty,0);
     G.world = S.buildWorld(G);
     G.localLights=S.facilityLights(G);
     G.inv = S.Inventory(G);
@@ -218,9 +219,9 @@ window.SCP = window.SCP || {};
       { t: 10, fn: () => { A.flicker(); G.subtitle('（灯光闪烁，门控系统发出刺耳的蜂鸣）'); } },
       { t: 12, fn: () => blackout(1.2, () => { N.p173.x = c173.x; N.p173.z = c173.z + 1.6; }) },
       { t: 15.5, fn: () => G.announce('Warning. Chamber door control failure detected.', '警告：收容间门控系统故障。') },
-      { t: 18, fn: () => blackout(1.6, () => { N.p173.x = G.player.x - 1.2; N.p173.z = G.player.z - 1.4; N.killDClass(0); }) },
+      { t: 18, fn: () => blackout(1.6, () => { N.p173.x=N.dclass[0].x;N.p173.z=N.dclass[0].z; N.killDClass(0); }) },
       { t: 20.5, fn: () => G.subtitle('D-7810：“天哪——别眨眼！谁都别眨眼！！”') },
-      { t: 23, fn: () => blackout(2.0, () => { N.p173.x = G.player.x + 1.3; N.p173.z = G.player.z - 1.2; N.killDClass(1); }) },
+      { t: 23, fn: () => blackout(2.0, () => { N.p173.x=N.dclass[1].x;N.p173.z=N.dclass[1].z; N.killDClass(1); }) },
       {
         t: 25.5, fn: () => {
           const door = G.layout.get(4, 0).doors.n;
@@ -233,7 +234,7 @@ window.SCP = window.SCP || {};
           G.loops.alarm = A.makeAlarm();
           G.loops.alarm.set(0.1, 0.5);
           setTimeout(() => { if (G.loops.alarm) { G.loops.alarm.stop(); G.loops.alarm = null; } }, 22000);
-          G.msg('收容失效。逃出去。', '#c33');
+          G.msg('收容失效。先找低级卡；SCP-914 精加工可升级钥匙卡。', '#ecb27a');
           scheduleAmbientEvents();
         }
       }
@@ -283,13 +284,19 @@ window.SCP = window.SCP || {};
     _sph173.radius = 1.0;
     return _frustum.intersectsSphere(_sph173);
   };
-  G.canSeePoint = function (x, z) {
-    const p = G.player;
-    if (!S.losClear(G.layout, p.x, p.z, x, z, 0.65)) return false;
-    const boxes = G.world.collidersNear(p.x,p.z,'facility');
-    return !boxes.some(b => b.y0 < 1.5 && b.y1 > 1.5 &&
-      !S.pointInAabb(p.x,1.5,p.z,b) && !S.pointInAabb(x,1.5,z,b) &&
-      S.segmentHitsBox(p.x,p.z,x,z,b));
+  const projected=new THREE.Vector3();
+  G.pointInView=function(v){G.camera.updateMatrixWorld();projected.copy(v).project(G.camera);
+    return projected.z>=-1&&projected.z<=1&&Math.abs(projected.x)<1&&Math.abs(projected.y)<1;};
+  G.canSeePoint = function(x,z,y=1.5){
+    const p=G.player,py=G.camera.position.y||1.62;
+    if(!S.losClear(G.layout,p.x,p.z,x,z,.65))return false;
+    const minC=Math.min(S.colOf(p.x),S.colOf(x)), maxC=Math.max(S.colOf(p.x),S.colOf(x)),
+      minR=Math.min(S.rowOf(p.z),S.rowOf(z)),maxR=Math.max(S.rowOf(p.z),S.rowOf(z));
+    for(let c=minC;c<=maxC;c++)for(let r=minR;r<=maxR;r++){
+      for(const box of G.world.colliders.get(S.key(c,r))||[]){
+        if(S.rayBox3(p.x,py,p.z,x,y,z,box))return false;
+      }
+    }return true;
   };
   G.canSee106 = function () {
     const p = G.npcs.p106;
@@ -313,8 +320,11 @@ window.SCP = window.SCP || {};
     if (!silent) A.doorMove(door.big,door.x,door.z);
     door.closeAt = door.checkpoint && open ? G.time + 7 : 0;
   };
+  G.checkpointReason=d=>G.layout.version===6&&d.checkpoint?(d.r===7&&!G.lockdownLifted?'轻收容区封锁：在监控室解除封锁（三级卡）':d.r===15&&!G.sealed008?'入口区封锁：返回重收容区封闭 SCP-008 容器（四级卡）':''):'';
   G.tryDoor = function (door) {
     if (door.broken) { A.beepDeny(); return; }
+    const seal=G.checkpointReason(door);
+    if (!door.open && seal) {A.beepDeny();G.msg(seal,'#ecb27a');return;}
     if (door.locked) { A.beepDeny(); G.msg('门控失效'); return; }
     if (!door.open && door.level > 0) {
       const have = G.inv.maxKeyLevel();
@@ -399,7 +409,7 @@ window.SCP = window.SCP || {};
   function lockPointer() {
     if (S.fx && S.fx.isTouch) return;   // 触屏设备没有指针锁定
     const c = $('c');
-    if (c.requestPointerLock) { try { const result=c.requestPointerLock(); if(result?.catch) result.catch(()=>{}); } catch (_) {} }
+    if (c.requestPointerLock) { try { const result=c.requestPointerLock(); if(result?.catch)result.catch(()=>{if(G.state==='play'&&!G.uiOpen&&!G.consoleOpen)G.msg('点击画面继续鼠标控制','#7db4e8');}); } catch (_) {} }
   }
 
   G.lockPointer=lockPointer;
@@ -671,6 +681,7 @@ window.SCP = window.SCP || {};
         G.blinking = false;
         document.body.classList.remove('blink');
         G.blink = 1;
+        G.blinkWindow=G.layout.version===6?S.progress.blinkWindow(G.seed,G.difficulty,G.blinkCount):9.5;
       }
       return;
     }
@@ -681,8 +692,8 @@ window.SCP = window.SCP || {};
       let rate = 1;
       if (G.worn.scp714) rate *= 1.45;
       if (G.blinkEffect) rate *= G.blinkEffect.mult;
-      G.blink -= dt / 9.5 * rate;
-      if (G.blink <= 0) doBlink(0.4);
+      G.blink -= dt / (G.layout.version===6?(G.blinkWindow||S.progress.blinkWindow(G.seed,G.difficulty,0)):9.5) * rate;
+      if (G.blink <= 0) doBlink(G.layout.version===6?20/70:.4);
     }
   }
 
@@ -753,7 +764,7 @@ window.SCP = window.SCP || {};
         G.lastCellKey = ck;
         const cell = G.layout.get(S.colOf(p.x), S.rowOf(p.z));
         if (cell) {
-          cell.visited = true;
+          cell.visited = true;G.loops.amb?.zone?.(cell.zone,cell.special?.type);
           updateZoneTag();
         }
       }
@@ -764,6 +775,7 @@ window.SCP = window.SCP || {};
     if (G.area !== 'facility') {
       const lbl = {
         intake: '收容前接待区 — D–9341',
+        maintenance: '维修隧道 — MAINTENANCE',
         pd: '口袋维度 — POCKET DIMENSION',
         outside: 'B 大门 · 顶层平台 — LZ-B',
         forest: 'SCP-860-1 — 针叶林',
@@ -784,12 +796,17 @@ window.SCP = window.SCP || {};
     }
   }
 
+  function cabinet049(pk){
+    if(G.layout.version!==6||G.generator049||pk.id!=='keycard4')return false;
+    const p=G.world.rooms.room049?.toWorld(1.15,-1.55);
+    return p&&Math.hypot(pk.x-p.x,pk.z-p.z)<.1;
+  }
   let hintTarget = null;
   function updateInteract() {
     hintTarget = null;
     let best = null, bestD = 99;
     const p = G.player;
-    for (const it of G.world.interact) {
+    for (const it of G.world.nearby('interact',p.x,p.z,G.area)) {
       if ((it.area||'facility')!==G.area) continue;
       const d = S.dist2d(p.x, p.z, it.x, it.z);
       if (d > (it.r || 2)) continue;
@@ -797,22 +814,22 @@ window.SCP = window.SCP || {};
       const dx = (it.x - p.x) / (d || 1), dz = (it.z - p.z) / (d || 1);
       const dot = dx * G.lookDir.x + dz * G.lookDir.z;
       if (d > 0.6 && dot < 0.55) continue;
-      if (d < bestD) { bestD = d; best = { type: 'obj', it }; }
+      const score=d+(1-dot)*.82;if(score<bestD){bestD=score;best={type:'obj',it};}
     }
-    for (const pk of G.world.pickups) {
-      if (pk.taken || pk.area !== G.area) continue;
+    for (const pk of G.world.nearby('pickups',p.x,p.z,G.area)) {
+      if (pk.taken || pk.area !== G.area || S.r6SidePickupBlocked?.(G,pk)) continue;
       const d = S.dist2d(p.x, p.z, pk.x, pk.z);
-      if (d > 2.0 || d > bestD) continue;
+      if (d > 2.0) continue;
       if(G.area==='facility'&&!S.losClear(G.layout,p.x,p.z,pk.x,pk.z,.7))continue;
       const dx = (pk.x - p.x) / (d || 1), dz = (pk.z - p.z) / (d || 1);
       const dot = dx * G.lookDir.x + dz * G.lookDir.z;
       if (d > 0.6 && dot < 0.5) continue;
-      bestD = d; best = { type: 'pickup', pk };
+      const score=d+(1-dot)*.82;if(score>=bestD)continue;bestD=score;best={type:'pickup',pk};
     }
     if (best) {
       hintTarget = best;
       $('hint').classList.remove('hidden');
-      let txt = best.type === 'pickup' ? '[E] 拾取 ' + S.ITEMS[best.pk.id].name : best.it.hint();
+      let txt = best.type === 'pickup' ? (cabinet049(best.pk)?'储物柜断电：先开启病区发电机':'[E] 拾取 ' + S.ITEMS[best.pk.id].name) : best.it.hint();
       // 触屏没有 E 键，提示语里去掉按键前缀
       if (S.fx.isTouch) txt = txt.replace(/\[E\]\s*/g, '').replace(/\[F\]\s*/g, '');
       $('hint').textContent = txt;
@@ -826,6 +843,7 @@ window.SCP = window.SCP || {};
     if (!hintTarget) return;
     if (hintTarget.type === 'pickup') {
       const pk = hintTarget.pk;
+      if(cabinet049(pk)||S.r6SidePickupBlocked?.(G,pk)){A.beepDeny();return;}
       if (G.inv.add(pk.id)) {
         pk.taken = true;
         pk.sprite.visible = false;
@@ -903,16 +921,20 @@ window.SCP = window.SCP || {};
     const cellK = S.key(S.colOf(G.player.x), S.rowOf(G.player.z));
     let nearGas = 99;
     for (const k of G.world.gasCells) {
+      if(G.sealed008 && G.world.bioCells?.has(k))continue;
       const [c, r] = k.split(',').map(Number);
       const d = S.dist2d(G.player.x, G.player.z, S.worldX(c), S.worldZ(r));
       nearGas = Math.min(nearGas, d);
     }
     if (G.loops.gas) G.loops.gas.set(S.clamp(0.4 - nearGas / 30, 0, 0.25), 0.3);
-    const inGas = G.world.gasCells.has(cellK);
+    const bio=G.world.bioCells?.has(cellK), room=G.world.rooms.room008;
+    const source=bio&&room?.toWorld(0,-2);
+    const inGas=G.world.gasCells.has(cellK)&&(!bio||!G.sealed008&&(G.layout.version===5||Math.hypot(G.player.x-source.x,G.player.z-source.z)<2.55));
+    if(inGas&&bio&&!G.worn.hazmat&&G.infect008)G.infect008();
     if (inGas && !G.worn.gasmask && !G.worn.hazmat) {
       G.damage(6.5 * dt, 'dgas');
       $('gasVg').style.opacity = '1';
-      if (G.world.bioCells && G.world.bioCells.has(cellK) && !G.worn.hazmat && G.infect008) G.infect008();
+
     } else {
       $('gasVg').style.opacity = '0';
     }
@@ -1000,7 +1022,7 @@ window.SCP = window.SCP || {};
   }
 
   function updatePickups(dt) {
-    for (const pk of G.world.pickups) {
+    for (const pk of G.world.nearby('pickups',G.player.x,G.player.z,G.area,2)) {
       if (pk.taken) continue;
       pk.t += dt;
       pk.sprite.position.y = pk.y0 + Math.sin(pk.t * 2.2) * 0.06;
@@ -1110,6 +1132,7 @@ window.SCP = window.SCP || {};
     updateBlink(dt);
     if (G.state === 'play' && !G.transition) {
       updatePlayer(dt);
+      if(G.world.lid008)G.world.lid008.rotation.x=G.sealed008?0:1.18;
       updateInteract();
       updateDoors(dt);
       if(G.area==='intake' && G.world.intake.open) G.world.intake.panel.position.y=Math.min(4.8,G.world.intake.panel.position.y+dt*3.1);
@@ -1123,8 +1146,10 @@ window.SCP = window.SCP || {};
       G.npcs.update096(dt);
       if (G.npcs.updateExtras) G.npcs.updateExtras(dt);
       if (G.updateEndgame) G.updateEndgame(dt);
+      if(G.layout.version===6){S.tickR6Halls?.(G,dt);S.tickR6Side?.(G,dt);}
       updateBgmDanger();
     }
+    if(G.layout.version===6)S.tickR6Maintenance?.(G,dt);
     // 手电 / 环境光：停电时给一束可依赖的锥光
     if (G.flash) {
       const darkNow = G.lightsOut > 0 || G.area === 'pd';
@@ -1142,7 +1167,7 @@ window.SCP = window.SCP || {};
     const dt = Math.min(0.12, wallDt);
     last = now;
     if (G.state === 'menu') return;
-    const paused = (G.uiOpen > 0) || (!S.fx.isTouch && !G.pointerLocked && G.state === 'play' && G.time > 1 && !G.consoleOpen);
+    const paused = G.consoleOpen || (G.uiOpen > 0) || (!S.fx.isTouch && !G.pointerLocked && G.state === 'play' && G.time > 1 && !G.consoleOpen);
     const inactive = paused || document.hidden;
     A.setPaused(inactive && G.state !== 'ending' && !G.dead);
     if ((G.state === 'play' || G.state === 'elevator') && !inactive && !G.dead) {
@@ -1152,8 +1177,8 @@ window.SCP = window.SCP || {};
       }
       S.fx.tune(G.renderer, wallDt, G.camera);
     }
-    if (G.renderer && !document.hidden && (!inactive || now-lastRender>240)) {G.renderer.render(G.scene,G.camera);lastRender=now;}
-    updateFpsHud(dt);
+    if (G.renderer && !document.hidden && (!inactive || now-lastRender>240)) {G.world?.cullTiles();G.renderer.render(G.scene,G.camera);lastRender=now;}
+    updateFpsHud(wallDt);
   }
 
   function updateFpsHud(dt) {
@@ -1260,11 +1285,10 @@ window.SCP = window.SCP || {};
 
   G.toggleConsole = function () {
     if (G.state === 'menu') return;
-    G.consoleUsed = true;
     G.consoleOpen = !G.consoleOpen;
     $('console').classList.toggle('hidden', !G.consoleOpen);
     if (G.consoleOpen) {
-      G.keys = {};
+      G.keys={};G.touchAxis.x=G.touchAxis.y=0;G.touchSprint=G.touchCrouch=false;
       document.exitPointerLock && document.exitPointerLock();
       setTimeout(() => $('conInput').focus(), 30);
     } else {
@@ -1327,7 +1351,7 @@ window.SCP = window.SCP || {};
 
   function conSpawnItem(arg) {
     let id = null;
-    if (S.ITEMS[arg]) id = arg;
+    if (Object.hasOwn(S.ITEMS,arg)) id = arg;
     else {
       for (const k in S.ITEMS) {
         if (S.ITEMS[k].name.toLowerCase().includes(arg)) { id = k; break; }
@@ -1340,108 +1364,38 @@ window.SCP = window.SCP || {};
     } else conMsg('Inventory is full.', C_WARN);
   }
 
-  function conHelp(arg) {
-    switch (arg) {
-      case '': case '1':
-        conMsg('LIST OF COMMANDS - PAGE 1/3', C_HELP);
-        conMsg('******************************', C_HELP);
-        conMsg('- asd', C_HELP);
-        conMsg('- status', C_HELP);
-        conMsg('- ending', C_HELP);
-        conMsg('- noclipspeed [value]', C_HELP);
-        conMsg('- noclip [on/off]', C_HELP);
-        conMsg('- injure [value 0-5]', C_HELP);
-        conMsg('- heal', C_HELP);
-        conMsg('- teleport [room name]', C_HELP);
-        conMsg('- tele [x] [z]', C_HELP);
-        conMsg('- spawnitem [item name]', C_HELP);
-        conMsg('- wireframe [on/off]', C_HELP);
-        conMsg('- 173speed [value]', C_HELP);
-        conMsg('- 106speed [value]', C_HELP);
-        conMsg('- 173state / 106state / 096state', C_HELP);
-        conMsg('******************************', C_HELP);
-        conMsg('Use "help 2/3" to find more commands.', C_HELP);
-        conMsg('******************************', C_HELP);
-        break;
-      case '2':
-        conMsg('LIST OF COMMANDS - PAGE 2/3', C_HELP);
-        conMsg('******************************', C_HELP);
-        conMsg('- spawn [173/106/096]', C_HELP);
-        conMsg('- reset096', C_HELP);
-        conMsg('- disable173 / enable173', C_HELP);
-        conMsg('- disable106 / enable106', C_HELP);
-        conMsg('- teleport173 / teleport106', C_HELP);
-        conMsg('- sanic', C_HELP);
-        conMsg('- godmode [on/off]', C_HELP);
-        conMsg('- revive', C_HELP);
-        conMsg('- showfps', C_HELP);
-        conMsg('- debughud [on/off]', C_HELP);
-        conMsg('- camerafog [near] [far]', C_HELP);
-        conMsg('- gamma [value]', C_HELP);
-        conMsg('- infinitestamina [on/off]', C_HELP);
-        conMsg('- asd2', C_HELP);
-        conMsg('******************************', C_HELP);
-        break;
-      case '3':
-        conMsg('LIST OF COMMANDS - PAGE 3/3', C_HELP);
-        conMsg('******************************', C_HELP);
-        conMsg('- notarget [on/off]', C_HELP);
-        conMsg('- unlockexits', C_HELP);
-        conMsg('- kill', C_HELP);
-        conMsg('- stopsound', C_HELP);
-        conMsg('- seed', C_HELP);
-        conMsg('******************************', C_HELP);
-        break;
-      case 'asd':
-        conMsg('HELP - asd', C_HELP);
-        conMsg('Activates godmode, noclip, wireframe and', C_HELP);
-        conMsg('sets fog distance to 20 near, 30 far.', C_HELP);
-        break;
-      case 'noclip': case 'fly':
-        conMsg('HELP - noclip', C_HELP);
-        conMsg('Toggles noclip, unless a valid parameter', C_HELP);
-        conMsg('is specified (on/off).', C_HELP);
-        conMsg('Allows the player to move in any direction while', C_HELP);
-        conMsg('bypassing collision.', C_HELP);
-        break;
-      case 'godmode': case 'god':
-        conMsg('HELP - godmode', C_HELP);
-        conMsg('Toggles godmode, unless a valid parameter', C_HELP);
-        conMsg('is specified (on/off).', C_HELP);
-        conMsg('Prevents player death under normal circumstances.', C_HELP);
-        break;
-      case 'teleport':
-        conMsg('HELP - teleport', C_HELP);
-        conMsg('Teleports the player to the specified room.', C_HELP);
-        conMsg('LCZ: archive / dcell / surveillance / testroom / room012 / room205 / roompj', C_HELP);
-        conMsg('     room1123 / room1162 / roomscps2 / storage939 / recursive / closets / room055', C_HELP);
-        conMsg('HCZ: room008 / room035 / room049 / room513 / coffin / room966 / testroom682', C_HELP);
-        conMsg('     nuke / pipes / tunnelgate / 106 / armory / 096 / server', C_HELP);
-        conMsg('EZ : room079 / cafeteria / eleccenter / gateaentrance / offices / sroom', C_HELP);
-        conMsg('     toilets / offices2 / servers3 / office4 / medbay2 / lobby', C_HELP);
-        conMsg('Other: checkpointa / checkpointb / gateb / storage / 914', C_HELP);
-        break;
-      case 'spawnitem':
-        conMsg('HELP - spawnitem', C_HELP);
-        conMsg('Spawns an item in the inventory.', C_HELP);
-        conMsg('Valid ids: ' + Object.keys(S.ITEMS).join(' / '), C_HELP);
-        break;
-      case 'spawn':
-        conMsg('HELP - spawn', C_HELP);
-        conMsg('Moves/activates an SCP at the player\'s location.', C_HELP);
-        conMsg('Valid parameters are: 173 / 106 / 096', C_HELP);
-        break;
-      case 'revive': case 'undead': case 'resurrect':
-        conMsg('HELP - revive', C_HELP);
-        conMsg('Revives the player after death.', C_HELP);
-        break;
-      case 'notarget':
-        conMsg('HELP - notarget', C_HELP);
-        conMsg('Toggles notarget. NPCs will ignore the player.', C_HELP);
-        break;
-      default:
-        conMsg('There is no help available for that command.', C_WARN);
+  // Source of truth for accepted commands, aliases, arguments, completion and fair-play classification.
+  const commands=Object.create(null),entries=[];
+  function command(names,args,info,mode='read'){const namesList=names.split(' ');const entry={name:namesList[0],aliases:namesList,args,info,mode};entries.push(entry);for(const name of namesList)commands[name]=entry;}
+  command('help','[命令或页码]','命令帮助');command('status','','当前位置 / 状态');command('seed','','地图种子');
+  for(const n of ['173','106','096'])command(n+'state','','查看 SCP-'+n+' 的状态');
+  command('showfps','','显示帧率');command('gamma','<亮度>','调整亮度');command('clear','','清空输出');
+  command('debug','on','进入调试，本局将不能存档或解锁成就');
+  command('godmode god','[on/off]','无敌','edit');command('noclip fly','[on/off]','穿墙','edit');command('notarget','[on/off]','忽略玩家','edit');
+  command('wireframe','[on/off]','线框','edit');command('infinitestamina infstam','[on/off]','无限耐力','edit');command('debughud','[on/off]','坐标与异常追踪','edit');
+  command('teleport','<房间>','移动到指定房间','edit');command('tele','<x> <z>','移动到设施坐标','edit');
+  command('spawnitem','<物品>','将物品放入背包','edit');command('spawn','<173/106/096>','移动指定异常','edit');
+  command('noclipspeed','<速度>','设置穿墙速度','edit');command('173speed','<速度>','雕像移动速度','edit');command('106speed','<速度>','106 移动速度','edit');
+  command('camerafog','<近> <远>','雾效范围','edit');command('injure','<0–5>','设置伤势','edit');
+  for(const [n,d] of Object.entries({heal:'恢复生命',revive:'复活',kill:'结束本局',ending:'测试 B 大门',unlockexits:'解锁 B 区门禁',reset096:'复位 096',disable173:'停用 173',enable173:'启用 173',disable106:'停用 106',enable106:'启用 106',teleport173:'移动 173',teleport106:'移动 106',sanic:'高速移动',asd:'调试组合 1',asd2:'调试组合 2'}))command(({revive:'revive undead resurrect',kill:'kill suicide'})[n]||n,'',d,'edit');
+  command('stopsound stfu','','停止播报及警报');
+  for(const n of ['jorge','spawnpumpkin pumpkin','weed 420 scp-420-j','omgwtfbbq'])command(n,'','原 Web 彩蛋');
+  function conHelp(arg){
+    if(arg && !/^\d+$/.test(arg)){
+      const c=commands[arg];if(!c){conMsg('没有这个命令：'+arg,C_WARN);return;}
+      conMsg(c.aliases.join(' / ')+' '+c.args+' · '+c.info+(c.mode==='edit'?' [需 debug on]':''),C_HELP);return;
     }
+    const n=Number(arg||1),pages=Math.ceil(entries.length/12);
+    if(n<1||n>pages){conMsg('页码范围 1–'+pages,C_WARN);return;}
+    conMsg('命令 '+n+'/'+pages+' · help <命令> 查看说明',C_HELP);
+    for(const c of entries.slice((n-1)*12,n*12))conMsg(c.name+' '+c.args+' : '+c.info+(c.mode==='edit'?' *':''),C_HELP);
+  }
+  function suggestions(line){
+    const parts=line.trimStart().toLowerCase().split(/\s+/),prefix=parts.pop();
+    const pool=parts.length===0?Object.keys(commands):parts.length>1?[]:parts[0]==='help'?Object.keys(commands):
+      parts[0]==='teleport'?[...Object.keys(ROOM_ALIASES),...Object.keys(G.world.rooms).map(x=>x.toLowerCase())]:
+      parts[0]==='spawnitem'?Object.keys(S.ITEMS):parts[0]==='spawn'?['173','106','096']:commands[parts[0]]?.args==='[on/off]'?['on','off']:[];
+    return [...new Set(pool)].filter(x=>x.startsWith(prefix)).sort().map(x=>[...parts,x].join(' '));
   }
 
   function conStatus() {
@@ -1452,7 +1406,7 @@ window.SCP = window.SCP || {};
     conMsg('Cell: ' + S.colOf(p.x) + ', ' + S.rowOf(p.z) + '  Area: ' + G.area, C_OK);
     conMsg('Rotation: yaw ' + (p.yaw * 180 / Math.PI).toFixed(1) + ', pitch ' + (p.pitch * 180 / Math.PI).toFixed(1), C_OK);
     conMsg('HP: ' + Math.ceil(G.hp) + '  Stamina: ' + (G.stamina * 100).toFixed(0) + '%  Blink: ' + (G.blink * 100).toFixed(0) + '%', C_OK);
-    conMsg('Seed: ' + G.seed + '  Difficulty: ' + (G.keter ? 'KETER' : 'STANDARD'), C_OK);
+    conMsg('Seed: ' + G.seed + '  Difficulty: ' + G.difficulty.toUpperCase(), C_OK);
     conMsg('Survived: ' + fmtTime(G.time) + '  Blinks: ' + G.blinkCount + '  Doors opened: ' + G.doorsOpened, C_OK);
     conMsg('Godmode: ' + G.god + '  Noclip: ' + G.noclip + '  Notarget: ' + G.notarget + '  InfStamina: ' + G.infStamina, C_OK);
     conMsg('173 dist: ' + S.dist2d(p.x, p.z, N.p173.x, N.p173.z).toFixed(1) + '  106: ' + N.p106.state + '  096: ' + N.p096.state, C_OK);
@@ -1484,6 +1438,18 @@ window.SCP = window.SCP || {};
     const cmd = parts[0].toLowerCase();
     const arg = parts.slice(1).join(' ').toLowerCase();
     const N = G.npcs;
+    const entry=commands[cmd];
+    if(!entry){conMsg('未知命令：'+cmd+'。输入 help 或按 Tab 补全。',C_ERR);return;}
+    if(cmd==='clear'){$('conLog').replaceChildren();return;}
+    if(cmd==='debug'){if(arg!=='on'){conMsg('用法：debug on（本局放弃存档和成就，已有存档不变）',C_WARN);return;}G.consoleUsed=true;conMsg('调试已启用，本局不再保存或解锁成就。',C_WARN);return;}
+    if(entry.mode==='edit'&&!G.consoleUsed){conMsg('此命令会改变游戏，请先输入 debug on；正常存档不受影响。',C_WARN);return;}
+    const okNum=v=>/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(v)&&Number.isFinite(Number(v));
+    if((!entry.args&&arg)||(entry.args.startsWith('<')&&!arg)||(entry.args==='[on/off]'&&arg&&!['on','off','0','1','true','false'].includes(arg))||
+      (['gamma','injure','noclipspeed','173speed','106speed'].includes(cmd)&&!okNum(arg))||
+      (cmd==='injure'&&(Number(arg)<0||Number(arg)>5))||
+      (['tele','camerafog'].includes(cmd)&&(parts.length!==3||!parts.slice(1).every(okNum)))){
+      conMsg('用法：'+entry.name+' '+entry.args,C_WARN);return;
+    }
     switch (cmd) {
       case 'help': conHelp(arg); break;
       case 'asd':
@@ -1644,8 +1610,7 @@ window.SCP = window.SCP || {};
       case 'reset096':
         N.p096.state = 'idle'; N.p096.t = 0; N.p096.stun = 0; N.p096.seen = 0; N.p096.path = null;
         if (N.p096.scream) { N.p096.scream.stop(); N.p096.scream = null; }
-        N.p096.mesh.scale.y = 0.62;
-        N.p096.mesh.rotation.x = 0.5;
+        S.characters.pose096(N.p096.mesh,true);
         conMsg('SCP-096 reset.');
         break;
       case '173speed': {
@@ -1731,9 +1696,18 @@ window.SCP = window.SCP || {};
 
   function bindConsole() {
     const input = $('conInput');
+    let cycle=null;
+    const complete=back=>{if(!cycle){const list=suggestions(input.value);if(!list.length){conMsg('没有匹配的命令或参数。',C_WARN);return;}cycle={list,i:back?0:-1};if(list.length>1)conMsg(list.slice(0,12).join(' · '),C_HELP);}
+      cycle.i=(cycle.i+(back?-1:1)+cycle.list.length)%cycle.list.length;input.value=cycle.list[cycle.i]+(cycle.list.length===1?' ':'');};
+    input.addEventListener('input',()=>{cycle=null;CON.hi=-1;});
+    $('conComplete').onclick=()=>{complete(false);input.focus();};
+    $('conClose').onclick=e=>{e.stopPropagation();G.toggleConsole();};
+    $('conSend').onclick=e=>{e.stopPropagation();input.dispatchEvent(new KeyboardEvent('keydown',{code:'Enter',key:'Enter',bubbles:true}));input.focus();};
+    $('pauseConsole').onclick=()=>G.toggleConsole();
     input.addEventListener('keydown', (e) => {
       e.stopPropagation();
-      if (e.code === 'Enter' || e.code === 'NumpadEnter') {
+      if(e.isComposing)return;if(e.code!=='Tab')cycle=null;
+      if (e.key==='Enter' || e.code === 'Enter' || e.code === 'NumpadEnter') {
         const v = input.value.trim();
         input.value = '';
         if (v) {
@@ -1745,18 +1719,18 @@ window.SCP = window.SCP || {};
       } else if (e.code === 'ArrowUp') {
         e.preventDefault();
         if (CON.hist.length) {
-          CON.hi = Math.min(CON.hi + 1, CON.hist.length - 1);
+          if(CON.hi<0)CON.draft=input.value;CON.hi = Math.min(CON.hi + 1, CON.hist.length - 1);
           input.value = CON.hist[CON.hi];
         }
       } else if (e.code === 'ArrowDown') {
         e.preventDefault();
         if (CON.hi > 0) { CON.hi--; input.value = CON.hist[CON.hi]; }
-        else { CON.hi = -1; input.value = ''; }
+        else { CON.hi = -1; input.value = CON.draft||''; }
       } else if (e.code === 'F3' || e.code === 'Escape') {
         e.preventDefault();
         G.toggleConsole();
       } else if (e.code === 'Tab') {
-        e.preventDefault();
+        e.preventDefault();complete(e.shiftKey);
       }
     });
     input.addEventListener('keyup', (e) => e.stopPropagation());
@@ -1764,7 +1738,7 @@ window.SCP = window.SCP || {};
       if (G.consoleOpen && !String(getSelection())) input.focus();
     });
     conMsg('SCP - Containment Breach WEB Console', C_HELP);
-    conMsg('Type "help" for a list of commands.', C_HELP);
+    conMsg('只读控制台 · help 帮助 / Tab 补全 / ↑↓ 历史 / Esc 关闭 · debug on 将禁用本局保存及成就。', C_HELP);
     G.execCmd = execCmd;
   }
 
@@ -1788,7 +1762,7 @@ window.SCP = window.SCP || {};
       lockPointer();
       setTimeout(() => {
         try {
-          G.init(seed,!!snapshot);
+          G.init(seed,!!snapshot,snapshot?(snapshot.layoutVersion||5):6);
           if (snapshot) S.checkpoint.restore(G,snapshot);
           if (S.mobile) S.mobile.init(G);
           $('loading').classList.add('hidden');

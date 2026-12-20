@@ -29,7 +29,7 @@ window.SCP=window.SCP||{};
    faceVisible(g,n,x,z){
      const d=Math.hypot(x-n.x,z-n.z);
      if(d<.005) return true;
-     return ((x-n.x)*Math.sin(n.yaw)+(z-n.z)*Math.cos(n.yaw))/d > .12;
+     return ((x-n.x)*Math.sin(n.yaw)+(z-n.z)*Math.cos(n.yaw))/d > 0;
    },
    soundRange(motion) { return motion==='sprint'?26:motion==='walk'?13:motion==='crouch'?5.5:0; },
    passOpen: d=>d.broken||d.amount>=.7

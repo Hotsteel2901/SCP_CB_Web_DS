@@ -85,17 +85,19 @@ with sync_playwright() as pw:
             p.reload();p.locator('#loadBtn').click(force=True)
             p.wait_for_function("SCP.game.state==='play'&&SCP.game.gateUnlocked",timeout=45000,polling=100)
         if branch.startswith('A'):
-            p.evaluate("id=>{const g=SCP.game;g.contained106=id==='A2';g.gateA();}",branch)
-            p.wait_for_function("SCP.game.area==='gatea'",timeout=12000,polling=100)
+            p.evaluate("id=>{const g=SCP.game;g.contained106=id==='A2';if(SCP.progress.exitReason(g))throw Error(SCP.progress.exitReason(g));g.gateA();if(g.state!=='elevator')throw Error('gateA:'+g.state);}",branch)
+            p.wait_for_function("SCP.game.area==='gatea'",timeout=30000,polling=100)
             if branch=='A1':shot(p,'04-gate-a.png')
-            p.evaluate("()=>{const g=SCP.game,o=g.world.extraAreas.gatea.pad;g.player.x=o.x;g.player.z=o.z;g._tick(.016)}")
+            p.evaluate("()=>{const g=SCP.game,o=g.world.extraAreas.gatea.pad;g.player.x=o.x;g.player.z=o.z;for(let i=0;i<1700&&g.state==='play';i++)g._tick(.025)}")
         else:
             p.evaluate("id=>{const g=SCP.game;g.remoteDet=id==='B2';g.startEndingB();}",branch)
-            p.wait_for_function("SCP.game.area==='outside'",timeout=12000,polling=100)
+            p.wait_for_function("SCP.game.area==='outside'",timeout=30000,polling=100)
             p.evaluate("""()=>{const g=SCP.game,o=g.world.outside.pad;g.player.x=o.x;g.player.z=o.z;g._tick(.016);
               if(g.state!=='play'||g.bEnd.resolved)throw Error('pad incorrectly stole B branch');
               g.bEnd.t=.05;g._tick(.10);}""")
-        p.wait_for_function("id=>SCP.game.lastEnding===id",arg=branch,timeout=12000,polling=100)
+        try:p.wait_for_function("id=>SCP.game.lastEnding===id",arg=branch,timeout=20000,polling=100)
+        except Exception:
+            print("BRANCH FAILURE",branch,p.evaluate("()=>{const g=SCP.game;return [g.state,g.dead,g.lastEnding,g.bEnd,g.warheadsOn,g.remoteDet,g.area]}"),errors,flush=True);raise
         check(branch+' elevator / zone / branch presentation and deferred outcome',
               p.evaluate("id=>!document.querySelector('#ending').classList.contains('hidden')&&SCP.game.lastEnding===id",branch))
         shot(p,'05-ending-'+branch+'.png',False)

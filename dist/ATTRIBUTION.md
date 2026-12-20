@@ -1,6 +1,6 @@
 # Attribution / 署名
 
-**SCP: Containment Breach — Web / Dead Circuit R5** is an unofficial fan remake.
+**SCP: Containment Breach — Web / Dead Circuit R6** is an unofficial fan remake.
 It is not represented as a release by Undertow Games or the SCP Wiki.
 
 - *SCP – Containment Breach* was created by Joonas “Regalis” Rikkonen / Undertow Games and its credited contributors. See the [upstream source](https://github.com/Regalis11/scpcb/tree/edb8fe0840b78f14d1aef3a0bf6174630e7be296), [upstream credits](https://github.com/Regalis11/scpcb/blob/edb8fe0840b78f14d1aef3a0bf6174630e7be296/Credits.txt), and [1.3.11 version declaration](https://github.com/Regalis11/scpcb/blob/edb8fe0840b78f14d1aef3a0bf6174630e7be296/Main.bb). The behavior was studied; no upstream Blitz code, binary, maps, recording, or textures are bundled.

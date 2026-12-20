@@ -99,7 +99,7 @@ window.SCP = window.SCP || {};
       const m = build049(T);
       const e = {
         mesh: m, x: W.spawn.p049.x, z: W.spawn.p049.z, speed: 1.45,
-        state: 'idle', t: 0, repath: 0, path: null, spoken: 0, touched: 0
+        state: L.version===6?'latent':'idle', t: 0, repath: 0, path: null, spoken: 0, touched: 0
       };
       face(m, e.x, e.z, e.x, e.z + 1);
       game.scene.add(m);
@@ -110,40 +110,38 @@ window.SCP = window.SCP || {};
         m.visible = true;
         e.t += dt;
         e.spoken -= dt;
-        if (e.state === 'idle' && d < 14) {
+        if(e.state==='latent'){
+          m.visible=false;const r=W.rooms.room049,exit=r.toWorld(0,3.55);
+          if(!G.generator049||!G.feed049||cellOf(G.player.x,G.player.z)!==r.cell||Math.hypot(exit.x-G.player.x,exit.z-G.player.z)>2.8)return;
+          e.state='idle';m.visible=true;G.subtitle('井道门响了一声。有人进入了病区。');
+        }
+        if (e.state === 'idle' && d < 14 && G.canSeePoint(e.x,e.z)) {
           e.state = 'follow';
           if (e.spoken <= 0) { A.spell049(); e.spoken = 20; G.subtitle('SCP-049：“我能感觉到瘟疫在你体内流动。”'); }
           G.msg('SCP-049 注意到了你', '#c9a13b');
           game.achv('a049');
         }
         if (e.state === 'follow') {
-          e.repath -= dt;
-          const my = cellOf(e.x, e.z), pl = cellOf(G.player.x, G.player.z);
-          if (my && pl && (e.repath <= 0 || !e.path)) {
-            e.path = S.findPath(L, my, pl, function () { return true; });
-            if (e.path && e.path.length > 1) e.path.shift();
-            e.repath = 1.2;
-          }
-          let tx = G.player.x, tz = G.player.z;
-          if (e.path && e.path.length && my !== pl) {
-            tx = S.worldX(e.path[0].c); tz = S.worldZ(e.path[0].r);
-            if (dist2(e.x, e.z, tx, tz) < 1.2) { e.path.shift(); }
-          }
-          const moved = stepToward(e, tx, tz, e.speed * (game.keter ? 1.15 : 1), dt, 0.34);
-          walkAnim(e, e.t, moved > 0.001 ? 0.32 : 0);
-          face(m, e.x, e.z, G.player.x, G.player.z);
-          if (d < 1.5 && e.touched <= 0 && !G.god) {
-            e.touched = 60;
-            if (G.worn.scp148 || G.worn.scp714) {
-              G.subtitle('SCP-049 的手停在半空——它退开了。');
-            } else if (G.inv.has('scp500')) {
-              G.msg('SCP-049 触碰了你。万灵药也许还来得及。', '#c33');
-            } else {
-              G.msg('SCP-049 触碰了你。你感觉体内有什么东西正在改变。', '#c33');
-            }
-            A.spell049();
-            game.infect049();
-          }
+          const sees=d<15&&G.canSeePoint(e.x,e.z);
+          if(sees){e.lastHeardX=G.player.x;e.lastHeardZ=G.player.z;e.lastHeardTTL=9;}
+          else e.lastHeardTTL=Math.max(0,(e.lastHeardTTL||0)-dt);
+          const pass=door=>S.nav.passOpen(door)||(!door.locked&&!door.checkpoint&&door.level===0);
+          const waypoint=e.lastHeardTTL>0?S.nav.roomWaypoint(G,e,e.lastHeardX,e.lastHeardZ,dt,pass):null;
+          if(waypoint){
+            const c=cellOf(e.x,e.z),button=c&&Object.values(c.doors).find(d=>d&&!d.open&&pass(d)&&Math.hypot(d.x-e.x,d.z-e.z)<1.35);
+            if(button)G.setDoor(button,true);
+            const moved=stepToward(e,waypoint.x,waypoint.z,e.speed*(G.keter?1.15:1),dt,.34);
+            walkAnim(e,e.t,moved>.001?.32:0);face(m,e.x,e.z,waypoint.x,waypoint.z);
+          }else {walkAnim(e,e.t,0);if(!e.lastHeardTTL)e.state='idle';}
+          if(d<.72&&sees&&!G.god){
+            if(G.worn.scp714||G.worn.hazmat){
+              e.touched+=dt;if(e.touched>2.85){
+                const gear=G.worn.hazmat?'hazmat':'scp714';G.worn[gear]=false;e.touched=0;
+                if(gear==='hazmat'){const slot=G.inv.slots.indexOf(gear);if(slot>=0)G.inv.remove(slot);}
+                G.refreshEquipment();G.msg('SCP-049 移开了你的防护，立即后退！','#c33');
+              }
+            }else {A.spell049();G.die('d049');}
+          }else e.touched=Math.max(0,e.touched-dt*2);
         } else {
           walkAnim(e, e.t, 0);
         }
@@ -167,8 +165,10 @@ window.SCP = window.SCP || {};
           m.visible = true;
           e.t += dt; e.cool -= dt; e.warn -= dt;
           const d = dist2(e.x, e.z, G.player.x, G.player.z);
-          const heard=S.nav.soundRange(G.playerMotion);
-          const lure=W.pickups.find(p=>p.id==='meat'&&!p.taken&&p.area==='facility'&&dist2(e.x,e.z,p.x,p.z)<12&&S.losClear(L,e.x,e.z,p.x,p.z,.7));
+          // Original room3storage is reached by lift: a voice cannot target surface halls.
+          const storage=W.rooms.storage939?.cell,playerCell=cellOf(G.player.x,G.player.z);
+          const heard=storage===playerCell?S.nav.soundRange(G.playerMotion):0;
+          const lure=W.nearby('pickups',e.x,e.z,'facility',2).find(p=>p.id==='meat'&&!p.taken&&p.area==='facility'&&dist2(e.x,e.z,p.x,p.z)<12&&S.losClear(L,e.x,e.z,p.x,p.z,.7));
           const audible=heard>0&&d<heard&&(e.hearCheck=(e.hearCheck||0)-dt, e.hearCheck<=0?(e.hearCheck=.22,e.audibleRoute=(S.findPath(L,cellOf(e.x,e.z),cellOf(G.player.x,G.player.z),S.nav.passOpen)?.length||99)<=4):e.audibleRoute);
           if(lure){
             e.target={x:lure.x,z:lure.z}; e.lastHeardTTL=4; e.state='investigate';
@@ -190,7 +190,7 @@ window.SCP = window.SCP || {};
           const moved=waypoint?stepToward(e,waypoint.x,waypoint.z,e.state==='chase'?e.speed*(G.keter?1.12:1):e.state==='investigate'?2.5:1.3,dt,.39):0;
           S.characters.gait(m,e.t,moved>0.002?.42:0,e.state==='chase');
           face(m,e.x,e.z,target.x,target.z);
-          if(d<1.18&&G.canSeePoint(e.x,e.z)&&!G.god&&!G.notarget){A.roar939(e.x,e.z);G.die('d939');}
+          if(playerCell===storage&&d<1.18&&G.canSeePoint(e.x,e.z)&&!G.god&&!G.notarget){A.roar939(e.x,e.z);G.die('d939');}
         };
       }
     }
@@ -215,12 +215,14 @@ window.SCP = window.SCP || {};
           e.active = d < 18;
           if (!e.active) return;
           e.t += dt;
-          const observed = G.worn.nvg && seenByPlayer(e.x, e.z, 1.0);
-          const sp = observed ? 0.12 : (G.blinking ? e.speed * 2.2 : e.speed);
-          stepToward(e, G.player.x, G.player.z, sp, dt, 0.32);
+          // 966 is exposed by goggles, not stopped by looking at it. Exhaustion primes the pack.
+          e.fatigue=Math.max(0,(e.fatigue||0)+dt*(G.stamina<.1?1:-.2));
+          if(e.fatigue>5)for(const member of EXTRA.p966)member.hunt=true;
+          const w=S.nav.roomWaypoint(G,e,G.player.x,G.player.z,dt,S.nav.passOpen);
+          if(w)stepToward(e,w.x,w.z,e.speed*(e.hunt?1.8:.85),dt,.32);
           face(m, e.x, e.z, G.player.x, G.player.z);
           e.atk -= dt;
-          if (d < 1.0 && !G.god && e.atk <= 0) {
+          if (e.hunt && d < 1.0 && G.canSeePoint(e.x,e.z) && !G.god && e.atk <= 0) {
             e.atk = 1.2;
             G.damage(G.worn.scp148 ? 3 : 9, 'd966');
             A.whisper939();
@@ -275,21 +277,14 @@ window.SCP = window.SCP || {};
         m.visible = true;
         e.t += dt;
         const d = dist2(e.x, e.z, G.player.x, G.player.z);
-        if (d < 22) {
-          e.laugh -= dt;
-          if (e.laugh <= 0) { e.laugh = rng.range(6, 14); A.laugh106(); G.subtitle('“别害怕——我只是想和你聊聊。”'); }
-          if (d > 1.6) {
-            const moved = stepToward(e, G.player.x, G.player.z, 1.5, dt, 0.34);
-            walkAnim(e, e.t, moved > 0.001 ? 0.35 : 0);
-            face(m, e.x, e.z, G.player.x, G.player.z);
-          } else m.position.set(e.x, 0, e.z);
-          if (d < 1.3 && e.hit <= 0 && !G.god) {
-            e.hit = 2.4;
-            G.damage(22, 'd035');
-            if (!G.dead) G.subtitle('（它把手按在你的脸上）');
-          }
-          game.achv('a035');
-        } else walkAnim(e, e.t, 0);
+        if(G.released035){
+          const home=W.rooms.room035;
+          const moved=stepToward(e,home.cx,home.cz+2.7,1.4,dt,.34);walkAnim(e,e.t,moved>.003?.25:0);
+          if(Math.hypot(e.x-home.cx,e.z-home.cz-2.7)<.6){m.visible=false;return;}
+        }else if(d<9&&G.canSeePoint(e.x,e.z)){
+          e.laugh-=dt;if(e.laugh<=0){e.laugh=18;G.subtitle('隔离间内的宿主：“把门打开，我可以告诉你该去哪里。”');}
+          face(m,e.x,e.z,G.player.x,G.player.z);G.achv('a035');
+        }
         e.hit -= dt;
       };
     }
@@ -330,26 +325,35 @@ window.SCP = window.SCP || {};
     };
 
     /* 1048-A：长满耳朵的熊，靠得太近会被尖叫杀死 */
-    const bearA = { mesh: buildBear(T, true), placed: false };
-    bearA.mesh.visible = false;
-    game.scene.add(bearA.mesh);
-    EXTRA.bearA = bearA;
-    EXTRA.bearA.update = function (dt) {
-      if (game.state !== 'play' || game.area !== 'facility' || G.notarget || !G.breach) { bearA.mesh.visible = false; return; }
-      if (!bearA.placed) {
-        if (G.time < 150) return;
-        bearA.placed = true;
-        const cells = [];
-        for (const c of L.cells.values()) if (c.visited && !c.special) cells.push(c);
-        if (!cells.length) return;
-        const c = rng.pick(cells);
-        bearA.mesh.position.set(S.worldX(c.c), 0, S.worldZ(c.r));
-        bearA.mesh.visible = true;
+    const bearA={mesh:buildBear(T,true),placed:false,state:'idle',t:0};
+    const bearRoom=S.makeRng(L.seed+':1048-a').pick([...L.cells.values()].filter(c=>c.zone==='LCZ'&&!c.special&&!c.sideType&&!c.hallType&&
+      Object.values(c.open).filter(Boolean).length===2&&((c.open.n&&c.open.s)||(c.open.e&&c.open.w))));
+    bearA.mesh.visible=false;game.scene.add(bearA.mesh);EXTRA.bearA=bearA;
+    bearA.update=function(dt){
+      if(game.state!=='play'||game.area!=='facility'||G.notarget||!G.breach||bearA.state==='gone'){bearA.mesh.visible=false;return;}
+      if(!bearA.placed){
+        if(!bearRoom||!G.blinking||cellOf(G.player.x,G.player.z)===bearRoom)return;
+        const x=S.worldX(bearRoom.c),z=S.worldZ(bearRoom.r);if(Math.hypot(x-G.player.x,z-G.player.z)>=16)return;
+        bearA.x=x;bearA.z=z;bearA.placed=true;
       }
-      const d = dist2(bearA.mesh.position.x, bearA.mesh.position.z, G.player.x, G.player.z);
-      bearA.mesh.rotation.y = Math.atan2(G.player.x - bearA.mesh.position.x, G.player.z - bearA.mesh.position.z);
-      if (d < 9 && !bearA.warned) { bearA.warned = true; A.whisper939(); G.msg('你听到了耳朵摩擦的声音。', '#c33'); }
-      if (d < 2.6 && !G.god) { A.scream1048(); G.die('d1048'); }
+      bearA.mesh.position.set(bearA.x,0,bearA.z);bearA.mesh.visible=true;
+      const d=dist2(bearA.x,bearA.z,G.player.x,G.player.z),same=cellOf(bearA.x,bearA.z)===cellOf(G.player.x,G.player.z);
+      bearA.mesh.rotation.y=Math.atan2(G.player.x-bearA.x,G.player.z-bearA.z);
+      bearA.t+=dt;
+      if(bearA.state==='idle'){
+        if(d<9&&!bearA.warned){bearA.warned=true;A.whisper939();G.subtitle('走廊里有什么在窸窣作响。');}
+        if(d<2.5&&same&&G.canSeePoint(bearA.x,bearA.z)){
+          // At 70 animation frames/s, start somewhere in idle frames 2..395.
+          const idle=2+(bearA.t*70)%393;bearA.seenT=(400-idle)/70;
+          bearA.state='windup';bearA.t=0;G.msg('小熊抬起了头。','#c9a13b');
+        }
+      }else if(bearA.state==='windup'&&bearA.t>=bearA.seenT){
+        bearA.state='shriek';bearA.t=0;A.scream1048();G.subtitle('尖啸回荡在这段走廊里。');
+      }else if(bearA.state==='shriek'&&bearA.t>=247/70){
+        bearA.state=same?'growth':'gone';bearA.t=0;if(same)G.msg('你的皮肤出现了异样。','#c33');else bearA.mesh.visible=false;
+      }else if(bearA.state==='growth'){
+        if(bearA.t>=15&&!G.god){bearA.state='gone';G.die('d1048');}
+      }
     };
 
     /* ---------------------------------------------------- SCP-513-1 */
@@ -364,31 +368,19 @@ window.SCP = window.SCP || {};
       EXTRA.list.push(e);
       e.update = function (dt) {
         if (game.state !== 'play' || game.area !== 'facility') { m.visible = false; return; }
-        e.t += dt; e.life -= dt;
-        if (e.life <= 0) { m.visible = false; EXTRA.stalker = null; return; }
-        const d = dist2(e.x, e.z, G.player.x, G.player.z);
-        if (d > 34) {
-          const p = spot(G.player.x, G.player.z, 12, 20);
-          if (p) { e.x = p.x; e.z = p.z; }
+        // NPCs.bb 513-1: repeated short sightings. It does not inflict contact damage.
+        e.t+=dt;e.cool=(e.cool??6)-dt;
+        if(!e.on){
+          m.visible=false;if(e.cool>0)return;
+          const p=spot(G.player.x,G.player.z,6,13);if(!p){e.cool=2;return;}
+          e.x=p.x;e.z=p.z;e.on=true;e.life=12;e.seenT=0;
         }
-        const observed = seenByPlayer(e.x, e.z, 1.9);
-        m.visible = observed || d < 12;
-        if (observed) {
-          e.seenT += dt;
-          if (e.seenT > 0.5) {
-            e.seenT = 0;
-            const p = spot(G.player.x, G.player.z, 6, 11);
-            if (p) { e.x = p.x; e.z = p.z; }
-            A.sting372();
-          }
-        } else {
-          e.seenT = 0;
-          stepToward(e, G.player.x, G.player.z, 2.2, dt, 0.34);
-          if (d < 3) {
-            G.damage(3.5 * dt, 'd513');
-            if (rng.chance(dt * 0.4)) A.whisper939();
-          }
+        e.life-=dt;const observed=seenByPlayer(e.x,e.z,1.9);
+        e.seenT=observed?e.seenT+dt:e.seenT;
+        if(e.life<=0||e.seenT>.45||G.blinking&&e.seenT>0){
+          if(e.seenT>0)A.sting372();e.on=false;m.visible=false;e.cool=rng.range(16,34);return;
         }
+        m.visible=true;
         face(m, e.x, e.z, G.player.x, G.player.z);
       };
     };
@@ -419,7 +411,7 @@ window.SCP = window.SCP || {};
           const d = dist2(e.x, e.z, G.player.x, G.player.z);
           if (d > 34) { m.visible = false; return; }
           if (e.moan <= 0) { e.moan = rng.range(5, 13); if (d < 20) A.zombie(); }
-          if (d < 13) {
+          if (d < 13 && G.canSeePoint(e.x,e.z)) {
             const moved = stepToward(e, G.player.x, G.player.z, 0.85 * (game.keter ? 1.2 : 1), dt, 0.32);
             walkAnim(e, e.t, moved > 0.001 ? 0.28 : 0);
             face(m, e.x, e.z, G.player.x, G.player.z);
@@ -590,15 +582,17 @@ window.SCP = window.SCP || {};
 
     /* ----------------------------------------------- 房间追加交互（106 召回） */
     const c106 = W.rooms && W.rooms.chamber106;
-    if (c106) {
+    if(c106&&L.version===6){
+      W.interact.push({...c106.toWorld(1.78,1.35),y:1.15,r:2.1,hint:()=>G.contained106?'RP-106-N · 收容已确认':'[E] RP-106-N 收容控制台',action:()=>G.open106Panel()});
+    }else if (c106) {
       const cx = c106.cx, cz = c106.cz;
       W.interact.push({
-        x: cx - 2.6, z: cz + 2.6, y: 0.6, r: 2.0,
+        ...c106.toWorld(-2.6,2.6), y: 0.6, r: 2.0,
         hint: function () { return G.recallBait ? '股骨破坏器已启动' : '[E] 放置股骨破坏器（引诱 SCP-106）'; },
         action: function () { G.placeFemur(); }
       });
       W.interact.push({
-        x: cx + 2.6, z: cz + 2.6, y: 1.2, r: 2.0,
+        ...c106.toWorld(2.6,2.6), y: 1.2, r: 2.0,
         hint: function () { return G.contained106 ? '收容平台已锁定' : '[E] 启动召回程序 RP-106-N'; },
         action: function () { G.recall106(); }
       });
@@ -606,7 +600,7 @@ window.SCP = window.SCP || {};
     const pj = W.rooms && W.rooms.roompj;
     if (pj) {
       W.interact.push({
-        x: pj.cx, z: pj.cz - 1.6, y: 0.6, r: 2.0,
+        ...pj.toWorld(0,-1.6), y: 0.6, r: 2.0,
         hint: function () { return '[E] 读取监控屏上的维护通道密码'; },
         action: function () {
           G.tunnelCode = true;
@@ -618,16 +612,11 @@ window.SCP = window.SCP || {};
     }
     const st = W.rooms && W.rooms.storage939;
     if (st) {
-      W.interact.push({
-        x: st.cx, z: st.cz + 3.0, y: 0.8, r: 2.0,
-        hint: function () { return '[E] 捡起肉块（也许能引开它们）'; },
-        action: function () {
-          if (G.inv.add('hand')) {
-            G.msg('你捡起了一块生肉');
-            for (const e of EXTRA.p939) { e.state = 'patrol'; }
-          } else G.msg('背包已满');
-        }
-      });
+      const bait=st.toWorld(0,2.8);
+      if(L.version===6)W.addPickup('meat',bait.x,.88,bait.z,'facility');
+      else W.interact.push({...bait,y:.8,r:2,hint:()=>'[E] 捡起一块诱饵',action:()=>{
+        if(!G.baitTaken&&G.inv.add('meat')){G.baitTaken=true;G.msg('已取得诱饵');}
+      }});
     }
   };
 })(window.SCP);

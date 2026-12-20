@@ -86,7 +86,7 @@ window.SCP = window.SCP || {};
     ctx.addPickup('battery', cx + 2.6, 1.0, cz - 2.6);
     ctx.addBox(m.dark, 1.6, 1.4, 0.5, cx + 2.8, 1.9, cz + 3.0, 0, true, cell);
     it(ctx, cx + 2.8, cz + 3.0, 1.9, 2.0,
-      function () { return ctx.game.power ? '[E] 监控终端（区域供电正常）' : '[E] 监控终端（无供电）'; },
+      function () { return ctx.game.layout.version===6?(ctx.game.lockdownLifted?'区域封锁已解除':'[E] 解除轻收容区封锁'):ctx.game.power ? '[E] 监控终端（区域供电正常）' : '[E] 监控终端（无供电）'; },
       function () { ctx.game.useSurveillance(); });
     lit(ctx, 0x8ab0d0, 0.7, 10, cx, H - 0.7, cz - 2);
     sgn(ctx, '监控室', 'SURVEILLANCE', { border: '#7fbf6a' }, cx, 3.2, cz - 4 + 0.28, 0, 2.0, 0.5);
@@ -335,6 +335,15 @@ window.SCP = window.SCP || {};
     ctx.W.gasCells.add(S.key(cell.c, cell.r));
     ctx.W.bioCells = ctx.W.bioCells || new Set();
     ctx.W.bioCells.add(S.key(cell.c, cell.r));
+    if(ctx.game.layout.version===6){
+      const lid=new THREE.Mesh(new THREE.CylinderGeometry(.68,.68,.14,16),m.metal);
+      lid.position.set(cx,2.46,cz-1.95);ctx.scene.add(lid);
+      it(ctx,cx,cz-.60,1.25,2,()=>ctx.game.sealed008?'SCP-008 已隔离':'[E] 关闭 SCP-008 容器，解除入口区封锁',()=>{
+        if(ctx.game.sealed008)return;ctx.game.sealed008=true;S.audio.beepOk();
+        ctx.game.msg('SCP-008 已隔离，重收容区检查点恢复通行。','#7fbf6a');
+      });
+      ctx.W.lid008=lid;
+    }
     ctx.W.spawn.zombies = [{ kind:'bio008',x: cx + 2.0, z: cz + 2.0, home: { x: cx + 2.0, z: cz + 2.0 } }];
     sgn(ctx, 'SCP-008', '僵尸瘟疫 · 生化危害', { border: '#c33', fg2: '#c33' }, cx, 3.2, cz - 4 + 0.28, 0, 3.0, 0.62);
   };
@@ -353,6 +362,10 @@ window.SCP = window.SCP || {};
     ctx.addDecal(ctx.T.blood, cx + 1.0, cz + 1.6, 2.4);
     lit(ctx, 0xffd0d0, 0.5, 9, cx, H - 0.7, cz);
     ctx.W.spawn.possessed = { x: cx + 1.6, z: cz + 2.4 };
+    if(ctx.game.layout.version===6)it(ctx,cx-2.35,cz+.45,1.2,1.6,()=>ctx.game.released035?'隔离门已放行':'[E] 释放隔离间里的宿主',()=>{
+      if(ctx.game.released035)return;ctx.game.released035=true;S.audio.doorMove(false,cx,cz);
+      ctx.game.subtitle('宿主：“入口区的电气中心可以切断远程门控。你还会需要重收容区的那台老电脑。”');
+    });
     ctx.W.spawn.hazard035 = { x: cx, z: cz - 2.2 };
     ctx.W.events = ctx.W.events || [];
     ctx.W.events.push({ type: 'mask035', cx: cx, cz: cz - 2.2, done: false });
@@ -366,12 +379,23 @@ window.SCP = window.SCP || {};
     ctx.addBox(m.dark, 0.6, 2.4, 0.6, cx - 2.4, 1.2, cz - 2.8, 0, true, cell);
     ctx.addBox(m.dark, 0.6, 2.4, 0.6, cx + 2.4, 1.2, cz - 2.8, 0, true, cell);
     ctx.addBox(m.dark, 5.4, 0.4, 0.6, cx, 3.6, cz - 2.8, 0, false, cell);
+    if(ctx.game.layout.version===6){
+      ctx.addPickup('keycard4',cx+1.15,1.05,cz-1.55);
+      for(const [dx,dz,flag,title] of [[-2.85,.15,'generator049','启动病区发电机'],[2.85,.15,'feed049','接通病区升降机电源']]){
+        ctx.addBox(m.server,.55,1.65,.85,cx+dx,.825,cz+dz,0,true,cell);
+        it(ctx,cx+dx,cz+dz,1.2,1.7,()=>ctx.game[flag]?'控制开关已接通':'[E] '+title,()=>{
+          if(flag==='feed049'&&!ctx.game.generator049)return ctx.game.msg('备用发电机离线。');
+          ctx.game[flag]=true;S.audio.beepOk();ctx.game.msg(flag==='generator049'?'病区照明恢复；储物柜已解锁。':'病区电梯恢复；井道内传来脚步声。');
+        });
+      }
+      sgn(ctx,'备用供电 / 储物柜','GENERATOR   /   LIFT FEED',{border:'#a4b18f'},cx,2.65,cz-3.50,0,3.0,.55);
+    }
     ctx.addPickup('d049', cx + 2.8, 0.5, cz + 2.8);
     ctx.addPickup('syringe', cx - 2.8, 0.5, cz + 2.8);
     ctx.addPickup('firstaid', cx - 2.8, 0.5, cz + 1.4);
     ctx.addDecal(ctx.T.blood, cx - 1.2, cz + 1.0, 2.8);
     lit(ctx, 0xd8d0c0, 0.55, 10, cx, H - 0.7, cz);
-    ctx.W.spawn.p049 = { x: cx, z: cz + 2.4 };
+    ctx.W.spawn.p049 = ctx.game.layout.version===6?{x:cx-2.05,z:cz-1.0}:{x:cx,z:cz+2.4};
     sgn(ctx, 'SCP-049', '瘟疫医生 · EUCLID', { border: '#c9a13b' }, cx, 3.2, cz - 4 + 0.28, 0, 2.6, 0.6);
   };
 

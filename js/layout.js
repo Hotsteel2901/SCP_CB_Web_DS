@@ -33,7 +33,7 @@ window.SCP = window.SCP || {};
     };
   }
 
-  function genOnce(seedStr) {
+  function genOnce(seedStr, version) {
     const rng = S.makeRng(seedStr);
     const cells = new Map();
     const get = (c, r) => cells.get(S.key(c, r));
@@ -42,7 +42,7 @@ window.SCP = window.SCP || {};
       { name: 'HCZ', r0: 8, r1: 14, entry: [4, 8] },
       { name: 'EZ', r0: 16, r1: 22, entry: [4, 16] }
     ];
-    for (const z of zones)
+    if(version===5) for (const z of zones)
       for (let r = z.r0; r <= z.r1; r++)
         for (let c = 0; c < 9; c++)
           cells.set(S.key(c, r), makeCell(c, r));
@@ -69,7 +69,36 @@ window.SCP = window.SCP || {};
       }
     }
 
-    for (const z of zones) {
+    if(version===6) {
+      // Alternate long halls and side rooms. Main routes never pass through a locked laboratory.
+      const ensure=(x,r)=>{let c=get(x,r);if(!c){c=makeCell(x,r);cells.set(S.key(x,r),c);}return c;};
+      for(const z of zones){
+        const spines=[];
+        for(let i=1;i<=5;i+=2){
+          const y=z.r0+i,lo=rng.int(-1,1),hi=rng.int(7,9);
+          for(let x=lo;x<=hi;x++){const c=ensure(x,y);if(x>lo)link(get(x-1,y),c);}
+          spines.push({y,lo,hi});
+        }
+        const seedLeaf=(x,y,sy)=>link(ensure(x,y),get(x,sy));
+        for(const [i,y] of [z.r0,z.r0+2,z.r0+4,z.r1].entries()){
+          const before=spines[i-1],after=spines[i],ports=new Set();
+          if(before&&after){
+            const lo=Math.max(before.lo,after.lo),hi=Math.min(before.hi,after.hi);
+            for(const x of [rng.int(lo,3),rng.int(5,hi)]){
+              ports.add(x);seedLeaf(x,y,before.y);seedLeaf(x,y,after.y);
+            }
+          }else{ports.add(4);seedLeaf(4,y,(before||after).y);}
+          const choices=[];
+          for(let x=Math.min(before?.lo??10,after?.lo??10);x<=Math.max(before?.hi??-5,after?.hi??-5);x++){
+            if(ports.has(x))continue;
+            const halls=[before,after].filter(h=>h&&x>=h.lo&&x<=h.hi);
+            if(halls.length)choices.push([x,rng.pick(halls).y]);
+          }
+          // Reserve enough cul-de-sacs for every keyed side room. Leave voids instead of filling every tile.
+          for(const [x,sy] of rng.shuffle(choices).slice(0,z.name==='LCZ'?6:z.name==='HCZ'?5:4))seedLeaf(x,y,sy);
+        }
+      }
+    } else for (const z of zones) {
       const inZone = (c, r) => c >= 0 && c < 9 && r >= z.r0 && r <= z.r1 && !(z.name === 'LCZ' && c === 4 && r === 0);
       const start = get(z.entry[0], z.entry[1]);
       const stack = [start];
@@ -189,13 +218,13 @@ window.SCP = window.SCP || {};
     }
 
     place('LCZ', 'storage', 0, true, 2);
-    place('LCZ', 'room914', 1, true, 2);
+    place('LCZ', 'room914', version===6?2:1, true, 2);
     place('LCZ', 'office2', 1, true, 2);
     place('LCZ', 'medbay', 0, true, 2);
     place('LCZ', 'gasCorridor', null, false, 3);
     place('LCZ', 'archive', 0, true, 2);
     place('LCZ', 'dcell', 0, true, 3);
-    place('LCZ', 'surveillance', 1, true, 3);
+    place('LCZ', 'surveillance', version===6?3:1, true, 3);
     place('LCZ', 'testroom', 1, true, 3);
     place('LCZ', 'room012', 1, true, 4);
     place('LCZ', 'room205', 0, true, 4);
@@ -208,23 +237,23 @@ window.SCP = window.SCP || {};
     place('LCZ', 'closets', 0, true, 3);
     place('LCZ', 'room055', 0, true, 4);
     place('HCZ', 'server', 2, true);
-    place('HCZ', 'chamber106', 2, true);
+    place('HCZ', 'chamber106', version===6?4:2, true);
     place('HCZ', 'armory', 2, true);
     place('HCZ', 'corridor096', null, false);
-    place('HCZ', 'room008', 2, true);
+    place('HCZ', 'room008', version===6?4:2, true);
     place('HCZ', 'room035', 2, true);
     place('HCZ', 'room049', 2, true);
     place('HCZ', 'room513', 2, true);
     place('HCZ', 'coffin', 2, true);
     place('HCZ', 'room966', 2, true);
     place('HCZ', 'testroom682', 2, true);
-    place('HCZ', 'nuke', 3, true);
+    place('HCZ', 'nuke', version===6?5:3, true);
     place('HCZ', 'pipes', 0, true);
     place('HCZ', 'tunnelgate', 2, true);
     place('EZ', 'office4', 3, true);
     place('EZ', 'medbay2', 0, true);
     place('EZ', 'lobby', 0, true);
-    place('EZ', 'room079', 3, true);
+    place(version===6?'HCZ':'EZ', 'room079', version===6?4:3, true);
     place('EZ', 'cafeteria', 0, true);
     place('EZ', 'eleccenter', 3, true);
     place('EZ', 'gateaentrance', 5, true);
@@ -265,7 +294,7 @@ window.SCP = window.SCP || {};
       }
     }
 
-    return { seed: seedStr, cells, doors, get, start: { c: 4, r: 0 } };
+    return { version, seed: seedStr, cells, doors, get, start: { c: 4, r: 0 } };
   }
 
   // These stages are backed by actual guaranteed pickups and both exit rooms.
@@ -276,17 +305,23 @@ window.SCP = window.SCP || {};
   S.PROGRESSION_ROOMS=Object.freeze(PROGRESSION_ROOMS.map(Object.freeze));
   S.checkSolvable=function(L){
     const rooms=new Map(Array.from(L.cells.values()).filter(c=>c.special).map(c=>[c.special.type,c]));
-    return PROGRESSION_ROOMS.every(([name,key])=>S.findPath(L,L.get(4,0),rooms.get(name),d=>d.level<=key));
+    return stages(L).every(([name,key])=>S.findPath(L,L.get(4,0),rooms.get(name),d=>d.level<=key));
   };
-  S.genLayout=function(seed){
+  const stages=L=>L.version===5?PROGRESSION_ROOMS:[['storage',0],['testroom',1],['room914',2],['surveillance',3],['room049',3],['chamber106',4],['room008',4],['room079',4],['eleccenter',4],['sroom',4],['gateaentrance',5],['gateB',5]];
+  function finishLayout(L,seed){
+    L.originalSeed=seed;
+    if(L.version===6){S.assignR6Side?.(L);S.assignR6Halls?.(L);}
+    return L;
+  }
+  S.genLayout=function(seed,version=6){
     for(let i=0;i<30;i++){
-      const L=genOnce(seed+(i?'#'+i:''));
-      if(S.checkSolvable(L)) { L.originalSeed=seed; return L; }
+      const L=genOnce(seed+(i?'#'+i:''),version);
+      if(S.checkSolvable(L)) return finishLayout(L,seed);
     }
     // Repair only non-checkpoint route blockers; never reduce the zone or B-gate tier.
-    const L=genOnce(seed+'#fallback');
+    const L=genOnce(seed+'#fallback',version);
     const rooms=new Map(Array.from(L.cells.values()).filter(c=>c.special).map(c=>[c.special.type,c]));
-    for(const [name,key] of PROGRESSION_ROOMS){
+    for(const [name,key] of stages(L)){
       const path=S.findPath(L,L.get(4,0),rooms.get(name),d=>!d.checkpoint||d.level<=key);
       if(!path) throw new Error('地图无有效必经路线：'+name);
       for(let i=1;i<path.length;i++){
@@ -296,7 +331,7 @@ window.SCP = window.SCP || {};
       }
     }
     if(!S.checkSolvable(L)) throw new Error('地图校验失败');
-    L.originalSeed=seed;return L;
+    return finishLayout(L,seed);
   };
 
   S.findPath = function (L, from, to, passFn) {

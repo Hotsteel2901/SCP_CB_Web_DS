@@ -2,10 +2,10 @@ window.SCP = window.SCP || {};
 (function (S) {
   'use strict';
   const KEY = 'scpcb.rebuild.checkpoint.v1';
-  const nums = ['time','hp','stamina','blink','blinkCount','doorsOpened','blinkTimer','recallTimer','recallWindow','noDrain','lightsOut','regent','holeCool','healOverTime','blurTime'];
-  const flags = ['power','remoteDoors','warheadsOn','remoteDet','contained106','recallBait','tunnelCode','gateUnlocked','blinking'];
+  const nums = ['time','hp','stamina','blink','blinkCount','doorsOpened','blinkTimer','blinkWindow','recallTimer','recallWindow','noDrain','lightsOut','regent','holeCool','healOverTime','blurTime'];
+  const flags = ['audio106','magnets106','maintenancePowered','sideMaynard','sideHarp','sideConference','sideDrL','sideDrLEcho','sideArchiveHint','side714','side1025','side860','side427','generator049','feed049','baitTaken','released035','lockdownLifted','sealed008','power','remoteDoors','warheadsOn','remoteDet','contained106','recallBait','tunnelCode','gateUnlocked','blinking'];
   const npcKeys = ['p173','p106','p096','p049','p939','p966','p1048','p513','p035','p0492','dclass'];
-  const npcFields = ['x','y','z','yaw','state','t','active','scripted','moving','dead','nextPuddle','puddleLife','chaseLimit','unseen','postCooldown','disabled','announced','stun','breakT','breaks','reloc','cool','sitPose','life','atk','on','seen','warn','cool','touched','spoken','lastHeardX','lastHeardZ','lastHeardTTL'];
+  const npcFields = ['placed','warned','seenT','hit','laugh','moan','hasLastSeen','lastSeenX','lastSeenZ','buttonTimer','naturalRise','fatigue','hunt','x','y','z','yaw','state','t','active','scripted','moving','dead','nextPuddle','puddleLife','chaseLimit','unseen','postCooldown','disabled','announced','stun','breakT','breaks','reloc','cool','sitPose','life','atk','on','seen','warn','cool','touched','spoken','lastHeardX','lastHeardZ','lastHeardTTL'];
   const copy = x => JSON.parse(JSON.stringify(x));
   const pick = (o, fields) => Object.fromEntries(fields.filter(k => ['number','string','boolean'].includes(typeof o[k]) && (typeof o[k] !== 'number' || Number.isFinite(o[k]))).map(k => [k,o[k]]));
   const keyItem = id => id === null || typeof id === 'string' && Object.hasOwn(S.ITEMS,id);
@@ -14,7 +14,7 @@ window.SCP = window.SCP || {};
     if (!raw || raw.length > 1500000) return null;
     try {
       const s = JSON.parse(raw);
-      if (s.v !== 1 || typeof s.seed !== 'string' || !s.seed || s.seed.length > 128 || S.progress.difficulty(s.diff) !== s.diff) return null;
+      if (s.v !== 1 || (s.layoutVersion!==undefined && ![5,6].includes(s.layoutVersion)) || typeof s.seed !== 'string' || !s.seed || s.seed.length > 128 || S.progress.difficulty(s.diff) !== s.diff) return null;
       if (!s.player || !['x','z','yaw','pitch'].every(k => coord(s.player[k]))) return null;
       if (!Array.isArray(s.slots) || s.slots.length !== 10 || !s.slots.every(keyItem)) return null;
       if (!Array.isArray(s.doors) || !s.doors.every(d => d && Number.isInteger(d.id) && Number.isFinite(d.amount) && d.amount >= 0 && d.amount <= 1) || !Array.isArray(s.pickups) || s.pickups.length > 4096) return null;
@@ -40,7 +40,7 @@ window.SCP = window.SCP || {};
       const snap=e=>Object.assign(pick(e,npcFields),{target:e.target&&pick(e.target,['x','z'])});
       extra[k]=Array.isArray(n)?n.map(snap):snap(n);
     }
-    const s = {v:1,seed:g.seed,diff:g.difficulty,rng:g.rng.getState(),player:pick(g.player,['x','z','yaw','pitch']),
+    const s = {v:1,layoutVersion:g.layout.version,seed:g.seed,diff:g.difficulty,rng:g.rng.getState(),player:pick(g.player,['x','z','yaw','pitch']),
       slots:g.inv.slots, equipped:g.inv.equipped, worn:g.worn, fields:pick(g,[...nums,...flags]),
       s914:{setting:g.s914.setting,item:g.s914.item,pending:g.s914.pending || null,busy:g.s914.busy},
       elec:g.elec, infect:g.infect, effects:pick(g,['gasExposure']), tesla:g.world.tesla ? pick(g.world.tesla,['state','t','cool']) : null,
@@ -107,7 +107,7 @@ window.SCP = window.SCP || {};
     }
     g.rng.setState(s.rng);
     g.setFog('facility');
-    g.refreshEquipment();
+    g.refreshEquipment();S.syncR6Side?.(g);
   }
   S.checkpoint=Object.freeze({key:KEY,parse,read,write,restore,clear});
 })(window.SCP);

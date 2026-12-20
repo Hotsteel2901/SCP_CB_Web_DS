@@ -176,19 +176,28 @@ window.SCP = window.SCP || {};
   };
 
   A.makeAmbience = function () {
-    return A.loop(g => {
+    let filter,drone;
+    const ambience=A.loop(g => {
       const src = ctx.createBufferSource();
       src.buffer = getNoise(); src.loop = true;
       const f = ctx.createBiquadFilter();
-      f.type = 'lowpass'; f.frequency.value = 140; f.Q.value = 0.5;
+      filter=f;f.type = 'lowpass'; f.frequency.value = 140; f.Q.value = 0.5;
       const hum = ctx.createOscillator();
-      hum.type = 'sine'; hum.frequency.value = 50;
+      drone=hum;hum.type = 'sine'; hum.frequency.value = 50;
       const hg = ctx.createGain(); hg.gain.value = 0.25;
       src.connect(f); f.connect(g);
       hum.connect(hg); hg.connect(g);
       src.start(); hum.start();
       return [src, hum];
     });
+    let last='';
+    ambience.zone=(zone,room)=>{
+      const profile=room==='server'||room==='eleccenter'?'machines':room==='room008'||room==='gasCorridor'?'vents':zone;
+      if(last===profile||!filter||!drone)return;last=profile;
+      const [hz,cut]=({LCZ:[50,155],HCZ:[43,235],EZ:[60,105],machines:[71,350],vents:[39,420],CPA:[54,190],CPB:[54,190]})[profile]||[47,125];
+      filter.frequency.setTargetAtTime(cut,ctx.currentTime,.65);drone.frequency.setTargetAtTime(hz,ctx.currentTime,.75);
+    };
+    return ambience;
   };
   A.makeScrape = function () {
     return A.loop(g => {
