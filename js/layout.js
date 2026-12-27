@@ -390,81 +390,93 @@ window.SCP = window.SCP || {};
     return finishLayout(L,seed);
   };
 
+  // A link is navigable only when both rooms agree about the aperture
+  // and share the same door. Do not follow one-sided or stale connections.
+  S.canTraverse = function (from, side, next, pass) {
+    const dir = S.DIRS[side];
+    if (!next || !dir || !from.open[side] || !next.open[dir.opp] ||
+        from.c + dir.dc !== next.c || from.r + dir.dr !== next.r) return false;
+    const door = from.doors[side];
+    return door === next.doors[dir.opp] && (!door || !pass || pass(door));
+  };
+
   S.findPath = function (L, from, to, passFn) {
-    if (!from||!to) return null;
-    const startK = S.key(from.c, from.r);
-    const goalK = S.key(to.c, to.r);
-    if (startK === goalK) return [from];
-    const prev = new Map();
+    if (!from || !to) return null;
+    from = L.get(from.c, from.r);
+    to = L.get(to.c, to.r);
+    if (!from || !to) return null;
+    if (from === to) return [from];
+    const prev = new Map([[from, null]]);
     const q = [from];
-    prev.set(startK, null);
-    for(let head=0;head<q.length;head++) {
+    for (let head = 0; head < q.length; head++) {
       const cur = q[head];
-      for (const d in S.DIRS) {
-        if (!cur.open[d]) continue;
-        const door = cur.doors[d];
-        if (door && passFn && !passFn(door)) continue;
-        const dd = S.DIRS[d];
-        const nxt = L.get(cur.c + dd.dc, cur.r + dd.dr);
-        if (!nxt) continue;
-        const k = S.key(nxt.c, nxt.r);
-        if (prev.has(k)) continue;
-        prev.set(k, cur);
-        if (k === goalK) {
-          const path = [nxt];
-          let p = cur;
-          while (p) { path.unshift(p); p = prev.get(S.key(p.c, p.r)); }
-          return path;
+      for (const side in S.DIRS) {
+        if (!cur.open[side]) continue;
+        const dir = S.DIRS[side];
+        const next = L.get(cur.c + dir.dc, cur.r + dir.dr);
+        if (prev.has(next) || !S.canTraverse(cur, side, next, passFn)) continue;
+        prev.set(next, cur);
+        if (next === to) {
+          const path = [];
+          for (let p = next; p; p = prev.get(p)) path.push(p);
+          return path.reverse();
         }
-        q.push(nxt);
+        q.push(next);
       }
     }
     return null;
   };
 
-  S.losClear = function (L, x1, z1, x2, z2, doorMin) {
-    const dist = Math.hypot(x2 - x1, z2 - z1);
-    const steps = Math.max(2, Math.ceil(dist / 0.4));
-    let pc = S.colOf(x1), pr = S.rowOf(z1);
-    for (let i = 1; i <= steps; i++) {
-      const t = i / steps;
-      const x = x1 + (x2 - x1) * t;
-      const z = z1 + (z2 - z1) * t;
-      const c = S.colOf(x), r = S.rowOf(z);
-      if (c !== pc || r !== pr) {
-        const a = L.get(pc, pr);
-        if (!a) return false;
-        let moved = false;
-        for (const d in S.DIRS) {
-          const dd = S.DIRS[d];
-          if (pc + dd.dc === c && pr + dd.dr === r) {
-            if (!a.open[d]) return false;
-            const door = a.doors[d];
-            if (door && door.amount < (doorMin === undefined ? 0.25 : doorMin)) return false;
-            moved = true;
-            break;
-          }
-        }
-        if (!moved) return false;
-        pc = c; pr = r;
-      }
-      const cell = L.get(pc, pr);
-      if (!cell) return false;
-      const lx = x - S.worldX(pc), lz = z - S.worldZ(pr);
-      const H = S.CELL / 2;
-      if (Math.abs(lx) > H - 0.25 || Math.abs(lz) > H - 0.25) {
-        let nearOpening = false;
-        if (Math.abs(lz) > H - 0.25) {
-          const d = lz < 0 ? 'n' : 's';
-          if (cell.open[d] && Math.abs(lx) < 1.6) nearOpening = true;
-        }
-        if (Math.abs(lx) > H - 0.25) {
-          const d = lx > 0 ? 'e' : 'w';
-          if (cell.open[d] && Math.abs(lz) < 1.6) nearOpening = true;
-        }
-        if (!nearOpening) return false;
-      }
+  // Match buildWallSide in map.js. Wall segments overlap the 2.6 m opening
+  // by half their 0.4 m thickness. Both ends of the clipped ray must fit.
+  const wallHalf = .2, gapHalf = 1.3 - wallHalf;
+  function fitsOpening(offset, travel, lateral, slide, width, radius) {
+    let lo = 0, hi = 1;
+    if (travel !== 0) {
+      const a = (-width - offset) / travel, b = (width - offset) / travel;
+      lo = Math.max(0, Math.min(a, b));
+      hi = Math.min(1, Math.max(a, b));
+      if (lo > hi) return true;
+    } else if (Math.abs(offset) > width) return true;
+    return Math.abs(lateral + slide * lo) < radius && Math.abs(lateral + slide * hi) < radius;
+  }
+  function wallClear(cell, side, offset, travel, lateral, slide, doorMin) {
+    if (!cell.open[side] || !fitsOpening(offset, travel, lateral, slide, wallHalf, gapHalf)) return false;
+    const door = cell.doors[side];
+    if (!door || door.broken) return true;
+    // Panel centres and thickness follow W.updateDoor. A partially opened
+    // panel can still occlude a ray passing near a jamb.
+    const gap = door.amount >= doorMin ? 1.3 * .98 * door.amount - .045 : 0;
+    return fitsOpening(offset, travel, lateral, slide, .09, gap);
+  }
+
+  S.losClear = function (L, x1, z1, x2, z2, doorMin = .25) {
+    const dx = x2 - x1, dz = z2 - z1;
+    if (!Number.isFinite(dx) || !Number.isFinite(dz)) return false;
+    const endC = S.colOf(x2), endR = S.rowOf(z2);
+    let cell = L.get(S.colOf(x1), S.rowOf(z1));
+    if (!cell || !L.get(endC, endR)) return false;
+    const h = S.CELL / 2, inner = h - wallHalf;
+    // Grid traversal visits exactly the rooms crossed by the segment.
+    let enter = 0;
+    for (;;) {
+      const ox = x1 - S.worldX(cell.c), oz = z1 - S.worldZ(cell.r);
+      const tx = cell.c === endC ? Infinity : ((dx > 0 ? h : -h) - ox) / dx;
+      const tz = cell.r === endR ? Infinity : ((dz > 0 ? h : -h) - oz) / dz;
+      const exit = Math.min(1, tx, tz);
+      const x = ox + enter * dx, z = oz + enter * dz;
+      const u = dx * (exit - enter), v = dz * (exit - enter);
+      if (Math.max(x, x + u) >= inner && !wallClear(cell, 'e', x - h, u, z, v, doorMin)) return false;
+      if (Math.min(x, x + u) <= -inner && !wallClear(cell, 'w', x + h, u, z, v, doorMin)) return false;
+      if (Math.max(z, z + v) >= inner && !wallClear(cell, 's', z - h, v, x, u, doorMin)) return false;
+      if (Math.min(z, z + v) <= -inner && !wallClear(cell, 'n', z + h, v, x, u, doorMin)) return false;
+      if (cell.c === endC && cell.r === endR) return true;
+      enter = exit;
+      const side = tx < tz ? (dx > 0 ? 'e' : 'w') : (dz > 0 ? 's' : 'n');
+      const dir = S.DIRS[side];
+      const next = L.get(cell.c + dir.dc, cell.r + dir.dr);
+      if (!S.canTraverse(cell, side, next)) return false;
+      cell = next;
     }
-    return true;
   };
 })(window.SCP);

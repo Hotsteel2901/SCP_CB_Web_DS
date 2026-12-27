@@ -4,6 +4,7 @@
 window.SCP = window.SCP || {};
 (function (S) {
   const FX = S.fx;
+  const { t, label: translate } = S.i18n;
   const MB = {};
   S.mobile = MB;
   let G = null;
@@ -27,7 +28,7 @@ window.SCP = window.SCP || {};
     function sync() {
       const active = !!document.fullscreenElement;
       for (const button of buttons) {
-        button.textContent = active ? '退出全屏 / Exit fullscreen' : '全屏 / Fullscreen';
+        button.textContent = active ? t('退出全屏','Exit fullscreen') : t('全屏','Fullscreen');
         button.setAttribute('aria-pressed', String(active));
       }
     }
@@ -45,6 +46,7 @@ window.SCP = window.SCP || {};
       };
       buttons.push(button);
     }
+    S.i18n.onChange(sync);
     document.addEventListener('fullscreenchange', sync);
     sync();
   }
@@ -105,7 +107,7 @@ window.SCP = window.SCP || {};
   function addGyro(panel) {
     if (!window.isSecureContext || !window.DeviceMotionEvent) return;
     const label = el('label', '', panel);
-    label.textContent = '陀螺仪辅助 · Gyro';
+    translate(el('span','',label),'陀螺仪辅助','Gyro');
     const checkbox = el('input', 'gyro', label);
     checkbox.type = 'checkbox';
     el('span', '', label).setAttribute('role', 'status');
@@ -145,7 +147,7 @@ window.SCP = window.SCP || {};
     style.setProperty('--inset', prefs.inset + 'px');
     els.root.classList.toggle('left', !!prefs.left);
     document.body.classList.toggle('touch-left', !!prefs.left);
-    els.hint.textContent = prefs.left ? '右侧移动 · 左侧视角' : '左侧移动 · 右侧视角';
+    els.hint.textContent = prefs.left ? t('右侧移动 · 左侧视角','Move right · Look left') : t('左侧移动 · 右侧视角','Move left · Look right');
   }
 
   function addSettings() {
@@ -190,10 +192,10 @@ window.SCP = window.SCP || {};
       const panel = el('details', 'touch-settings');
       host.insertBefore(panel, host.querySelector('.help'));
       panels.push(panel);
-      el('summary', '', panel).textContent = '触屏设置 · Touch controls';
+      translate(el('summary','',panel),'触屏设置','Touch controls');
       for (const [key, title,, min, max] of options) {
         const label = el('label', '', panel);
-        label.textContent = title;
+        translate(el('span','',label), ...title.split(' · '));
         const input = el('input', '', label);
         input.dataset.touch = key;
         if (max) {
@@ -210,7 +212,7 @@ window.SCP = window.SCP || {};
       }
       addGyro(panel);
       const reset = el('button', 'btn', panel);
-      reset.textContent = '恢复默认 · Reset';
+      translate(reset,'恢复默认','Reset');
       reset.onclick = () => {
         setGyro(false);
         for (const [key,, fallback] of options) {
@@ -246,10 +248,10 @@ window.SCP = window.SCP || {};
       b.type = 'button';
       return b;
     };
-    mk('tInteract', 'E', '互动', 'primary');
-    mk('tBlink', '◉', '眨眼');
-    mk('tSprint','»','冲刺');
-    mk('tCrouch','↓','静步');
+    mk('tInteract', 'E', t('互动','Use'), 'primary');
+    mk('tBlink', '◉', t('眨眼','Blink'));
+    mk('tSprint','»',t('冲刺','Run'));
+    mk('tCrouch','↓',t('静步','Sneak'));
     const side = el('div', '', root);
     side.id = 'touchSide';
     const mkSide = (id, label) => {
@@ -259,11 +261,11 @@ window.SCP = window.SCP || {};
       b.textContent = label;
       return b;
     };
-    mkSide('tInv', '背包');
-    mkSide('tMap', '地图');
-    mkSide('tNvg', '夜视');
-    mkSide('tLight', '手电');
-    mkSide('tPause', '暂停');
+    mkSide('tInv', t('背包','Bag'));
+    mkSide('tMap', t('地图','Map'));
+    mkSide('tNvg', t('夜视','NVG'));
+    mkSide('tLight', t('手电','Light'));
+    mkSide('tPause', t('暂停','Pause'));
 
     const hint = el('div', '', root);
     hint.id = 'touchHint';

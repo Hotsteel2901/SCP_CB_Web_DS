@@ -1,5 +1,9 @@
 # Dead Circuit R6 · 操作指南 / Player guide
 
+## 存档和语言
+
+主菜单可选择语言。主菜单和暂停菜单均可选择四个本地存档槽，查看难度、种子和保存时间。名称随下次保存写入。R5 和 R6 原单槽保留在第一个位置。Keter 成功加载后会消耗对应存档。避免同时在多个标签页写同一槽。
+
 ## 适合单手操作的设置
 
 在标题界面展开「键盘与辅助操作」。点选一个动作，再按字母、数字、方向键、左 Shift、空格或 Tab。已有占用时两个动作交换，Esc 取消。「重置按键」恢复默认键位。开启「切换跑步」或「切换静步」后按一次生效，再按一次关闭。暂停、失焦或进入背包会清除移动。可加大字幕和提示、打开高对比 HUD、减少镜头晃动或关闭字幕。减少强闪仍会保留眨眼遮挡和环境骤暗。
@@ -10,7 +14,7 @@
 
 ## Playing R6
 
-Enter a seed to repeat a layout, choose a difficulty, then select 开始游戏 to start or 读取存档 to continue. Use WASD and mouse to move and look. Shift sprints, C sneaks, L switches the light, Space blinks, E interacts and Tab opens the inventory. Use the arrows to select a slot, Enter to use it, Delete to drop it and Esc to close the inventory. Tap an item to use it or choose 丢弃 to drop it. Esc pauses. F3 opens the console. Enabling debug mode disables normal saves and achievements for that run.
+Select English in the language menu. Some dialogue and documents remain in Chinese. Enter a seed to repeat a layout, choose a difficulty, then select Start game to start or Load game to continue. Use WASD and mouse to move and look. Shift sprints, C sneaks, L switches the light, Space blinks, E interacts and Tab opens the inventory. Use the arrows to select a slot, Enter to use it, Delete to drop it and Esc to close the inventory. Tap an item to use it or choose Drop to drop it. Esc pauses. F3 opens the console. Enabling debug mode disables normal saves and achievements for that run.
 
 Open Controls before starting to swap keys, enable toggle sprint or sneak, enlarge text or increase HUD contrast. Touch movement and view controls support simultaneous action taps. Left-handed mode swaps both zones. Adjust button groups, opacity and sensitivity from the title or pause menu. Motion input depends on browser permissions. For standard gamepads, use both sticks, A to interact, B to sneak, X for light, Y for inventory, LB to run, RB to blink and Start to pause. Menus still require a pointer, touch or keyboard.
 
@@ -22,4 +26,4 @@ Open Controls before starting to swap keys, enable toggle sprint or sneak, enlar
 4. Raise the four breakers in the electrical center. Turn remote door control off, visit 079 in heavy containment, accept the deal and return to turn remote control back on.
 5. Use either exit when 096 is calm. In R6 the A route depends on recontainment. The B outcome depends on the two switches in the silo. These are the Web project's rules.
 
-Safe allows F5 inside the facility after the breach. Euclid requires a save terminal. Keter saves on quitting and consumes the slot on successful load. There is one local slot per site. Invalid or newer snapshots are backed up before replacement when storage permits. Do not clear site storage if you need the slot.
+Safe allows F5 inside the facility after the breach. Euclid requires a save terminal. Keter saves on quitting and consumes the slot on successful load. Choose from four local slots in the main or pause menu. The name is written on the next save. Slot 1 retains your old save. Avoid writing to the same slot in multiple tabs. Invalid or newer snapshots are backed up before replacement when storage permits. Do not clear site storage if you need the slot.

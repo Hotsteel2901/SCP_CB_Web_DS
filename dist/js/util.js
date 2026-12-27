@@ -52,7 +52,7 @@ window.SCP = window.SCP || {};
 
   S.CELL = 8;
   S.worldX = (c) => (c - 4) * S.CELL;
-  S.worldZ = (r) => -r * S.CELL;
+  S.worldZ = (r) => r === 0 ? 0 : -r * S.CELL;
   S.colOf = (x) => Math.round(x / S.CELL + 4);
   S.rowOf = (z) => Math.round(-z / S.CELL);
 
@@ -70,31 +70,35 @@ window.SCP = window.SCP || {};
     return g;
   };
 
+  // Expand indices directly into the final buffers. Templates are shared by
+  // hundreds of placements, so never apply transforms to source geometry.
   S.mergeGeos = function (list) {
-    let total = 0;
-    const parts = [];
-    for (const item of list) {
-      let g = item.geo.toNonIndexed ? item.geo.toNonIndexed() : item.geo;
-      if (g.index) g = g.toNonIndexed();
-      g.clearGroups();
-      if (item.matrix) g.applyMatrix4(item.matrix);
-      parts.push(g);
-      total += g.attributes.position.count;
+    let total=0;
+    for(const {geo} of list) total+=(geo.index||geo.attributes.position).count;
+    const pos=new Float32Array(total*3), nor=new Float32Array(total*3), uv=new Float32Array(total*2);
+    const normalMatrix=new THREE.Matrix3(), v=new THREE.Vector3();
+    let cursor=0;
+    for(const {geo,matrix} of list){
+      const a=geo.attributes, count=(geo.index||a.position).count;
+      if(matrix)normalMatrix.getNormalMatrix(matrix);
+      for(let j=0;j<count;j++,cursor++){
+        const i=geo.index?geo.index.getX(j):j;
+        v.fromBufferAttribute(a.position,i);
+        if(matrix)v.applyMatrix4(matrix);
+        v.toArray(pos,cursor*3);
+        v.fromBufferAttribute(a.normal,i);
+        if(matrix)v.applyNormalMatrix(normalMatrix);
+        v.toArray(nor,cursor*3);
+        if(a.uv){
+          uv[cursor*2]=a.uv.getX(i);
+          uv[cursor*2+1]=a.uv.getY(i);
+        }
+      }
     }
-    const pos = new Float32Array(total * 3);
-    const nor = new Float32Array(total * 3);
-    const uv = new Float32Array(total * 2);
-    let o = 0;
-    for (const g of parts) {
-      pos.set(g.attributes.position.array, o * 3);
-      nor.set(g.attributes.normal.array, o * 3);
-      if (g.attributes.uv) uv.set(g.attributes.uv.array, o * 2);
-      o += g.attributes.position.count;
-    }
-    const out = new THREE.BufferGeometry();
-    out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-    out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    const out=new THREE.BufferGeometry();
+    out.setAttribute('position',new THREE.BufferAttribute(pos,3));
+    out.setAttribute('normal',new THREE.BufferAttribute(nor,3));
+    out.setAttribute('uv',new THREE.BufferAttribute(uv,2));
     return out;
   };
 

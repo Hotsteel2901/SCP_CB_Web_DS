@@ -77,6 +77,11 @@ window.SCP = window.SCP || {};
       } catch (e) { /* canvas 不可用则忽略 */ }
     }
     delete o.normalStrength; delete o.normalScale2;
+    if(FX.quality==='minimal'){
+      delete o.metalness; delete o.roughness; delete o.envMapIntensity;
+      delete o.normalMap; delete o.normalScale;
+      return new THREE.MeshLambertMaterial(o);
+    }
     if (o.envMapIntensity === undefined) o.envMapIntensity = 0.28;
     return new THREE.MeshStandardMaterial(o);
   };

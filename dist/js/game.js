@@ -64,21 +64,21 @@ window.SCP = window.SCP || {};
     const el = document.createElement('div');
     el.className = 'msg';
     if (color) el.style.borderLeftColor = color;
-    el.textContent = text;
+    el.textContent = S.i18n.display(text);
     $('msgs').appendChild(el);
     setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .6s'; }, 2600);
     setTimeout(() => el.remove(), 3300);
   };
   let subTimer = null;
   G.subtitle = function (text, dur) {
-    $('subtitle').textContent = text;
+    $('subtitle').textContent = S.i18n.display(text);
     clearTimeout(subTimer);
     subTimer = setTimeout(() => { $('subtitle').textContent = ''; }, dur || 4500);
   };
   G.announce = function (en, zh) {
     A.alarmPing();
     setTimeout(() => A.speak(en), 300);
-    G.subtitle('【广播】' + zh, 6000);
+    G.subtitle(S.i18n.t('【广播】'+zh,'PA · '+en),6000);
   };
 
   function setFog(area) {
@@ -435,7 +435,7 @@ window.SCP = window.SCP || {};
       const slot = document.createElement('div');
       slot.className = 'slot';
       slot.tabIndex=idx===Math.max(0,selected)?0:-1;
-      slot.setAttribute('aria-label',(idx+1)+' · '+(id?S.ITEMS[id].name:'空位'));
+      slot.setAttribute('aria-label',(idx+1)+' · '+(id?S.ITEMS[id].name:S.i18n.t('空位','Empty')));
       if(!S.fx.isTouch)slot.setAttribute('role','button');
       if (id) {
         const eq = (id === 'gasmask' && G.worn.gasmask) || (id === 'snav' && G.inv.equipped.snav) || (id === 'radio' && G.inv.equipped.radio > 0);
@@ -457,7 +457,7 @@ window.SCP = window.SCP || {};
         slot.oncontextmenu = (e) => { e.preventDefault(); dropItem(idx); };
         if(S.fx.isTouch){
           const drop=document.createElement('button');drop.type='button';drop.className='mobile-drop';
-          drop.textContent='丢弃'; drop.setAttribute('aria-label','丢弃 '+S.ITEMS[id].name);
+          drop.textContent=S.i18n.t('丢弃','Drop'); drop.setAttribute('aria-label',S.i18n.t('丢弃 ','Drop ')+S.ITEMS[id].name);
           drop.onclick=e=>{e.stopPropagation();dropItem(idx);};slot.appendChild(drop);
         }
       }
@@ -852,6 +852,7 @@ window.SCP = window.SCP || {};
       hintTarget = best;
       $('hint').classList.remove('hidden');
       let txt = best.type === 'pickup' ? (cabinet049(best.pk)?'储物柜断电：先开启病区发电机':'[E] 拾取 ' + S.ITEMS[best.pk.id].name) : best.it.hint();
+      txt=S.i18n.display(txt);
       // 触屏没有 E 键，提示语里去掉按键前缀
       if (S.fx.isTouch) txt = txt.replace(/\[E\]\s*/g, '').replace(/\[F\]\s*/g, '');
       else if(G.interactKey!=='E') txt=txt.replace('[E]','['+G.interactKey+']');
@@ -1082,7 +1083,7 @@ window.SCP = window.SCP || {};
   function updateHud() {
     $('blinkFill').style.width = (G.blink * 100).toFixed(1) + '%';
     $('stamFill').style.width = (G.stamina * 100).toFixed(1) + '%';
-    const health='生命 ' + Math.max(0, Math.ceil(G.hp)) + '%';
+    const health=S.i18n.t('生命 ','HP ') + Math.max(0, Math.ceil(G.hp)) + '%';
     if($('hpBox').textContent!==health)$('hpBox').textContent=health;
   }
 
@@ -1823,11 +1824,7 @@ window.SCP = window.SCP || {};
     const seedFromUrl = urlParams.get('seed');
     if (seedFromUrl) $('seedInput').value = seedFromUrl;
     $('diffInput').value=S.progress.difficulty(urlParams.get('diff'));
-    const saved=S.checkpoint.read();
-    $('loadBtn').classList.toggle('hidden',!saved);
-    const status=S.checkpoint.status();
-    if (status==='invalid'||status==='unsupported') $('launchNote').textContent='存档损坏或版本不兼容。下次保存时将先备份原始数据。';
-    if (status==='unavailable') $('launchNote').textContent='本地存储不可用，进度可能无法保存。';
+    S.checkpoint.bindSlots();
     let starting=false;
     function start(snapshot) {
       if(starting) return;
@@ -1845,7 +1842,7 @@ window.SCP = window.SCP || {};
           if (snapshot) S.checkpoint.restore(G,snapshot);
           if (S.mobile) S.mobile.init(G);
           $('loading').classList.add('hidden');
-          if (snapshot?.diff==='keter' && !S.checkpoint.clear()) G.msg('本地存储限制：无法消费 Keter 存档。','#c33');
+          if (snapshot?.diff==='keter' && !S.checkpoint.clear(snapshot)) G.msg('本地存储限制：无法消费 Keter 存档。','#c33');
           if (!S.fx.isTouch && !G.pointerLocked) G.msg('点击游戏画面启用鼠标控制','#7db4e8');
         } catch (e) {
           starting=false; G.state='menu'; $('loading').classList.add('hidden'); $('menu').classList.remove('hidden');

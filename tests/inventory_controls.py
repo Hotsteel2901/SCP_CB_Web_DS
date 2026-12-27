@@ -26,6 +26,19 @@ with sync_playwright() as pw:
     assert p.evaluate("!SCP.game.worn.gasmask && !SCP.game.inv.has('gasmask') && SCP.game.world.pickups.at(-1).area==='intake'")
     p.keyboard.press('Escape')
     assert p.locator('#inv').is_hidden()
+    # Isolated timing fixture after the input checks. This is not a route test.
+    assert p.evaluate("""()=>{
+        const g=SCP.game, n=g.npcs, oldArea=g.area;
+        g.area='facility';
+        g.spawnStalker();
+        const actor=n.extra.stalker;
+        g.spawnStalker();
+        for(let i=0;i<60;i++) n.updateExtras(1/60);
+        g.area=oldArea;
+        return actor===n.extra.stalker && Math.abs(actor.t-1)<1e-8 &&
+            Math.abs(actor.cool-5)<1e-8 && !n.extra.list.includes(actor);
+    }""")
+    print('PASS single actor update and cooldown over 60 ticks')
     assert not errors,errors
     print('PASS damaged save notice and keyboard inventory focus, equip, drop and close')
     b.close()

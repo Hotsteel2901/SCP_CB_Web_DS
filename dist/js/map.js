@@ -74,14 +74,27 @@ window.SCP = window.SCP || {};
     W.addBox = addBox;
 
     let decalCount = 0;
+    const decalGeo=new THREE.PlaneGeometry(1,1), decalMaterials=new Map();
+    const transient=[];
+    let recycle=0, building=true;
     function addDecal(texture, x, z, size, ry) {
-      const g = new THREE.PlaneGeometry(size, size);
-      const m = new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false });
-      const p = new THREE.Mesh(g, m);
+      if(!decalMaterials.has(texture))decalMaterials.set(texture,
+        new THREE.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false}));
+      const material=decalMaterials.get(texture);
+      let p;
+      if(!building&&transient.length===96){
+        p=transient[recycle];
+        recycle=(recycle+1)%transient.length;
+        p.material=material;
+      }else{
+        p=new THREE.Mesh(decalGeo,material);
+        if(!building)transient.push(p);
+        scene.add(p);
+      }
+      p.scale.set(size,size,1);
       p.rotation.x = -Math.PI / 2;
       p.rotation.z = ry || rng.range(0, 6.28);
       p.position.set(x, 0.02 + (decalCount++ % 40) * 0.0015, z);
-      scene.add(p);
       return p;
     }
     W.addDecal = addDecal;
@@ -891,7 +904,7 @@ window.SCP = window.SCP || {};
         merged.computeBoundingSphere();
         const mesh=new THREE.Mesh(merged,mat);
         mesh.matrixAutoUpdate=false;scene.add(mesh);
-        for(const entry of group)entry.geo.dispose();
+
       }
     }
     buckets.clear();prototypes.clear();
@@ -967,6 +980,7 @@ window.SCP = window.SCP || {};
       return out;
     };
 
+    building=false;
     return W;
   };
 })(window.SCP);

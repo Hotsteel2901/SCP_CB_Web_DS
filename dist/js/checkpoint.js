@@ -2,6 +2,12 @@ window.SCP = window.SCP || {};
 (function (S) {
   'use strict';
   const KEY = 'scpcb.rebuild.checkpoint.v1';
+  // Slot 1 retains the original R5/R6 storage key. A tab's choice never redirects another tab's F5.
+  const keys = [KEY, KEY+'.2', KEY+'.3', KEY+'.4'];
+  const origins = new WeakMap();
+  const drafts = new Map();
+  let selected = 0;
+  let refresh = null;
   const nums = ['time','hp','stamina','blink','blinkCount','doorsOpened','blinkTimer','blinkWindow','recallTimer','recallWindow','noDrain','lightsOut','regent','holeCool','healOverTime','blurTime'];
   const flags = ['audio106','magnets106','maintenancePowered','sideMaynard','sideHarp','sideConference','sideDrL','sideDrLEcho','sideArchiveHint','side714','side1025','side860','side427','generator049','feed049','baitTaken','released035','lockdownLifted','sealed008','power','remoteDoors','warheadsOn','remoteDet','contained106','recallBait','tunnelCode','gateUnlocked','blinking'];
   const npcKeys = ['p173','p106','p096','p049','p939','p966','p1048','p513','p035','p0492','dclass'];
@@ -69,23 +75,162 @@ window.SCP = window.SCP || {};
       return s;
     } catch (_) { return null; }
   }
-  function read() { try { return parse(localStorage.getItem(KEY)); } catch (_) { return null; } }
-  function status() {
+  function inspect(slot) {
+    const key=keys[slot];
     let raw;
-    try { raw=localStorage.getItem(KEY); } catch (_) { return 'unavailable'; }
-    if (raw === null) return 'empty';
-    if (parse(raw)) return 'valid';
+    try { raw=localStorage.getItem(key); } catch (_) { return {status:'unavailable'}; }
+    if (raw === null) return {status:'empty'};
+    const snapshot=parse(raw);
+    if (snapshot) {
+      origins.set(snapshot,{key,raw});
+      return {status:'valid',snapshot};
+    }
     if (raw.length <= 1500000) {
       try {
         const s=JSON.parse(raw);
-        if (Number.isInteger(s?.v) && !supported(s)) return 'unsupported';
+        if (Number.isInteger(s?.v) && !supported(s)) return {status:'unsupported'};
       } catch (_) { /* Malformed JSON is reported as invalid. */ }
     }
-    return 'invalid';
+    return {status:'invalid'};
   }
-  function clear() { try { localStorage.removeItem(KEY); return true; } catch (_) { return false; } }
+  function read() { return inspect(selected).snapshot || null; }
+  function status() { return inspect(selected).status; }
+  function clear(snapshot) {
+    const key=keys[selected];
+    try {
+      // A slow world load must not consume a different Keter save made in another tab.
+      if (snapshot !== undefined) {
+        const loaded=origins.get(snapshot);
+        if (loaded?.key !== key || localStorage.getItem(key) !== loaded.raw) return false;
+      }
+      localStorage.removeItem(key);
+      if (snapshot?.slotName) drafts.set(selected,cleanName(snapshot.slotName));
+    } catch (_) { return false; }
+    refresh?.();
+    return true;
+  }
+
+  function chooseSlot(slot) {
+    if (!Number.isInteger(slot) || !keys[slot]) return false;
+    selected=slot;
+    try { sessionStorage.setItem(KEY+'.choice',String(slot)); } catch (_) { /* Keep the in-memory selection. */ }
+    refresh?.();
+    return true;
+  }
+  const cleanName = name => typeof name==='string' ? name.trim().slice(0,24) : '';
+  const difficulty = {safe:'Safe',euclid:'Euclid',keter:'Keter'};
+  const messages = {
+    empty:'空槽 · 保存时写入此处。',
+    unsupported:'版本不兼容。下次保存时将先备份原始数据。',
+    invalid:'存档损坏。下次保存时将先备份原始数据。',
+    unavailable:'本地存储不可用，进度可能无法保存。'
+  };
+  const messagesEn = {
+    empty:'Empty slot. Your next save will go here.',
+    unsupported:'Incompatible version. The next save will back up the original data first.',
+    invalid:'Damaged save. The next save will back up the original data first.',
+    unavailable:'Storage is unavailable. Progress may be lost.'
+  };
+  function describe(entry,en) {
+    const s=entry.snapshot;
+    if (!s) return (en ? messagesEn : messages)[entry.status];
+    const seconds=Math.max(0,Math.floor(s.fields.time || 0));
+    const clock=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+    const date=Number.isSafeInteger(s.savedAt) && s.savedAt>0 && s.savedAt<8640000000000000 ?
+      new Date(s.savedAt).toLocaleString() : (en?'Legacy save':'旧存档');
+    if(en) return 'R'+(s.layoutVersion||5)+' · '+difficulty[s.diff]+' · Time '+clock+' · HP '+Math.ceil(s.fields.hp)+
+      ' · Seed '+s.seed+' · '+date+(s.diff==='keter'?' · Consumed on load':'')+'. Saving overwrites this slot.';
+    const warning=s.diff==='keter' ? ' · 读取成功后消耗此档' : '';
+    return 'R'+(s.layoutVersion||5)+' · '+difficulty[s.diff]+' · 存活 '+clock+' · 生命 '+Math.ceil(s.fields.hp)+
+      ' · 种子 '+s.seed+' · '+date+warning+'。保存将覆盖此槽。';
+  }
+
+  function bindSlots() {
+    if (refresh) return;
+    try { chooseSlot(Number(sessionStorage.getItem(KEY+'.choice'))); } catch (_) { /* First slot by default. */ }
+    const el=id=>document.getElementById(id);
+    const create=tag=>document.createElement(tag);
+    const panels=['menu','pause'].map(id=>{
+      const box=create('div'), row=create('div'), select=create('select'), name=create('input'), note=create('p');
+      box.style.cssText='margin:10px 0;padding:8px;border:1px solid #40565a;background:#0b1316;color:#c7d9d7;font-size:13px;text-align:center';
+      row.className='row';
+      row.style.margin='0 0 6px';
+      note.id=id+'SlotInfo';
+      note.style.cssText='overflow-wrap:anywhere;line-height:1.55;color:#c6ccc5';
+      note.setAttribute('role','status');
+      note.setAttribute('aria-atomic','true');
+      select.id=id+'Slot';
+      name.id=id+'SlotName';
+      name.type='text';name.maxLength=24;name.placeholder='下次保存时命名';
+      name.autocomplete='off';
+      name.style.cssText='user-select:text;-webkit-user-select:text;width:10em';
+      for (const [control,title] of [[select,'存档槽'],[name,'名称']]) {
+        const label=create('label');
+        label.textContent=title+' ';
+        label.style.cssText='display:flex;align-items:center;gap:6px;max-width:100%';
+        control.style.minWidth='0';
+        control.style.minHeight='40px';
+        control.style.maxWidth='12em';
+        control.setAttribute('aria-describedby',note.id);
+        label.append(control);row.append(label);
+      }
+      for (const i of keys.keys()) {
+        const option=create('option');
+        option.value=String(i);
+        select.append(option);
+      }
+      select.onchange=()=>{
+        el('launchNote').textContent='';
+        el('saveNote').textContent='';
+        chooseSlot(Number(select.value));
+      };
+      name.oninput=()=>{
+        drafts.set(selected,name.value);
+        for(const other of panels) if(other.name!==name) other.name.value=name.value;
+      };
+      box.append(row,note);
+      if(id==='menu') el('startBtn').closest('.row').after(box);
+      else el('saveNote').after(box);
+      return {select,name,note};
+    });
+    refresh=()=>{
+      const en=document.documentElement.lang.startsWith('en');
+      const labels=en ? {empty:'Empty',invalid:'Damaged',unsupported:'Incompatible',unavailable:'Unavailable'} :
+        {empty:'空',invalid:'损坏',unsupported:'不兼容',unavailable:'不可用'};
+      const entries=keys.map((_,i)=>inspect(i));
+      const entry=entries[selected];
+      for(const panel of panels) {
+        panel.select.parentElement.firstChild.textContent=en?'Save slot ':'存档槽 ';
+        panel.name.parentElement.firstChild.textContent=en?'Name ':'名称 ';
+        panel.name.placeholder=en?'Name on save':'下次保存时命名';
+        entries.forEach((item,i)=>{
+          const title=cleanName(item.snapshot?.slotName) || (item.snapshot ? difficulty[item.snapshot.diff] :
+            labels[item.status]);
+          panel.select.options[i].textContent=(i+1)+(i===0?(en?' Default':' 默认'):'')+' · '+title;
+        });
+        panel.select.value=String(selected);
+        panel.name.value=drafts.get(selected) ?? cleanName(entry.snapshot?.slotName);
+        panel.note.textContent=describe(entry,en);
+      }
+      el('loadBtn').classList.toggle('hidden',!entry.snapshot);
+      const warning=el('launchNote');
+      if(['invalid','unsupported','unavailable'].includes(entry.status)){
+        warning.dataset.slotWarning='true';
+        warning.textContent=describe(entry,en);
+      }else if(warning.dataset.slotWarning){
+        delete warning.dataset.slotWarning;
+        warning.textContent='';
+      }
+    };
+    new MutationObserver(refresh).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+    window.addEventListener('storage',e=>{
+      if (e.key===null || keys.includes(e.key)) refresh();
+    });
+    refresh();
+  }
   function write(g, quitting) {
     if (!S.progress.canSave(g, quitting)) return false;
+    const key=keys[selected];
     const npcs = {};
     for (const k of npcKeys) {
       const n = g.npcs[k]; if (!n) continue;
@@ -109,19 +254,24 @@ window.SCP = window.SCP || {};
       extra, roomEvents:g.world.events?.map(e=>pick(e,roomFields)) || [],
       puddle:g.npcs.p106.puddle ? pick(g.npcs.p106.puddle,['x','z','size','t']) : null,npcs};
     try {
+      const previous=localStorage.getItem(key);
+      const old=parse(previous);
+      s.slotName=cleanName(drafts.get(selected) ?? old?.slotName);
+      s.savedAt=Date.now();
       const raw=JSON.stringify(s);
       if (!parse(raw)) return false;
-      const previous=localStorage.getItem(KEY);
-      if (previous !== null && !parse(previous)) {
+      if (previous !== null && !old) {
         // Preserve unknown future versions verbatim. A quota failure must leave the original slot intact.
-        const backup=KEY+'.recovery.'+Date.now();
+        const backup=key+'.recovery.'+Date.now();
         const archived=localStorage.getItem(backup);
         if (archived !== null && archived !== previous) return false;
         if (archived === null) localStorage.setItem(backup,previous);
       }
-      localStorage.setItem(KEY,raw);
-      return true;
+      localStorage.setItem(key,raw);
+      drafts.delete(selected);
     } catch (_) { return false; }
+    refresh?.();
+    return true;
   }
   function restore(g,s) {
     if (g.layout.doors.length !== s.doors.length) throw new Error('门控快照与地图不匹配');
@@ -184,5 +334,5 @@ window.SCP = window.SCP || {};
     g.refreshEquipment();
     window.document?.body.classList.toggle('blink',!!g.blinking);
   }
-  S.checkpoint=Object.freeze({key:KEY,parse,read,status,write,restore,clear});
+  S.checkpoint=Object.freeze({get key(){return keys[selected];},parse,read,status,write,restore,clear,chooseSlot,bindSlots});
 })(window.SCP);

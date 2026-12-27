@@ -28,6 +28,11 @@ with sync_playwright() as pw:
    except Exception as ex:
     framebuffer();(out/(name+'.txt')).write_text(p.locator('#ending' if 'ending' in name else '#term').inner_text());print('UI compositor unavailable; retained real framebuffer+DOM: '+name,flush=True)
   else:framebuffer()
+ def use_mask():
+  p.keyboard.press('Tab')
+  p.locator('#invGrid > *').filter(has_text='SCP-1499').click()
+  p.locator('#invClose').click()
+  relock()
  def contain():
   for op in ['降下磁悬浮','开启声音传输','启动诱导','升起磁悬浮']:
    run("pilot.interact('chamber106','RP-106-N 收容控制台')");p.locator('#termChoices button').filter(has_text=op).click(force=True);relock();run("pilot.log('RP-106-N: "+op+"')")
@@ -40,6 +45,7 @@ with sync_playwright() as pw:
   relock();run("pilot.interact('room914','旋钮');pilot.interact('room914','拉动');pilot.wait(3.7);pilot.pickup('room914','keycard3');pilot.interact('surveillance','解除轻收容区')")
   p.keyboard.press('F5');assert p.evaluate("SCP.checkpoint.read()?.fields.lockdownLifted===true")
   shot('run-02-surveillance.png');prev=p.evaluate('pilot.now()');p.reload();p.locator('#loadBtn').click(force=True);p.wait_for_function("SCP.game.state==='play'&&SCP.game.lockdownLifted",timeout=120000,polling=100);inject();assert p.evaluate('pilot.now().items')==prev['items'];run("pilot.log('F5/reload/resume');")
+  if '--countermeasure' in sys.argv:run("pilot.pickup('roomscps2','mask1499')")
   run("pilot.interact('room049','启动病区发电机');pilot.pickup('room049','keycard4');pilot.interact('room049','接通病区升降机电源');pilot.pickup('chamber106','keycard5');")
   if '--contain-early' in sys.argv:contain()
   run("pilot.pickup('room008','hazmat')")
@@ -62,6 +68,15 @@ with sync_playwright() as pw:
     try:
      p.reload();p.locator('#loadBtn').click(force=True);p.wait_for_function("SCP.game.state==='play'&&SCP.game.gateUnlocked&&SCP.game.remoteDoors",timeout=120000,polling=100);inject();relock()
      run("pilot.log('legal checkpoint branch: "+branch+"')")
+     if branch in ('A2','B3') and '--countermeasure' in sys.argv:
+      # Watch for the emergence cue before leaving the electrical center.
+      run("()=>{for(let i=0;i<1500&&SCP.game.npcs.p106.state==='off';i++)pilot.wait(.04);pilot.log('observed emergence')}")
+      assert p.evaluate("SCP.game.npcs.p106.state==='puddle'")
+      use_mask()
+      assert p.evaluate("SCP.game.area==='odim'")
+      run("pilot.wait(.4);pilot.log('mask equipped')")
+      use_mask()
+      assert p.evaluate("SCP.game.area==='facility'")
      if branch=='A2':
       contain()
       run("pilot.interact('gateaentrance','电梯')");p.wait_for_function("SCP.game.area==='gatea'",timeout=30000,polling=100);run("()=>{const w=SCP.game.world.extraAreas.gatea;pilot.simple(w.ox+3.8,w.oz+5,.5);pilot.simple(w.ox+3.8,w.oz-4,.5);pilot.simple(w.ox-3,w.oz-4,1);pilot.wait(20)}")

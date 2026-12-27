@@ -19,6 +19,29 @@ window.SCP = window.SCP || {};
     return n;
   };
 
+  const descriptions = {
+    a008:'Encounter the zombie plague.', a012:'Encounter the unfinished score.',
+    a035:'Encounter the possessive mask.', a049:'Find the cure.',
+    a055:'Recontain SCP-055.', a079:'Encounter the old AI.',
+    a096:'Encounter the shy man.', a106:'Encounter the old man.',
+    a148:'Obtain the alloy.', a205:'Encounter the shadow lamps.',
+    a294:'Order a drink from the coffee machine.', a372:'Encounter the peripheral jumper.',
+    a420:'Take a smoke break.', a427:'Find and equip the locket.',
+    a500:'Swallow a panacea pill.', a513:'Encounter the old cowbell.',
+    a714:'Find the jade ring.', a789:'Encounter the toilet ghost.',
+    a860:'Find the blue key.', a895:'Encounter the old coffin.',
+    a914:'Encounter the clockwork machine.', a939:'Encounter the many-voiced creatures.',
+    a966:'Encounter the sleep killers.', a970:'Encounter the looping corridor.',
+    a1025:'Read the encyclopedia of common diseases.', a1048:'Encounter the builder bear.',
+    a1123:'Encounter the atrocity skull.', aMaynard:"Enter Dr. Maynard’s office.",
+    aHarp:"Enter Dr. Harp’s office.", aSNAV:'Obtain the S-NAV Ultimate.',
+    aOmni:'Obtain the Omni keycard.', aConsole:'Finish without console commands.',
+    aTesla:'Repel the old man with a Tesla gate.', aPD:'Escape the pocket dimension.',
+    a1162:'Encounter the hole in the wall.', a1499:'Wear the GP-5 gas mask.',
+    aGateA:'Leave through Gate A.', aGateB:'Leave through Gate B.',
+    aKeter:'Finish on Keter difficulty.'
+  };
+  const t = S.i18n.t;
   function toast(a) {
     queue.push(a);
     if (showing) return;
@@ -30,8 +53,8 @@ window.SCP = window.SCP || {};
     const a = queue.shift();
     const el = $('achvToast');
     $('achvToastIcon').textContent = '✦';
-    $('achvToastName').textContent = a.en + ' · ' + a.zh;
-    $('achvToastDesc').textContent = a.desc;
+    $('achvToastName').textContent = t(a.en + ' · ' + a.zh, a.en);
+    $('achvToastDesc').textContent = t(a.desc, descriptions[a.id]);
     el.classList.remove('hidden');
     el.style.opacity = '1';
     setTimeout(function () {
@@ -63,7 +86,7 @@ window.SCP = window.SCP || {};
       d.className = 'achv' + (on ? ' on' : '');
       d.innerHTML = '<div class="ai">' + (on ? '✦' : '✧') + '</div>' +
         '<div class="an">' + (on ? a.en : '???') + '</div>' +
-        '<div class="ad">' + (on ? a.zh + '：' + a.desc : '尚未解锁') + '</div>';
+        '<div class="ad">' + (on ? t(a.zh + ' · ' + a.desc, descriptions[a.id]) : t('尚未解锁', 'Locked')) + '</div>';
       grid.appendChild(d);
     }
     $('achvCount').textContent = n + ' / ' + S.ACHIEVEMENTS.length + ' 已解锁';

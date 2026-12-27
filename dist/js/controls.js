@@ -1,6 +1,7 @@
 (function(S) {
   S.controls=function(g) {
     const $=id=>document.getElementById(id), pref=S.fx.prefs;
+    const local = pair => S.i18n.t(...pair.split(' / '));
     const names={
       KeyW:'前进 / Forward',KeyS:'后退 / Back',KeyA:'左 / Left',KeyD:'右 / Right',
       ShiftLeft:'跑步 / Sprint',KeyC:'静步 / Sneak',KeyL:'手电 / Light',
@@ -17,8 +18,8 @@
     } catch (_) { /* Fall back to built-in controls for malformed preferences. */ }
     function refresh(message='') {
       g.interactKey=(bindings.KeyE||'KeyE').replace(/^Key/,'');
-      for(const key of actions) buttons[key].textContent=names[key]+' · '+(waiting===key?'…':bindings[key]||key);
-      $('keyNotice').textContent=message;
+      for(const key of actions) buttons[key].textContent=local(names[key])+' · '+(waiting===key?'…':bindings[key]||key);
+      $('keyNotice').textContent=message ? local(message) : '';
     }
     function reset(){
       for(const k of actions) bindings[k]=k;
@@ -36,6 +37,7 @@
       button.onblur=()=>{if(waiting===key){waiting=null;refresh();}};
       $('keyList').appendChild(button);
     }
+    S.i18n.onChange(() => refresh());
     $('resetKeys').onclick=reset;
     if(!bindings.KeyW) reset(); else refresh();
     window.addEventListener('keydown',e=>{

@@ -213,6 +213,27 @@ body.touch #hpBox{color:#ffadad;background:#13070ac9;padding:2px 4px}
 #menu .warnStripe{opacity:.58}
 @media(max-width:640px){#menu h1{font-size:clamp(23px,8vw,43px)}#menu .panel{max-height:94dvh;overflow:auto}#menu .help{font-size:11px}.options{gap:5px 12px}}
 .mobile-drop{position:absolute;right:2px;bottom:2px;font-size:9px;line-height:1;padding:3px;border:1px solid #687777;background:#172327;color:#dfebdf;border-radius:2px}
+.language{font-size:13px;color:#d5dce3}
+#menu h1 .titleText{color:inherit}
+html[lang=en] #menu h1{font-size:clamp(20px,4.4vw,32px);letter-spacing:2px}
+html[lang=en] .btn{letter-spacing:.5px}
+html[lang=en] .panel{overflow-wrap:anywhere}
+html[lang=en] #touchUI .side{font-size:10px;letter-spacing:0}
+html[lang=en] #touchUI .tb-sub{letter-spacing:0}
+html[lang=en] #console button{letter-spacing:0;padding-inline:5px}
+#pauseSeed{overflow-wrap:anywhere}
+#invGrid{grid-template-columns:repeat(5,minmax(0,96px))}
+.slot{width:100%;height:auto;min-height:102px;justify-content:flex-start;padding:5px 2px;gap:4px}
+.slot .nm{position:static;color:#d7dedf;overflow-wrap:anywhere;max-width:100%;line-height:1.2}
+@media(pointer:coarse),(max-width:560px){
+  #invGrid{grid-template-columns:repeat(4,minmax(0,106px));gap:6px}
+  .slot{min-height:106px;aspect-ratio:auto}
+  .slot img{width:36px;height:36px}
+  .slot .nm{font-size:10px}
+  body.touch .slot{padding-bottom:34px}
+  .slot .mobile-drop{left:2px;min-height:30px;font-size:12px}
+}
+@media(max-width:420px){#invGrid{grid-template-columns:repeat(3,minmax(0,110px))}}
 </style>
 </head>
 <body>
@@ -224,8 +245,8 @@ body.touch #hpBox{color:#ffadad;background:#13070ac9;padding:2px 4px}
   <div id="msgs" role="status"></div>
   <div id="subtitle" aria-live="polite" aria-atomic="true"></div>
   <div id="hint" class="hidden"></div>
-  <div class="meter" id="blinkMeter"><div class="lbl"><span>眨眼 BLINK</span><span>[SPACE]</span></div><div class="bar"><div class="fill" id="blinkFill"></div></div></div>
-  <div class="meter" id="stamMeter"><div class="lbl"><span>体力 SPRINT</span><span>[SHIFT]</span></div><div class="bar"><div class="fill" id="stamFill"></div></div></div>
+  <div class="meter" id="blinkMeter"><div class="lbl"><span data-en="BLINK">眨眼 BLINK</span><span>[SPACE]</span></div><div class="bar"><div class="fill" id="blinkFill"></div></div></div>
+  <div class="meter" id="stamMeter"><div class="lbl"><span data-en="STAMINA">体力 SPRINT</span><span>[SHIFT]</span></div><div class="bar"><div class="fill" id="stamFill"></div></div></div>
   <div id="hpBox"></div>
 </div>
 <canvas id="minimap" width="168" height="168" class="hidden"></canvas>
@@ -234,60 +255,80 @@ body.touch #hpBox{color:#ffadad;background:#13070ac9;padding:2px 4px}
 <div id="nvgVg"></div>
 <div id="warheadHud" class="hidden"></div>
 <div id="achvToast" class="hidden">
-  <div class="t1">成 就 解 锁 <span id="achvToastIcon"></span></div>
+  <div class="t1"><span data-en="Achievement unlocked">成 就 解 锁</span> <span id="achvToastIcon"></span></div>
   <div class="t2" id="achvToastName"></div>
   <div class="t3" id="achvToastDesc"></div>
 </div>
 <div id="flash"></div>
 <div id="fpsHud"></div>
 <div id="console" class="hidden">
-  <div style="padding:5px 10px;color:#94c4cf">设施诊断 · F3 / Esc 关闭 <button id="conClose" type="button">关闭</button></div><div id="conLog" role="log"></div>
-  <div id="conRow"><span>&gt;</span><input id="conInput" aria-label="控制台命令" autocomplete="off" spellcheck="false"><button id="conComplete">补全</button><button id="conSend">执行</button></div>
+  <div style="padding:5px 10px;color:#94c4cf"><span data-en="Diagnostics · F3 / Esc to close">设施诊断 · F3 / Esc 关闭</span> <button id="conClose" type="button" data-en="Close">关闭</button></div><div id="conLog" role="log"></div>
+  <div id="conRow"><span>&gt;</span><input id="conInput" aria-label="控制台命令" autocomplete="off" spellcheck="false"><button id="conComplete" data-en="Complete">补全</button><button id="conSend" data-en="Run">执行</button></div>
 </div>
 
 <div id="menu" class="overlay">
   <div class="panel">
-    <h1>SCP<span>：</span>收容失效</h1>
-    <div class="sub">SECURE NETWORK / DEAD CIRCUIT R6 · 独立同人重制</div>
+    <h1>SCP<span data-en=": ">：</span><span class="titleText" data-en="Containment Breach">收容失效</span></h1>
+    <div class="sub" data-en="SECURE NETWORK / DEAD CIRCUIT R6 · FAN GAME">SECURE NETWORK / DEAD CIRCUIT R6 · 独立同人重制</div>
     <div class="warnStripe"></div>
+    <div class="row language">
+      <label for="languageInput">语言 / Language</label>
+      <select id="languageInput">
+        <option value="zh" lang="zh">简体中文</option>
+        <option value="en" lang="en">English</option>
+      </select>
+    </div>
     <div class="row">
-      <label style="font-size:13px;color:#888">地图种子</label>
+      <label for="seedInput" style="font-size:13px;color:#aaa"><span data-en="Map seed">地图种子</span></label>
       <input type="text" id="seedInput" maxlength="128" placeholder="留空 = 随机">
-      <label style="font-size:13px;color:#888">难度</label>
+      <label for="diffInput" style="font-size:13px;color:#aaa"><span data-en="Difficulty">难度</span></label>
       <select id="diffInput">
-        <option value="safe">Safe · 随处存档</option>
-        <option value="euclid">Euclid · 终端存档</option>
+        <option value="safe" data-en="Safe · Facility saves">Safe · 设施内存档</option>
+        <option value="euclid" data-en="Euclid · Save at terminals">Euclid · 终端存档</option>
         <option value="keter">Keter</option>
       </select>
-      <button class="btn" id="startBtn">▶ 开始游戏</button>
-      <button class="btn hidden" id="loadBtn">读取存档</button>
+      <button class="btn" id="startBtn" data-en="▶ Start game">▶ 开始游戏</button>
+      <button class="btn hidden" id="loadBtn" data-en="Load game">读取存档</button>
       <span id="launchNote" role="status"></span>
     </div>
     <div class="row" style="font-size:12px;color:#777">
-      <label>鼠标灵敏度 <input type="range" id="sensInput" min="2" max="20" value="8"></label>
-      <label>音量 <input type="range" id="volInput" min="0" max="100" value="80"></label>
+      <label><span data-en="Mouse sensitivity">鼠标灵敏度</span> <input type="range" id="sensInput" min="2" max="20" value="8"></label>
+      <label><span data-en="Volume">音量</span> <input type="range" id="volInput" min="0" max="100" value="80"></label>
     </div>
     <div class="row options">
-      <label>画质 <select id="qualityInput"><option value="minimal">极低</option><option value="low">低</option><option value="medium">中</option><option value="high">高</option><option value="ultra">极高</option></select></label>
-      <label>曝光 <input type="range" id="exposureInput" min="65" max="130" value="94"></label>
-      <label><input type="checkbox" id="reduceFlash">减少强闪</label>
-      <label><input type="checkbox" id="muteInput">静音</label>
-      <label><input type="checkbox" id="steadyView">减少镜头晃动</label>
-      <label><input type="checkbox" id="metrics">帧率统计</label>
+      <label><span data-en="Quality">画质</span> <select id="qualityInput"><option value="minimal" data-en="Minimal">极低</option><option value="low" data-en="Low">低</option><option value="medium" data-en="Medium">中</option><option value="high" data-en="High">高</option><option value="ultra" data-en="Ultra">极高</option></select></label>
+      <label><span data-en="Exposure">曝光</span> <input type="range" id="exposureInput" min="65" max="130" value="94"></label>
+      <label><input type="checkbox" id="reduceFlash"><span data-en="Reduce flashes">减少强闪</span></label>
+      <label><input type="checkbox" id="muteInput"><span data-en="Mute">静音</span></label>
+      <label><input type="checkbox" id="steadyView"><span data-en="Reduce head bob">减少镜头晃动</span></label>
+      <label><input type="checkbox" id="metrics"><span data-en="Frame statistics">帧率统计</span></label>
     </div>
-    <details id="bindings"><summary>键盘与辅助操作 / Controls</summary>
+    <details id="bindings"><summary data-en="Keyboard and accessibility">键盘与辅助操作 / Controls</summary>
       <div class="row options">
-        <label><input type="checkbox" id="contrast">高对比 HUD / High contrast</label>
-        <label><input type="checkbox" id="captions">字幕 / Subtitles</label>
-        <label><input type="checkbox" id="largeType">加大字幕与提示 / Large text</label>
-        <label><input type="checkbox" id="toggleRun">切换跑步 / Toggle sprint</label>
-        <label><input type="checkbox" id="toggleWalk">切换静步 / Toggle sneak</label>
-        <button class="btn" id="resetKeys">重置按键 / Reset</button>
+        <label><input type="checkbox" id="contrast"><span data-en="High contrast HUD">高对比 HUD / High contrast</span></label>
+        <label><input type="checkbox" id="captions"><span data-en="Subtitles">字幕 / Subtitles</span></label>
+        <label><input type="checkbox" id="largeType"><span data-en="Large subtitles and prompts">加大字幕与提示 / Large text</span></label>
+        <label><input type="checkbox" id="toggleRun"><span data-en="Toggle sprint">切换跑步 / Toggle sprint</span></label>
+        <label><input type="checkbox" id="toggleWalk"><span data-en="Toggle sneak">切换静步 / Toggle sneak</span></label>
+        <button class="btn" id="resetKeys" data-en="Reset keys">重置按键 / Reset</button>
       </div>
       <div class="row options" id="keyList"></div>
       <div id="keyNotice" role="status"></div>
-      <p>标准手柄 · 左右摇杆移动和转向，A 互动，B 静步，X 手电，Y 背包，LB 冲刺，RB 眨眼，Start 暂停。菜单仍需键鼠或触屏。</p>
-    </details><div class="help">
+      <p data-en="Gamepad · Left stick to move, right stick to look. A to interact, B to sneak, X for flashlight, Y for inventory, LB to sprint, RB to blink, Start to pause. Use a keyboard, mouse or touchscreen for menus.">标准手柄 · 左右摇杆移动和转向，A 互动，B 静步，X 手电，Y 背包，LB 冲刺，RB 眨眼，Start 暂停。菜单仍需键鼠或触屏。</p>
+    </details>
+    <div class="help" lang="en" hidden>
+      <b>Dead Circuit R6</b> · You are D-9341. Report for cleaning duty. When the locks fail, find a way out of the facility.<br>
+      <b>Escape route</b> · Find a higher-level keycard. Lift the lockdown in Light Containment surveillance and seal the 008 container in Heavy Containment. Restore power in the Entrance Zone electrical center and disable remote door control. Return to Heavy Containment to negotiate with SCP-079. Restore remote control, then head to Gate A or Gate B.<br><br>
+      <b>Default keys</b> · <kbd>W A S D</kbd> move, <kbd>Shift</kbd> sprint, <kbd>C</kbd> sneak, <kbd>L</kbd> flashlight, <kbd>Space</kbd> blink, <kbd>E</kbd> interact, <kbd>Tab</kbd> inventory, <kbd>Esc</kbd> pause, <kbd>F3</kbd> console.<br><br>
+      · Watch SCP-173 to keep it still. When you blink or turn away, an unobstructed line of sight at close range can reveal your position. It can operate some unlocked doors.<br>
+      · SCP-106 can emerge from black puddles. Find the exit if it drags you into the pocket dimension. Recontainment affects Gate A.<br>
+      · Avoid looking at the face of SCP-096. Use the Fine setting on SCP-914 to refine keycards.<br>
+      · SCP-939 follows sound. Sneak past or use bait. Night vision reveals SCP-966. Use SCP-500 within 40 seconds of contact with SCP-049.<br>
+      · Try ordering a drink at SCP-294 in the cafeteria. The blue key and SCP-1499 mask lead to other places.<br>
+      · Close checkpoint doors behind you. Listen for the warning before a Tesla discharge.<br><br>
+      <b>Language coverage</b> · Menus, controls and inventory names are available in English. Story text, documents and some in-game prompts remain in Chinese.
+    </div>
+    <div class="help" lang="zh">
       你是 D-9341。今天是你参与 SCP-173 收容室例行清洁的日子——直到整个设施的大门开始失灵。<br>
       <b>目标：</b>穿过轻收容区 → 重收容区 → 入口区，取得高级钥匙卡，在轻收容监控室解除封锁、封闭重收容区 008 容器，在入口区电子中心切断远程门控，返回重收容区与 SCP-079 交易再恢复门控，然后从 <b>A 大门</b> 或 <b>B 大门</b> 撤离。<br><br>
       <kbd>W A S D</kbd> 移动　<kbd>Shift</kbd> 冲刺　<kbd>C</kbd> 静步　<kbd>L</kbd> 手电　<kbd>Space</kbd> 主动眨眼　<kbd>E</kbd> 互动　<kbd>Tab</kbd> 背包　<kbd>Esc</kbd> 暂停（成就）　<kbd>F3</kbd> 控制台<br><br>
@@ -301,34 +342,35 @@ body.touch #hpBox{color:#ffadad;background:#13070ac9;padding:2px 4px}
       · 电子中心（入口区）恢复供电后，关闭远程门控 → 找 SCP-079 → 恢复远程门控。<br>
       · 检查点大门可以关上，挡住身后的东西。特斯拉门放电前有预警声。
     </div>
-    <div class="credit">同人重制 · 原作《SCP – Containment Breach》by Undertow Games (Regalis)<br>SCP 设定源自 SCP 基金会 Wiki（CC BY-SA 3.0）· 本作贴图/音效均为程序即时生成 · 建议 Chrome/Edge 桌面端游玩</div>
+    <div class="credit" lang="en" hidden>Fan game based on SCP – Containment Breach by Undertow Games (Regalis)<br>SCP Wiki · CC BY-SA 3.0 · Procedural textures and sound effects · Chrome or Edge recommended</div>
+    <div class="credit" lang="zh">同人重制 · 原作《SCP – Containment Breach》by Undertow Games (Regalis)<br>SCP 设定源自 SCP 基金会 Wiki（CC BY-SA 3.0）· 本作贴图/音效均为程序即时生成 · 建议 Chrome/Edge 桌面端游玩</div>
   </div>
 </div>
 
-<div id="loading" class="overlay hidden"><div class="spin">正在生成 SITE-19 ……</div></div>
+<div id="loading" class="overlay hidden"><div class="spin" data-en="Generating Site-19…">正在生成 SITE-19 ……</div></div>
 
 <div id="pause" class="overlay hidden">
   <div class="panel" style="text-align:center">
-    <h1 style="font-size:22px">已暂停</h1>
+    <h1 style="font-size:22px" data-en="Paused">已暂停</h1>
     <div class="sub" id="pauseSeed"></div><div class="sub" id="saveNote" role="status"></div>
-    <div class="row"><button class="btn" id="resumeBtn">继续</button>
-    <button class="btn" id="saveBtn">保存</button><button class="btn" id="saveQuitBtn">保存并退出</button>
-    <button class="btn" id="pauseConsole">控制台</button><button class="btn" id="restartBtn">重开（同一地图）</button>
-    <button class="btn danger" id="newMapBtn">新地图</button>
-    <button class="btn" id="achvBtn">成就</button></div>
+    <div class="row"><button class="btn" id="resumeBtn" data-en="Resume">继续</button>
+    <button class="btn" id="saveBtn" data-en="Save">保存</button><button class="btn" id="saveQuitBtn" data-en="Save and quit">保存并退出</button>
+    <button class="btn" id="pauseConsole" data-en="Console">控制台</button><button class="btn" id="restartBtn" data-en="Restart this map">重开（同一地图）</button>
+    <button class="btn danger" id="newMapBtn" data-en="New map">新地图</button>
+    <button class="btn" id="achvBtn" data-en="Achievements">成就</button></div>
     <div class="row" style="font-size:12px;color:#777">
-      <label>灵敏度 <input type="range" id="sensInput2" min="2" max="20" value="8"></label>
-      <label>音量 <input type="range" id="volInput2" min="0" max="100" value="80"></label>
+      <label><span data-en="Sensitivity">灵敏度</span> <input type="range" id="sensInput2" min="2" max="20" value="8"></label>
+      <label><span data-en="Volume">音量</span> <input type="range" id="volInput2" min="0" max="100" value="80"></label>
     </div>
   </div>
 </div>
 
 <div id="achv" class="overlay hidden" style="background:rgba(0,0,0,.82)">
   <div class="panel">
-    <h1 style="font-size:20px;letter-spacing:4px">成 就</h1>
+    <h1 style="font-size:20px;letter-spacing:4px" data-en="Achievements">成 就</h1>
     <div class="sub" id="achvCount"></div>
     <div id="achvGrid"></div>
-    <div class="row"><button class="btn" id="achvCloseBtn">关闭</button></div>
+    <div class="row"><button class="btn" id="achvCloseBtn" data-en="Close">关闭</button></div>
   </div>
 </div>
 
@@ -344,33 +386,33 @@ body.touch #hpBox{color:#ffadad;background:#13070ac9;padding:2px 4px}
 
 <div id="inv" class="overlay hidden" style="background:rgba(0,0,0,.72)">
   <div class="panel" style="text-align:center">
-    <h1 style="font-size:20px;letter-spacing:3px">随身物品</h1>
+    <h1 style="font-size:20px;letter-spacing:3px" data-en="Inventory">随身物品</h1>
     <div id="invGrid"></div>
-    <div id="invTip">方向键选择 · 左键或 Enter 使用 · 右键或 Delete 丢弃 · Esc 关闭</div>
-    <div class="row"><button class="btn" id="invClose">关闭</button></div>
+    <div id="invTip" data-en="Arrows to select · Click or Enter to use · Right click or Delete to drop · Esc to close">方向键选择 · 左键或 Enter 使用 · 右键或 Delete 丢弃 · Esc 关闭</div>
+    <div class="row"><button class="btn" id="invClose" data-en="Close">关闭</button></div>
   </div>
 </div>
 
 <div id="reader" class="overlay hidden" style="background:rgba(0,0,0,.78)">
   <div class="doc"><h3 id="docTitle"></h3><div id="docBody"></div></div>
-  <button class="btn" style="margin-top:14px" id="docClose">收起文件</button>
+  <button class="btn" style="margin-top:14px" id="docClose" data-en="Close document">收起文件</button>
 </div>
 
 <div id="pick" class="overlay hidden" style="background:rgba(0,0,0,.78)">
   <div class="panel" style="text-align:center">
-    <h1 style="font-size:18px" id="pickTitle">放入物品</h1>
+    <h1 style="font-size:18px" id="pickTitle" data-en="Insert item">放入物品</h1>
     <div id="pickList"></div>
-    <button class="btn" id="pickCancel">取消</button>
+    <button class="btn" id="pickCancel" data-en="Cancel">取消</button>
   </div>
 </div>
 
 <div id="death" class="overlay hidden">
   <div class="panel" style="display:flex;flex-direction:column;align-items:center">
-    <div class="deathTitle">你死了</div>
+    <div class="deathTitle" data-en="You died">你死了</div>
     <div class="deathBody" id="deathBody"></div>
     <div class="row" style="margin-top:18px">
-      <button class="btn" id="retryBtn">重试（同一地图）</button>
-      <button class="btn" id="retryNewBtn">新地图</button>
+      <button class="btn" id="retryBtn" data-en="Retry this map">重试（同一地图）</button>
+      <button class="btn" id="retryNewBtn" data-en="New map">新地图</button>
     </div>
   </div>
 </div>
@@ -379,7 +421,7 @@ body.touch #hpBox{color:#ffadad;background:#13070ac9;padding:2px 4px}
   <div class="panel" style="display:flex;flex-direction:column;align-items:center">
     <div class="endTitle" id="endTitle"></div>
     <div class="deathBody" id="endBody"></div>
-    <div class="row" style="margin-top:18px"><button class="btn" id="endMenuBtn">回到标题</button></div>
+    <div class="row" style="margin-top:18px"><button class="btn" id="endMenuBtn" data-en="Main menu">回到标题</button></div>
   </div>
 </div>
 
@@ -408,6 +450,7 @@ body.touch #hpBox{color:#ffadad;background:#13070ac9;padding:2px 4px}
 <script src="js/progression.js"></script>
 <script src="js/checkpoint.js"></script>
 <script src="js/runtime.js"></script>
+<script src="js/localization.js"></script>
 <script src="js/controls.js"></script>
 <script src="js/game.js"></script>
 <script src="js/scps.js"></script>

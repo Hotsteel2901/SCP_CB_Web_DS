@@ -364,8 +364,8 @@ window.SCP = window.SCP || {};
       m.visible = false;
       game.scene.add(m);
       const e = { mesh: m, t: 0, life: 100, seenT: 0, x: G.player.x, z: G.player.z - 6 };
+      // The dedicated stalker slot owns both its update and its save state.
       EXTRA.stalker = e;
-      EXTRA.list.push(e);
       e.update = function (dt) {
         if (game.state !== 'play' || game.area !== 'facility') { m.visible = false; return; }
         // NPCs.bb 513-1: repeated short sightings. It does not inflict contact damage.

@@ -46,6 +46,21 @@ window.SCP=window.SCP||{};
       box(steel,2.25,.12,.55,0,3.17,z0);box(pale,1.91,.04,.24,0,3.09,z0);
       ctx.addLight(0xa6dbe1,.87,11,x,2.93,z+z0);
     }
+    // Fixed fittings share material batches. Keep moving doors and indicator
+    // lights independent, along with the original solid collision volumes.
+    const batches=new Map();
+    for(const part of group.children.slice()){
+      if(part===panel||part===lock)continue;
+      part.updateMatrix();
+      if(!batches.has(part.material))batches.set(part.material,[]);
+      batches.get(part.material).push({geo:part.geometry,matrix:part.matrix});
+      group.remove(part);
+    }
+    for(const [material,parts] of batches){
+      const mesh=new THREE.Mesh(S.mergeGeos(parts),material);
+      mesh.matrixAutoUpdate=false;
+      group.add(mesh);
+    }
     label('D–9341','收容部门 / 例行测试',0,2.65,5.74,3.0,.63,Math.PI);
     label('收容间 173','保持视线 / 抵达后待命',0,2.55,-15.74,3.9,.83,0);
     label('人员登记','PRIORITY: ESCORT',-2.1,2.29,-.78,1.8,.48,0);

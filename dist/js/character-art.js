@@ -21,9 +21,9 @@ function atLevel(geo,level){
  return set.levels[level]||(set.levels[level]=set.build(level));
 }
 function merge(parts,level){
- const pieces=parts.map(p=>({geo:atLevel(p.geo,level).clone(),matrix:p.matrix}));
+ const pieces=parts.map(p=>({geo:atLevel(p.geo,level),matrix:p.matrix}));
  const result=S.mergeGeos(pieces);
- for(const p of pieces)p.geo.dispose();
+
  result.computeBoundingSphere();
  return result;
 }
@@ -84,7 +84,7 @@ function mat(name){
  const [color,kind,roughness,metalness]=config[name]||config.liner;
  const opts={name:'R5/'+name,color,roughness,metalness,envMapIntensity:.12};
  if(kind!=='smooth'){const t=map(name,kind);if(t)opts.map=t;}
- const m=new THREE.MeshStandardMaterial(opts);
+ const m=S.fx?.quality==='minimal'?new THREE.MeshLambertMaterial({color:opts.color,map:opts.map||null,name:opts.name}):new THREE.MeshStandardMaterial(opts);
  materials.set(name,m);return m;
 }
 function group(parent,name,x=0,y=0,z=0){const g=new THREE.Group();g.name=name;g.position.set(x,y,z);if(parent)parent.add(g);return g;}
@@ -127,7 +127,7 @@ function badge(g,txt,sub,bg,fg,x,y,z,w,h,rot=0){
      ctx.font='bold 47px monospace';ctx.fillText(txt,128,51,219);ctx.font='bold 18px monospace';ctx.fillText(sub,128,92,214);
      opts.map=new THREE.CanvasTexture(c);opts.map.encoding=THREE.sRGBEncoding;opts.color=0xe5e2d4;
    }
-   m=new THREE.MeshStandardMaterial(opts);
+   m=S.fx?.quality==='minimal'?new THREE.MeshLambertMaterial({color:opts.color,map:opts.map||null,name:opts.name}):new THREE.MeshStandardMaterial(opts);
    materials.set(key,m);
  }
  const o=mesh(g,geometry('badge',()=>new THREE.PlaneGeometry(1,1)),m,x,y,z,w,h,1);o.rotation.y=rot;return o;

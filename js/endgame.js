@@ -213,9 +213,9 @@ window.SCP = window.SCP || {};
 
   /* ======================================================= 终端 UI */
   function termOpen(title, hint) {
-    $('termTitle').textContent = title;
+    $('termTitle').textContent = S.i18n.display(title);
     $('termLog').innerHTML = '';
-    $('termHint').textContent = hint || '';
+    $('termHint').textContent = S.i18n.display(hint || '');
     $('termChoices').innerHTML = '';
     if($('term').classList.contains('hidden')) G.uiOpen++;
     $('term').classList.remove('hidden'); G.keys={};
@@ -232,7 +232,7 @@ window.SCP = window.SCP || {};
   }
   function termLine(txt, cls) {
     const d = document.createElement('div');
-    d.textContent = txt;
+    d.textContent = S.i18n.display(txt);
     if (cls) d.className = cls;
     const log = $('termLog');
     log.appendChild(d);
@@ -242,7 +242,7 @@ window.SCP = window.SCP || {};
   function termChoice(label, fn) {
     const b = document.createElement('button');
     b.className = 'btn';
-    b.textContent = label;
+    b.textContent = S.i18n.display(label);
     b.onclick = fn;
     $('termChoices').appendChild(b);
     return b;
