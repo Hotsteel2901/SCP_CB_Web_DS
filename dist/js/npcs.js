@@ -36,7 +36,7 @@ window.SCP = window.SCP || {};
 
     N.p106 = {
       mesh: build106(T),
-      x: 0, z: 0, y: -3, speed: 4.2,
+      x: 0, z: 0, y: -3, speed: 2.65,
       state: 'off', t: 0,
       nextPuddle: game.rng.range(170, 270),
       puddle: null, puddleLife: 0,
@@ -81,7 +81,12 @@ window.SCP = window.SCP || {};
     N.update173 = function (dt) {
       const p = N.p173;
       const g = game;
-      if (!p.active || g.area !== 'facility') {
+      const event=W.testWindow?.event,room=W.rooms?.testroom;
+      // Before it breaks the window, it is on the other side of a solid sill;
+      // the scripted release owns its position, not the roaming/contact AI.
+      const waitingAtGlass=event?.phase===1&&!event.done&&S.roomSafety.inRoom(g,room)&&
+        Math.hypot(p.x-room.toWorld(2.92,0).x,p.z-room.toWorld(2.92,0).z)<.65;
+      if (!p.active || g.area !== 'facility' || waitingAtGlass) {
         p.mesh.position.set(p.x, 0, p.z);
         if (p.scrape) p.scrape.set(0, 0.1);
         return;
@@ -92,10 +97,10 @@ window.SCP = window.SCP || {};
       const playing = !g.dead && g.state === 'play' && !g.notarget;
       let moved = false;
 
-      // NPCs.bb: enemy coordinates are sampled only on close visual contact.
+      // NPCs.bb: enemy coordinates are sampled only on close unobstructed contact.
       // Occlusion is NOT a new destination. No graph route to the live player.
       const pc=cellOf(px,pz),nc=cellOf(p.x,p.z);
-      const contact=playing&&d<10&&g.canSeePoint(p.x,p.z);
+      const contact=playing&&d<10&&g.canSeeStatueBody(p.x,p.z);
       if(contact){p.lastSeenX=px;p.lastSeenZ=pz;p.hasLastSeen=true;}
       if(playing&&!observed&&d<=24){
         if(p.hasLastSeen){
@@ -115,10 +120,16 @@ window.SCP = window.SCP || {};
         p.buttonTimer=(p.buttonTimer??1.8)-dt;
         if(p.buttonTimer<=0){
           p.buttonTimer=g.rng.range(1.2,3.6);
-          const d=nc&&Object.values(nc.doors).find(o=>o&&!o.open&&!o.broken&&!o.locked&&!o.big&&!o.checkpoint&&o.level===0&&Math.hypot(o.x-p.x,o.z-p.z)<1.05);
-          if(d)g.setDoor(d,true);
+          const it=W.nearby('interact',p.x,p.z,'facility').find(({door,readers})=>{
+            if(!door||!readers||door.open||door.broken||door.locked||door.big||door.checkpoint||door.level!==0)return false;
+            const side=door.horiz?p.z-door.z:p.x-door.x;
+            const reader=readers[side<0?0:1];
+            return Math.hypot(reader.x-p.x,reader.z-p.z)<1.45 &&
+              S.losClear(L,p.x,p.z,reader.x,reader.z,.7);
+          });
+          if(it)g.setDoor(it.door,true);
         }
-        if(contact&&Math.hypot(px-p.x,pz-p.z)<.65&&!g.introLock173&&g.canSeePoint(p.x,p.z))g.kill173();
+        if(Math.hypot(px-p.x,pz-p.z)<.65&&!g.introLock173&&g.canSeeStatueBody(p.x,p.z))g.kill173();
       }else if(playing&&!observed&&d>50&&pc&&nc&&pc.zone===nc.zone&&!['gateB','gateaentrance'].includes(pc.special?.type)){
         p.reloc=(p.reloc??7)-dt;
         if(p.reloc<=0){
@@ -145,31 +156,27 @@ window.SCP = window.SCP || {};
     N.spawnPuddle106 = function (force) {
       const p = N.p106, g = game;
       if (p.puddle) N.removePuddle106();
-      let x = 0, z = 0;
-      if (force) {
-        const fx = g.player.x + g.lookDir.x * 4.5;
-        const fz = g.player.z + g.lookDir.z * 4.5;
-        if (W.isWalkable(fx, fz, 0.55) && S.dist2d(fx, fz, g.player.x, g.player.z) > 2.5) {
-          x = fx; z = fz;
-        } else {
-          for (let i = 0; i < 24; i++) {
-            const a = i / 24 * Math.PI * 2;
-            const tx = g.player.x + Math.cos(a) * 4;
-            const tz = g.player.z + Math.sin(a) * 4;
-            if (W.isWalkable(tx, tz, 0.55)) { x = tx; z = tz; break; }
-          }
-        }
-        if (!x && !z) return false;
-      } else {
-        // Natural emergence follows the timer and starts at the player's former feet.
-        // There is no need to walk back onto a randomly seeded trap to activate 106.
-        x=g.player.x; z=g.player.z;
+      const {x:px,z:pz}=g.player, pc=cellOf(px,pz);
+      // No spawn beneath existing feet, in solid geometry or beyond a closed door.
+      // World coordinates can be (0,0); null alone denotes a failed search.
+      let spot=null;
+      if(force){
+        const x=px+g.lookDir.x*4.5,z=pz+g.lookDir.z*4.5;
+        if(W.isWalkable(x,z,1.22) && Math.hypot(x-px,z-pz)>2.5)spot={x,z};
       }
+      const offset=g.rng.range(0,2*Math.PI);
+      for(let i=0;!spot&&i<32;i++){
+        const a=offset+i*2.399963229728653,r=force?4:g.rng.range(3.2,8.4);
+        const x=px+Math.cos(a)*r,z=pz+Math.sin(a)*r,c=cellOf(x,z);
+        if(!c || c.zone!==pc?.zone || (!force&&['chamber173','chamber106','gateB','gateaentrance'].includes(c.special?.type)))continue;
+        if(W.isWalkable(x,z,1.22) && g.canSeePoint(x,z,.13))spot={x,z};
+      }
+      if(!spot)return false;
+      const {x,z}=spot;
       p.puddle = W.addPuddle(x, z, g.rng.range(1.8, 2.5));
       p.x = x; p.z = z;
       p.state = 'puddle';
       p.t = 0;
-      p.naturalRise=!force;
       p.puddleLife = force ? 9999 : g.rng.range(45, 80);
       return true;
     };
@@ -182,6 +189,7 @@ window.SCP = window.SCP || {};
       p.y = -3;
       p.t = 0;
       p.unseen = 0;
+      p.naturalRise = false; // v1 save compatibility; a restored puddle still requires contact
       p.nextPuddle = cooldown !== undefined
         ? cooldown
         : (p.disabled ? Infinity : (p.postCooldown > 0 ? p.postCooldown : g.rng.range(190, 320)));
@@ -194,6 +202,14 @@ window.SCP = window.SCP || {};
       const inFacility = g.area === 'facility';
       if(g.contained106&&p.state!=='recall'){if(p.state!=='off')N.reset106();p.disabled=true;p.mesh.visible=false;return;}
       if(p.state==='recall'){p.mesh.visible=inFacility;return;}
+      if(p.state==='pipes'){
+        if(!inFacility){N.reset106();return;}
+        const u=p.mesh.userData,sw=Math.sin(p.t*8)*.3;
+        p.t+=dt;
+        u.legL.rotation.x=sw;u.legR.rotation.x=-sw;
+        p.mesh.visible=true;p.mesh.position.set(p.x,p.y,p.z);
+        return;
+      }
 
       if (p.state === 'off') {
         p.mesh.visible = false;
@@ -222,7 +238,7 @@ window.SCP = window.SCP || {};
         }
         const dp = S.dist2d(g.player.x, g.player.z, p.x, p.z);
         if (dp < 6 && g.rng.chance(dt * 0.6)) A.drip106();
-        if (p.naturalRise ? p.t>=1.35 : dp < (pu ? pu.size / 2 + 0.35 : 1.2)) {
+        if (dp < (pu ? pu.size / 2 + 0.16 : 1.15) && g.canSeePoint(p.x,p.z,.13)) {
           p.y = -2.6;
           p.state = 'rising';
           p.t = 0;
@@ -241,7 +257,7 @@ window.SCP = window.SCP || {};
       }
 
       if (p.state === 'rising') {
-        if (!inFacility) return;
+        if (!inFacility) { N.reset106(); return; }
         p.t += dt;
         p.y += dt * 1.25;
         const u = p.mesh.userData;
@@ -252,7 +268,7 @@ window.SCP = window.SCP || {};
           p.state = 'chase';
           p.t = 0;
           p.unseen = 0;
-          p.chaseLimit = g.rng.range(35, 50);
+          p.chaseLimit = g.rng.range(30, 44);
         }
       } else if (p.state === 'chase') {
         if (!inFacility) {
@@ -266,18 +282,34 @@ window.SCP = window.SCP || {};
         const d = Math.hypot(dx, dz);
         const spd = p.speed * (g.keter ? 1.12 : 1);
         if (d > 0.01) {
-          p.x += dx / d * spd * dt;
-          p.z += dz / d * spd * dt;
+          // His body phases through walls, but solid material slows the pursuit.
+          // Check proposed motion so deceleration applies before crossing the first surface.
+          const move=Math.min(d,spd*dt);
+          const tx=p.x+dx/d*move,tz=p.z+dz/d*move;
+          const stride=W.isWalkable(tx,tz,.22)?move:move*.52;
+          p.x += dx/d*stride;
+          p.z += dz/d*stride;
         }
         p.mesh.rotation.y = Math.atan2(dx, dz);
-        const seen = g.canSee106();
-        if (seen) p.unseen = Math.max(0, p.unseen - dt * 0.6);
-        else p.unseen += dt;
-        if ((p.unseen > p.chaseLimit || p.t > 120) && d > 5) {
+        const tesla=W.tesla;
+        if(tesla?.state==='zap'&&Math.abs(p.x-tesla.x)<1.9&&Math.abs(p.z-tesla.z)<1.2){
+          p.state='sinking';p.t=0;p.postCooldown=g.rng.range(280,400);
+          g.achv('aTesla');
+          g.subtitle('（电弧击中了它。它沉入了地面。）');
+          return;
+        }
+        if(d<9&&g.canSee106())g.achv('a106');
+        const contact=g.canSeePoint(p.x,p.z,1.32);
+        // Occlusion only earns a break if the player also put space between them.
+        // Blinking or turning around while standing next to him does not despawn him.
+        if (d>9&&!contact) p.unseen += dt;
+        else p.unseen = Math.max(0,p.unseen-dt*1.5);
+        if ((p.unseen>8 && d>12) || (p.t>(p.chaseLimit||38) && d>8 && !g.canSee106())) {
           p.state = 'sinking';
           p.t = 0;
+          return;
         }
-        if (d < 1.05 && !g.dead && !g.notarget) {
+        if (Math.hypot(px-p.x,pz-p.z)<.95 && contact && inPlay) {
           p.state = 'sinking';
           p.t = 0;
           p.postCooldown = g.rng.range(280, 400);

@@ -45,9 +45,9 @@ window.SCP = window.SCP || {};
         ctx.addBox(m.dark, 0.1, 2.4, 0.1, cx + ox - 0.95 + b * 0.48, 1.2, cz - 1.35, 0, false, cell);
       ctx.addBox(m.white, 2.0, 0.35, 0.8, cx + ox, 0.2, cz - 2.6, 0, true, cell);
     }
-    ctx.addBox(m.metal, 3.0, 1.0, 0.8, cx, 0.5, cz + 3.0, 0, true, cell);
-    ctx.addPickup('dori', cx - 1.0, 0.6, cz + 3.0);
-    ctx.addPickup('cigarette', cx + 0.6, 0.6, cz + 3.0);
+    ctx.addBox(m.metal, 1.8, 1.0, 0.8, cx - 2.4, 0.5, cz + 3.0, 0, true, cell);
+    ctx.addPickup('dori', cx - 2.75, 1.15, cz + 3.0);
+    ctx.addPickup('cigarette', cx - 2.05, 1.15, cz + 3.0);
     sgn(ctx, 'D 级人员居住区', 'CLASS-D QUARTERS', { border: '#c9a13b' }, cx, 3.2, cz - 8 * 0.5 + 0.3, 0, 2.6, 0.6);
     lit(ctx, 0xffe0b0, 0.5, 10, cx, H - 0.7, cz);
   };
@@ -55,21 +55,22 @@ window.SCP = window.SCP || {};
   R.archive = function (cell, cx, cz, ctx) {
     const m = ctx.mats;
     for (let i = 0; i < 4; i++) {
-      const oz = -3 + i * 2;
-      ctx.addBox(m.metal, 5.2, 2.2, 0.5, cx, 1.1, cz + oz, 0, true, cell);
-      ctx.addBox(m.wood, 5.0, 0.12, 0.45, cx, 1.6, cz + oz, 0, false, cell);
-      ctx.addBox(m.wood, 5.0, 0.12, 0.45, cx, 2.0, cz + oz, 0, false, cell);
-      for (let b = 0; b < 6; b++)
-        if (Math.random() < 0.7) ctx.addBox(m.navy, 0.35, 0.28, 0.3, cx - 2.3 + b * 0.9, 0.45 + (Math.random() < 0.5 ? 0 : 1.6), cz + oz, 0, false, cell);
+      const oz = -2.9 + i * 1.73;
+      for (const x of [-2.15,2.15]) {
+        ctx.addBox(m.metal, 1.55, 2.2, .5, cx+x, 1.1, cz+oz, 0, true, cell);
+        for (const y of [1.6,2]) ctx.addBox(m.wood,1.45,.12,.45,cx+x,y,cz+oz,0,false,cell);
+        for (const dx of [-.4,0,.4])
+          if (Math.random() < .7) ctx.addBox(m.navy,.25,.28,.3,cx+x+dx,Math.random()<.5?.45:2.05,cz+oz,0,false,cell);
+      }
     }
     ctx.addPickup('keycard1', cx - 2.2, 2.15, cz - 3);
     ctx.addPickup('gasmask', cx + 2.2, 2.15, cz - 3);
-    ctx.addPickup('snav', cx - 2.2, 2.55, cz - 1);
-    ctx.addPickup('battery', cx + 2.2, 2.55, cz - 1);
-    ctx.addPickup('doc173', cx - 2.2, 2.15, cz + 1);
-    ctx.addPickup('dsc', cx + 2.2, 2.15, cz + 1);
-    ctx.addPickup('firstaid', cx - 2.2, 0.45, cz + 3);
-    ctx.addPickup('dori', cx + 2.2, 0.45, cz + 3);
+    ctx.addPickup('snav', cx - 2.2, 2.32, cz - 1.17);
+    ctx.addPickup('battery', cx + 2.2, 2.32, cz - 1.17);
+    ctx.addPickup('doc173', cx - 2.2, 2.32, cz + .56);
+    ctx.addPickup('dsc', cx + 2.2, 2.32, cz + .56);
+    ctx.addPickup('firstaid', cx - 2.2, 0.45, cz + 2.29);
+    ctx.addPickup('dori', cx + 2.2, 0.45, cz + 2.29);
     ctx.addDecal(ctx.T.blood, cx + 1.4, cz + 3.2, 1.6);
     sgn(ctx, '档案室', 'ARCHIVE', { border: '#7fbf6a' }, cx, 3.2, cz - 4 + 0.28, 0, 2.0, 0.5);
   };
@@ -84,19 +85,42 @@ window.SCP = window.SCP || {};
     ctx.addBox(m.white, 1.0, 0.5, 1.0, cx - 2.2, 0.25, cz - 1.6, 0, true, cell);
     ctx.addPickup('dmtf', cx - 2.6, 1.0, cz - 2.6);
     ctx.addPickup('battery', cx + 2.6, 1.0, cz - 2.6);
-    ctx.addBox(m.dark, 1.6, 1.4, 0.5, cx + 2.8, 1.9, cz + 3.0, 0, true, cell);
-    it(ctx, cx + 2.8, cz + 3.0, 1.9, 2.0,
-      function () { return ctx.game.layout.version===6?(ctx.game.lockdownLifted?'区域封锁已解除':'[E] 解除轻收容区封锁'):ctx.game.power ? '[E] 监控终端（区域供电正常）' : '[E] 监控终端（无供电）'; },
-      function () { ctx.game.useSurveillance(); });
+    if(ctx.game.layout.version===6){
+      // room2sl has a checkpoint-lock lever, not auxiliary power breakers.
+      const x=cx+2.8,z=cz+3.0;
+      ctx.addBox(m.dark,.82,.94,.25,x,1.62,z,0,true,cell);
+      const pivot=new THREE.Group();
+      const arm=new THREE.Mesh(new THREE.BoxGeometry(.11,.45,.11),m.metal);
+      arm.position.y=.22;pivot.add(arm);
+      const grip=new THREE.Mesh(new THREE.BoxGeometry(.39,.12,.14),m.hazard);
+      grip.position.y=.45;pivot.add(grip);
+      pivot.position.set(x,1.52,z-.18);ctx.scene.add(pivot);
+      const indicator=new THREE.Mesh(new THREE.BoxGeometry(.20,.12,.04),new THREE.MeshBasicMaterial({color:0xba5945}));
+      indicator.position.set(x,1.97,z-.15);ctx.scene.add(indicator);
+      let last=null;ctx.W.syncCheckpointLever=()=>{
+        const open=!!ctx.game.lockdownLifted;if(last===open)return;last=open;
+        pivot.rotation.x=open?-2.30:-.48;indicator.material.color.setHex(open?0x73ce9d:0xd66248);
+      };ctx.W.syncCheckpointLever();
+      sgn(ctx,'轻区检查点封锁','CHECKPOINT LOCKDOWN',{border:'#d99e53'},x,2.31,z-.16,Math.PI,1.35,.36);
+      it(ctx,x,z-.36,1.6,1.75,
+        ()=>ctx.game.lockdownLifted?'区域封锁已解除':'[E] 解除轻收容区封锁 · 拉下检查点开关',
+        ()=>ctx.game.useSurveillance());
+      it(ctx,cx,cz-2.20,1.7,1.75,()=>'[E] 查看检查点监视屏',()=>ctx.game.readCheckpointMonitor());
+    }else{
+      ctx.addBox(m.dark,1.6,1.4,.5,cx+2.8,1.9,cz+3,0,true,cell);
+      it(ctx,cx+2.8,cz+3,1.9,2,()=>ctx.game.power?'[E] 监控终端（区域供电正常）':'[E] 监控终端（无供电）',()=>ctx.game.useSurveillance());
+    }
     lit(ctx, 0x8ab0d0, 0.7, 10, cx, H - 0.7, cz - 2);
     sgn(ctx, '监控室', 'SURVEILLANCE', { border: '#7fbf6a' }, cx, 3.2, cz - 4 + 0.28, 0, 2.0, 0.5);
   };
 
   R.testroom = function (cell, cx, cz, ctx) {
     const m = ctx.mats, T = ctx.T;
-    ctx.addBox(m.metal, 0.3, 2.6, 5.0, cx + 2.0, 1.3, cz, 0, true, cell);
+    ctx.addBox(m.metal,.28,1.03,5,cx+2,.515,cz,0,true,cell);
+    ctx.addBox(m.metal,.28,.25,5,cx+2,2.74,cz,0,false,cell);
+    for(const dz of [-2.45,2.45])ctx.addBox(m.metal,.28,2.75,.16,cx+2,1.375,cz+dz,0,true,cell);
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(4.0, 1.3),
-      new THREE.MeshLambertMaterial({ color: 0x9fc4d8, transparent: true, opacity: 0.28 }));
+      new THREE.MeshLambertMaterial({ color: 0x9fc4d8, transparent: true, opacity: 0.28, side:THREE.DoubleSide }));
     glass.position.set(cx + 2.0, 2.0, cz);
     glass.rotation.y = Math.PI / 2;
     ctx.scene.add(glass);
@@ -108,7 +132,8 @@ window.SCP = window.SCP || {};
     ctx.addPickup('drand2', cx - 0.4, 0.55, cz + 3.0);
     ctx.addDecal(ctx.T.blood, cx + 1.0, cz + 2.0, 2.2);
     ctx.W.events = ctx.W.events || [];
-    ctx.W.events.push({ type: 'testroom173', cell: cell, cx: cx, cz: cz, done: false });
+    const event={type:'testroom173',cell,cx,cz,phase:0,timer:0,done:false};
+    ctx.W.testWindow={event,glass};ctx.W.events.push(event);
     sgn(ctx, '测试室 02', 'TESTING ROOM — 观察窗', { border: '#c9a13b' }, cx - 3.0, 3.2, cz - 4 + 0.28, 0, 2.4, 0.55);
   };
 
@@ -125,12 +150,13 @@ window.SCP = window.SCP || {};
     lit(ctx, 0xff6060, 0.6, 9, cx, H - 0.6, cz - 2);
     ctx.W.spawn.hazard012 = { x: cx, z: cz };
     ctx.W.events = ctx.W.events || [];
-    ctx.W.events.push({ type: 'compulsion012', cx: cx, cz: cz, done: false });
+    ctx.W.events.push({ type: 'compulsion012', cell, x: cx, z: cz - 2.4, done: false });
     sgn(ctx, 'SCP-012', '未完成的乐谱 · EUCLID', { border: '#c33', fg2: '#c33' }, cx, 3.2, cz - 4 + 0.28, 0, 2.4, 0.6);
   };
 
   R.room205 = function (cell, cx, cz, ctx) {
     const m = ctx.mats, T = ctx.T;
+    const shadows=[];
     for (const ox of [-2.2, 2.2]) {
       ctx.addBox(m.dark, 0.5, 0.5, 0.5, cx + ox, 0.25, cz, 0, true, cell);
       ctx.addBox(m.metal, 0.15, 2.4, 0.15, cx + ox, 1.2, cz, 0, false, cell);
@@ -139,6 +165,15 @@ window.SCP = window.SCP || {};
       lamp.position.set(cx + ox, 2.4, cz);
       ctx.scene.add(lamp);
       ctx.addBox(m.white, 0.7, 1.2, 0.1, cx + ox, 1.6, cz + 0.6, 0, false, cell);
+      const shadow=new THREE.Group();
+      const ink=new THREE.MeshBasicMaterial({color:0x1b1420,side:THREE.DoubleSide});
+      const torso=new THREE.Mesh(new THREE.PlaneGeometry(.24,.6),ink);
+      const head=new THREE.Mesh(new THREE.CircleGeometry(.11,10),ink);
+      head.position.y=.39;torso.rotation.z=.11;
+      shadow.add(torso,head);
+      shadow.position.set(cx+ox,1.53,cz+.662);
+      shadow.visible=false;
+      shadows.push(shadow);ctx.scene.add(shadow);
     }
     ctx.corpse(cx + 1.0, cz + 2.6, m.navy, 1.4);
     ctx.addPickup('eyedrops', cx, 0.5, cz + 3.0);
@@ -146,7 +181,7 @@ window.SCP = window.SCP || {};
     lit(ctx, 0xffeecc, 0.8, 9, cx, 2.6, cz);
     ctx.W.spawn.hazard205 = { x: cx, z: cz };
     ctx.W.events = ctx.W.events || [];
-    ctx.W.events.push({ type: 'lamps205', cx: cx, cz: cz, done: false });
+    ctx.W.events.push({ type: 'lamps205', cell, x: cx, z: cz, done: false, timer: 0, count: 0, shadows });
     sgn(ctx, 'SCP-205', '影灯 · EUCLID', { border: '#c9a13b' }, cx, 3.2, cz - 4 + 0.28, 0, 2.2, 0.55);
   };
 
@@ -180,7 +215,11 @@ window.SCP = window.SCP || {};
     lit(ctx, 0xd0d8ff, 0.6, 9, cx, H - 0.7, cz);
     ctx.W.spawn.hazard1123 = { x: cx, z: cz - 1.2 };
     ctx.W.events = ctx.W.events || [];
-    ctx.W.events.push({ type: 'skull1123', cx: cx, cz: cz - 1.2, done: false });
+    const event={type:'skull1123',cx,cz:cz-1.2,done:false};
+    ctx.W.events.push(event);
+    it(ctx,cx,cz-.49,1.37,1.5,()=>event.done?'只剩一块冰冷的骨头':'[E] 触摸 SCP-1123',()=>{
+      if(event.done)return;event.done=true;ctx.game.touchSkull1123();
+    });
     sgn(ctx, 'SCP-1123', '暴行头骨 · SAFE', { border: '#c9a13b' }, cx, 3.2, cz - 4 + 0.28, 0, 2.4, 0.6);
   };
 
@@ -191,8 +230,8 @@ window.SCP = window.SCP || {};
       new THREE.MeshBasicMaterial({ color: 0x050505 }));
     hole.position.set(cx, 1.5, cz - 3.2 + 0.27);
     ctx.scene.add(hole);
-    ctx.addBox(m.metal, 1.0, 0.8, 1.0, cx, 0.4, cz + 2.6, 0, true, cell);
-    ctx.addPickup('d1162', cx, 1.0, cz + 2.6);
+    ctx.addBox(m.metal, 1.0, 0.8, 1.0, cx - 2.15, 0.4, cz + 2.6, 0, true, cell);
+    ctx.addPickup('d1162', cx - 2.15, 1.0, cz + 2.6);
     lit(ctx, 0xd8d0b0, 0.55, 9, cx, H - 0.7, cz);
     it(ctx, cx, cz - 3.0, 1.5, 1.8,
       function () { return '[E] 把手伸进洞里'; },
@@ -221,10 +260,12 @@ window.SCP = window.SCP || {};
   };
 
   R.storage939 = function (cell, cx, cz, ctx) {
+    if (ctx.game.layout.version === 6) return; // Furnished after room orientation is resolved.
     const m = ctx.mats;
     ctx.addBox(m.metal, 5.0, 0.2, 5.0, cx, 2.8, cz, 0, false, cell);
     for (let i = 0; i < 6; i++) {
       const ox = -2.6 + (i % 3) * 2.6, oz = -2.6 + Math.floor(i / 3) * 5.2;
+      if (!ox) continue;
       ctx.addBox(m.dark, 1.6, 2.2, 1.0, cx + ox, 1.1, cz + oz, 0, true, cell);
       ctx.addBox(m.copper, 1.4, 0.1, 0.8, cx + ox, 2.25, cz + oz, 0, false, cell);
     }
@@ -362,6 +403,11 @@ window.SCP = window.SCP || {};
     ctx.addDecal(ctx.T.blood, cx + 1.0, cz + 1.6, 2.4);
     lit(ctx, 0xffd0d0, 0.5, 9, cx, H - 0.7, cz);
     ctx.W.spawn.possessed = { x: cx + 1.6, z: cz + 2.4 };
+    if(ctx.game.layout.version===6){
+      ctx.addBox(m.dark,.38,.96,.32,cx-2.35,.48,cz+.28,0,true,cell);
+      ctx.addBox(m.hazard,.20,.07,.18,cx-2.35,1.00,cz+.28,0,false,cell);
+      sgn(ctx,'隔离门','RELEASE',{border:'#bd8c56'},cx-2.35,1.33,cz+.20,0,.8,.25);
+    }
     if(ctx.game.layout.version===6)it(ctx,cx-2.35,cz+.45,1.2,1.6,()=>ctx.game.released035?'隔离门已放行':'[E] 释放隔离间里的宿主',()=>{
       if(ctx.game.released035)return;ctx.game.released035=true;S.audio.doorMove(false,cx,cz);
       ctx.game.subtitle('宿主：“入口区的电气中心可以切断远程门控。你还会需要重收容区的那台老电脑。”');
@@ -542,14 +588,14 @@ window.SCP = window.SCP || {};
     const m = ctx.mats;
     for (let i = 0; i < 4; i++)
       ctx.addBox(m.server, 1.2, 2.4, 0.9, cx - 2.6 + i * 1.7, 1.2, cz - 3.0, 0, true, cell);
-    ctx.addBox(m.dark, 2.2, 1.4, 1.2, cx, 0.7, cz + 1.6, 0, true, cell);
-    const scr = screen(ctx, cx, 1.55, cz + 1.0, 0, 1.8, 1.1,
+    ctx.addBox(m.dark, 2.2, 1.4, 1.2, cx, 0.7, cz - 1.35, 0, true, cell);
+    const scr = screen(ctx, cx, 1.55, cz - 0.72, 0, 1.8, 1.1,
       S.makeSignTex('SCP-079', 'OLD AI', { border: '#7fbf6a', fg2: '#7fbf6a' }));
     scr.material = new THREE.MeshBasicMaterial({ color: 0x9fe0b2 });
     ctx.addPickup('d079', cx - 2.6, 0.5, cz + 2.8);
     ctx.addPickup('battery18', cx + 2.6, 0.5, cz + 2.8);
     lit(ctx, 0x80ffa0, 0.5, 10, cx, H - 0.7, cz);
-    it(ctx, cx, cz + 1.0, 1.5, 2.2,
+    it(ctx, cx, cz - 0.72, 1.5, 2.2,
       function () { return '[E] 操作终端 — 与 SCP-079 对话'; },
       function () { ctx.game.talk079(); });
     sgn(ctx, 'SCP-079', '老旧人工智能 · EUCLID', { border: '#7fbf6a' }, cx, 3.2, cz - 4 + 0.28, 0, 2.6, 0.6);
@@ -701,6 +747,7 @@ window.SCP = window.SCP || {};
     const m = ctx.mats;
     for (let i = 0; i < 6; i++) {
       const ox = -2.8 + (i % 3) * 2.8, oz = -2.6 + Math.floor(i / 3) * 5.2;
+      if (!ox) continue;
       ctx.addBox(m.server, 1.0, 2.6, 1.0, cx + ox, 1.3, cz + oz, 0, true, cell);
     }
     ctx.addBox(m.metal, 0.4, 0.4, 7.0, cx, 2.9, cz, 0, false, cell);

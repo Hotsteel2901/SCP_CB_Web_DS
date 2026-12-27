@@ -57,6 +57,22 @@ window.SCP = window.SCP || {};
       spawn: {}
     };
 
+    function blocksApproach(cell, x, z, hw, hd) {
+      if (!cell) return false;
+      const cx=S.worldX(cell.c),cz=S.worldZ(cell.r);
+      return Object.keys(S.DIRS).some(side=>{
+        if (!cell.open[side]) return false;
+        const d=S.DIRS[side], normal=d.dc ? x-cx : z-cz, extent=d.dc ? hw : hd;
+        const depth=normal*(d.dc||-d.dr);
+        const lateral=d.dc ? z-cz : x-cx, width=d.dc ? hd : hw;
+        return depth+extent>1.92 && depth-extent<4.41 && Math.abs(lateral)-width<1.30;
+      });
+    }
+    function addClutter(mat,w,h,d,x,y,z,angle,cell){
+      const c=Math.abs(Math.cos(angle)),s=Math.abs(Math.sin(angle));
+      if(!blocksApproach(cell,x,z,(w*c+d*s)/2,(w*s+d*c)/2))
+        addBox(mat,w,h,d,x,y,z,angle,true,cell);
+    }
     function colList(c, r) {
       const k = S.key(c, r);
       if (!W.colliders.has(k)) W.colliders.set(k, []);
@@ -64,14 +80,41 @@ window.SCP = window.SCP || {};
     }
     const prototypes=new Map();
     function template(w,h,d){const id=w+'|'+h+'|'+d;if(!prototypes.has(id))prototypes.set(id,S.texturedBoxGeo(w,h,d,4));return prototypes.get(id);}
+    let legacyAisles=null;
     function addBox(mat, w, h, d, x, y, z, ry, solid, cell) {
-      bucket(mat).push({ geo: template(w,h,d), matrix: S.boxAt(x,y,z,1,1,1,ry) });
       if (solid) {
         const c=Math.abs(Math.cos(ry||0)),q=Math.abs(Math.sin(ry||0));
         const hw=(w*c+d*q)/2,hd=(w*q+d*c)/2;
         const cc = cell || { c: S.colOf(x), r: S.rowOf(z) };
-        colList(cc.c, cc.r).push(S.aabb(x, z, hw + 0.0, hd + 0.0, y - h / 2, y + h / 2));
+        const box = S.aabb(x, z, hw, hd, y - h / 2, y + h / 2);
+        if(legacyAisles && box.y0<1.78 && box.y1>.08){
+          let segments=[box], cut=false;
+          for(const lane of legacyAisles){
+            segments=segments.flatMap(b=>{
+              const x0=Math.max(b.x0,lane.x0),x1=Math.min(b.x1,lane.x1);
+              const z0=Math.max(b.z0,lane.z0),z1=Math.min(b.z1,lane.z1);
+              if(x0>=x1||z0>=z1)return [b];
+              cut=true;
+              return [
+                {...b,x1:x0},{...b,x0:x1},
+                {...b,x0,x1,z1:z0},{...b,x0,x1,z0:z1}
+              ].filter(q=>q.x1-q.x0>.035&&q.z1-q.z0>.035);
+            });
+          }
+          if(cut){
+            // R5 seeds can assign perpendicular ports to a furnishing made for a
+            // single approach. Cut a narrow physical aisle in the fixture, not
+            // the wall or logical door; visible mesh and collision stay matched.
+            for(const b of segments){
+              colList(cc.c,cc.r).push(b);
+              bucket(mat).push({geo:template(b.x1-b.x0,h,b.z1-b.z0),matrix:S.boxAt((b.x0+b.x1)/2,y,(b.z0+b.z1)/2)});
+            }
+            return;
+          }
+        }
+        colList(cc.c, cc.r).push(box);
       }
+      bucket(mat).push({ geo: template(w,h,d), matrix: S.boxAt(x,y,z,1,1,1,ry) });
     }
     W.addBox = addBox;
 
@@ -123,6 +166,24 @@ window.SCP = window.SCP || {};
         if (S.circleVsAabb(x, z, r || 0.4, b)) return false;
       }
       return true;
+    };
+
+    W.nearestSafeFacilityPosition=function(x,z){
+      const cell=L.get(S.colOf(x),S.rowOf(z));
+      if(!cell)return null;
+      const cx=S.worldX(cell.c),cz=S.worldZ(cell.r);
+      let best=null,dist=Infinity;
+      const pit=S.r6HallHasPit?.(cell);
+      for(let u=-3.5;u<=3.5;u+=.25)for(let v=-3.5;v<=3.5;v+=.25){
+        const d=(x-cx-u)**2+(z-cz-v)**2;
+        if(d>=dist)continue;
+        const deck=(Math.abs(u)<=1.10&&(Math.abs(v)<=1.10||cell.open[v<0?'n':'s']))||
+          (Math.abs(v)<=1.10&&cell.open[u<0?'w':'e']);
+        if(pit&&!deck)continue;
+        if(!W.isWalkable(cx+u,cz+v,.362))continue;
+        best={x:cx+u,z:cz+v};dist=d;
+      }
+      return best;
     };
 
     function addSign(texture, x, y, z, ry, w, h) {
@@ -249,11 +310,11 @@ window.SCP = window.SCP || {};
         if (cell.zone === 'HCZ' && rng.chance(0.5))
           addBox(mats.metal, 0.25, 0.25, CELL, cx + rng.range(-1.2, 1.2), H - 0.4, cz, 0, false, cell);
         if (rng.chance(0.12))
-          addBox(mats.dark, 0.9, 0.9, 0.9, cx + rng.range(-1, 1), 0.45, cz + rng.range(-1, 1), rng.range(0, 3), true, cell);
+          addClutter(mats.dark, 0.9, 0.9, 0.9, cx + rng.range(-1, 1), 0.45, cz + rng.range(-1, 1), rng.range(0, 3), cell);
         if (rng.chance(0.1)) addDecal(T.blood, cx + rng.range(-1.5, 1.5), cz + rng.range(-1.5, 1.5), rng.range(0.8, 1.6));
       } else if (!cell.special && !cell.sideType && !cell.hallType && opens === 1 && rng.chance(0.7)) {
-        addBox(mats.dark, 1.2, 1.0, 0.8, cx + rng.range(-2.4, 2.4), 0.5, cz + rng.range(-2.4, 2.4), rng.range(0, 3), true, cell);
-        if (rng.chance(0.5)) addBox(mats.dark, 0.8, 0.7, 0.6, cx + rng.range(-2.4, 2.4), 0.35, cz + rng.range(-2.4, 2.4), rng.range(0, 3), true, cell);
+        addClutter(mats.dark, 1.2, 1.0, 0.8, cx + rng.range(-2.4, 2.4), 0.5, cz + rng.range(-2.4, 2.4), rng.range(0, 3), cell);
+        if (rng.chance(0.5)) addClutter(mats.dark, 0.8, 0.7, 0.6, cx + rng.range(-2.4, 2.4), 0.35, cz + rng.range(-2.4, 2.4), rng.range(0, 3), cell);
       }
       if (!cell.special && !cell.sideType && !cell.hallType && rng.chance(0.1)) {
         const side = rng.pick(['n', 's', 'e', 'w']);
@@ -422,6 +483,8 @@ window.SCP = window.SCP || {};
 
     /* addModel：把一个临时模型烘焙进静态合并桶（保持低 draw call） */
     function addModel(g, x, y, z, ry, solidR) {
+      const cell=L.get(S.colOf(x),S.rowOf(z));
+      if(solidR&&blocksApproach(cell,x,z,solidR,solidR))return;
       g.position.set(x, y, z);
       g.rotation.y = ry || 0;
       g.updateMatrixWorld(true);
@@ -460,7 +523,6 @@ window.SCP = window.SCP || {};
     })));
     for (const door of L.doors) {
       const cell = L.get(door.c, door.r);
-      const dd = S.DIRS[door.side];
       const cx = S.worldX(door.c), cz = S.worldZ(door.r);
       const horiz = (door.side === 'n' || door.side === 's');
       const x = horiz ? cx : (door.side === 'e' ? cx + CELL / 2 : cx - CELL / 2);
@@ -506,12 +568,15 @@ window.SCP = window.SCP || {};
       W.interact.push({
         door,
         x, z, y: 1.4, r: 2.2,
+        readers: [-1,1].map(side=>({
+          x:x+(horiz?jamb:side*.425), z:z+(horiz?side*.425:jamb), side
+        })),
         hint: () => {
-          if (door.broken) return '门已损坏';
+          if (door.broken) return '门已损坏 · 通道开放';
           if (door.locked) return '控制失效 · 无法开启';
           const seal=game.checkpointReason(door);if(!door.open&&seal)return seal;
-          if (door.level > 0) return (door.open ? '[E] 关闭' : '[E] 需要 ' + door.level + ' 级钥匙卡');
-          return door.open ? '[E] 关闭闸门' : '[E] 开启闸门';
+          if (!door.open&&door.level>game.inv.maxKeyLevel()) return '[E] 刷卡 · 需要 ' + door.level + ' 级钥匙卡';
+          return door.open ? '[E] 关闭闸门' : door.level ? '[E] 刷卡开启闸门' : '[E] 开启闸门';
         },
         action: () => game.tryDoor(door)
       });
@@ -675,7 +740,7 @@ window.SCP = window.SCP || {};
     SB.server = function (cell, cx, cz) {
       for (const sx of [-2.6, -0.9, 0.9, 2.6]) {
         addBox(mats.server, 1.3, 2.6, 0.8, cx + sx, 1.3, cz - 2.8, 0, true, cell);
-        if (sx < 2) addBox(mats.server, 1.3, 2.6, 0.8, cx + sx + 0.85, 1.3, cz + 2.8, 0, true, cell);
+        if (Math.abs(sx) > 2) addBox(mats.server, 1.3, 2.6, 0.8, cx + sx, 1.3, cz + 2.8, 0, true, cell);
       }
       addBox(mats.dark, 2.0, 0.9, 0.9, cx, 0.45, cz, 0, true, cell);
       addPickup('keycard3', cx, 1.2, cz);
@@ -685,8 +750,30 @@ window.SCP = window.SCP || {};
       addSign(S.makeSignTex('服务器机房', 'SERVER ROOM'), cx, 3.2, cz - CELL / 2 + 0.28, 0, 2, 0.5);
     };
     SB.chamber106 = function (cell, cx, cz) {
-      addBox(mats.redDark, 3.2, 3.6, 3.2, cx, 1.8, cz - 1.6, 0.78, true, cell);
-      addBox(mats.metal, 4.2, 0.4, 4.2, cx, 3.8, cz - 1.6, 0.78, false, cell);
+      if(L.version===6){
+        // Protected observation cage. Keep collider and visible glass at identical bounds.
+        const glass=new THREE.MeshStandardMaterial({color:0x779fa3,transparent:true,opacity:.17,depthWrite:false,roughness:.18});
+        const metal=new THREE.MeshStandardMaterial({color:0x424b4e,metalness:.56,roughness:.62});
+        const lamp=new THREE.MeshBasicMaterial({color:0x9f6033});
+        addBox(glass,2.5,2.55,2.4,cx,1.275,cz-1.6,0,true,cell);
+        addBox(mats.dark,2.64,.28,2.55,cx,2.68,cz-1.6,0,false,cell);
+        addBox(mats.dark,2.64,.22,2.55,cx,.11,cz-1.6,0,false,cell);
+        for(const dx of [-1.22,1.22])for(const dz of [-1.18,1.18]){
+          addBox(metal,.11,2.55,.11,cx+dx,1.28,cz-1.6+dz,0,false,cell);
+        }
+        const platform=new THREE.Group();platform.position.set(cx,.26,cz-1.6);scene.add(platform);
+        platform.add(new THREE.Mesh(new THREE.BoxGeometry(1.8,.12,1.64),metal));
+        const lure=S.models.dclass(0);
+        lure.scale.setScalar(.82);lure.position.set(.08,.08,-.18);
+        platform.add(lure);
+        const signal=new THREE.Mesh(new THREE.BoxGeometry(.44,.13,.11),lamp);
+        signal.position.set(cx,2.38,cz-.32);scene.add(signal);
+        W.recallRig={platform,lure,status:lamp};
+        addSign(S.makeSignTex('RP-106-N','诱导平台 / 仅观察',{border:'#c9a15a'}),cx,2.69,cz-.29,0,1.8,.32);
+      }else{
+        addBox(mats.redDark,3.2,3.6,3.2,cx,1.8,cz-1.6,.78,true,cell);
+        addBox(mats.metal,4.2,.4,4.2,cx,3.8,cz-1.6,.78,false,cell);
+      }
       addDecal(T.corrosion, cx, cz + 1.6, 3.4);
       addDecal(T.corrosion, cx - 2.4, cz + 0.4, 2.2);
       if(L.version===6){addBox(mats.metal,.82,.61,.56,cx-.95,.305,cz+1.45,0,true,cell);addPickup('keycard5',cx-.95,.71,cz+1.45);}
@@ -704,14 +791,14 @@ window.SCP = window.SCP || {};
     SB.armory = function (cell, cx, cz) {
       for (let i = 0; i < 4; i++)
         addBox(mats.dark, 1.1, 0.9, 1.1, cx - 2.4 + i * 1.6, 0.45, cz - 2.6, 0, true, cell);
-      addBox(mats.metal, 3.2, 2.0, 0.5, cx, 1.0, cz + 3.2, 0, true, cell);
+      for (const sx of [-2.55,2.55]) addBox(mats.metal, 1.9, 2.0, 0.5, cx + sx, 1.0, cz + 3.2, 0, true, cell);
       addPickup('radio', cx - 2.4, 1.15, cz - 2.6);
       addPickup('firstaid', cx - 0.8, 1.15, cz - 2.6);
       addPickup('battery', cx + 0.8, 1.15, cz - 2.6);
       addPickup('keycard2', cx + 2.4, 1.15, cz - 2.6);
       addPickup('scp148', cx - 2.4, 1.85, cz + 3.0);
-      addPickup('nvg', cx - 0.8, 1.85, cz + 3.0);
-      addPickup('doc096', cx, 2.25, cz + 3.2);
+      addPickup('nvg', cx - 2.8, 2.08, cz + 3.05);
+      addPickup('doc096', cx + 2.55, 2.2, cz + 3.2);
       corpse(cx + 1.8, cz + 1.2, mats.navy, 2.2);
       addSign(S.makeSignTex('安保军械库', 'ARMORY', { border: '#c33' }), cx, 3.2, cz - CELL / 2 + 0.28, 0, 2, 0.5);
     };
@@ -784,7 +871,16 @@ window.SCP = window.SCP || {};
         ({s:0,n:Math.PI,e:Math.PI/2,w:-Math.PI/2}[open[0]]||0):0;
       const cos=Math.round(Math.cos(angle)),sin=Math.round(Math.sin(angle));
       r.toWorld=(dx,dz)=>({x:r.cx+dx*cos+dz*sin,z:r.cz-dx*sin+dz*cos});
-      if(!angle){fn(cell,r.cx,r.cz,RCTX);continue;}
+      if(!angle){
+        if(L.version===5&&open.length&&cell.special.type!=='chamber173'){
+          legacyAisles=open.map(side=>{
+            const {dc,dr}=S.DIRS[side];
+            return S.aabb(r.cx+dc*2.20,r.cz-dr*2.20,dc?2.40:.69,dr?2.40:.69);
+          });
+        }
+        try{fn(cell,r.cx,r.cz,RCTX);}finally{legacyAisles=null;}
+        continue;
+      }
       const startScene=scene.children.length,startBoxes=colList(cell.c,cell.r).length;
       const sizes=new Map([...buckets].map(([m,b])=>[m,b.length]));
       const listKeys=['interact','pickups','lights','events','gasSprites'];
@@ -966,6 +1062,7 @@ window.SCP = window.SCP || {};
     W.extraColliders = {};
     if (S.buildExtraAreas) S.buildExtraAreas(RCTX);
     S.buildR6Maintenance?.(RCTX);
+    S.buildStorage939?.(RCTX);
     S.buildIntake(RCTX);
     const indices=new Map();
     W.nearby=function(name,x,z,area,range=1){

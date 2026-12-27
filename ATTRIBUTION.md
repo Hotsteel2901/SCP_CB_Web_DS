@@ -1,6 +1,6 @@
 # Attribution / 署名
 
-**SCP: Containment Breach — Web / Dead Circuit R6** is an unofficial fan remake.
+**SCP: Containment Breach — Web / Dead Circuit** is an unofficial fan remake.
 It is not represented as a release by Undertow Games or the SCP Wiki.
 
 - *SCP – Containment Breach* was created by Joonas “Regalis” Rikkonen / Undertow Games and its credited contributors. See the [upstream source](https://github.com/Regalis11/scpcb/tree/edb8fe0840b78f14d1aef3a0bf6174630e7be296), [upstream credits](https://github.com/Regalis11/scpcb/blob/edb8fe0840b78f14d1aef3a0bf6174630e7be296/Credits.txt), and [1.3.11 version declaration](https://github.com/Regalis11/scpcb/blob/edb8fe0840b78f14d1aef3a0bf6174630e7be296/Main.bb). The behavior was studied; no upstream Blitz code, binary, maps, recording, or textures are bundled.
@@ -42,6 +42,10 @@ It is not represented as a release by Undertow Games or the SCP Wiki.
 | [SCP-1162](https://scp-wiki.wikidot.com/scp-1162) | See article history / official metadata |
 | [SCP-1499](https://scp-wiki.wikidot.com/scp-1499) | See article history / official metadata |
 | [SCP-420-J](https://scp-wiki.wikidot.com/scp-420-j) | See article history / official metadata |
+
+## R8 behavior research
+
+The room, access and encounter changes are independently implemented after checking the [1.3.11 upstream code and its CC BY-SA 3.0 notice](https://github.com/Regalis11/scpcb/blob/edb8fe0840b78f14d1aef3a0bf6174630e7be296/README.md). The SCP-066 cafeteria actor uses an original procedural mesh. No original music, voice recordings, models or map files were imported.
 
 ## Menu artwork and interface
 

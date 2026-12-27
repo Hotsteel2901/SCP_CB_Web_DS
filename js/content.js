@@ -276,6 +276,7 @@ window.SCP = window.SCP || {};
     { id: 'a079', en: 'Deductive Reasoning', zh: '演绎推理', desc: '遭遇老旧人工智能。' },
     { id: 'a096', en: "Don't Look At Me", zh: '别看我的脸', desc: '遭遇害羞的人。' },
     { id: 'a106', en: 'A Decayed March', zh: '腐朽的行军', desc: '遭遇老人。' },
+    { id: 'aRecall106', en: 'RP-106-N', zh: '召回完成', desc: '使用诱导舱重新收容 SCP-106。' },
     { id: 'a148', en: 'Dirty Metal', zh: '脏金属', desc: '取得铁灵合金。' },
     { id: 'a205', en: 'Femme Fatale', zh: '蛇蝎美人', desc: '遭遇影灯。' },
     { id: 'a294', en: 'OUT OF RANGE', zh: '超出范围', desc: '从咖啡机中取出一杯液体。' },

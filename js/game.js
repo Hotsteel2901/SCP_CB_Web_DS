@@ -16,6 +16,7 @@ window.SCP = window.SCP || {};
     d035: { title: '你死了', body: '事件记录 #035-POS\n\nD-9341 与 SCP-035 发生了物理接触。\n\n对象目前仍在使用 D-9341 的身体活动，并向回收人员微笑。\n\n处理建议：不要回话。' },
     d1048: { title: '你死了', body: '事件记录 #1048-A\n\n回收人员在走廊内发现 D-9341，记录显示，走廊的尖啸停止后，对象出现了异常生长。\n\n现场有一只由耳朵构成的泰迪熊。它没有动。' },
     d513: { title: '你死了', body: '事件记录 #513-1\n\nD-9341 的遗体面朝墙壁，双手捂住耳朵。\n\n调查结论：对象在此前摇响了 SCP-513。\n\n记录到此为止——因为写下这段话的人后来也摇响了它。' },
+    d012: { title: '你死了', body: '事件记录 #012\n\n人员在未完成的乐谱旁发现了 D-9341。乐谱上出现了新的笔迹。' },
     d205: { title: '你死了', body: '事件记录 #205-SHADOW\n\nD-9341 被发现在 SCP-205 的灯光下死亡，面部肌肉呈现极度的恐惧。\n\n监控显示，死亡前 20 秒内走廊里没有其他人。' },
     d1123: { title: '你死了', body: '事件记录 #1123-MEM\n\nD-9341 在接触 SCP-1123 后陷入长达 6 分钟的无意识状态，随后死亡。\n\n对象在最后说了一句话，记录为："他们让我数到最后一排。"' },
     d1162: { title: '你死了', body: '事件记录 #1162-GIFT\n\nD-9341 在从墙洞中取出物品后因失血过多死亡。\n\n墙壁内未发现任何可以容纳这些物品的空间。' },
@@ -177,6 +178,7 @@ window.SCP = window.SCP || {};
     S.fx.initEnvironment(G.renderer, G.scene);
     S.fx.initPost();
     S.fx.applyQuality(G.renderer, G.camera, G.scene, S.fx.quality);
+    G.storage939Gate = false;
     G.layout = S.genLayout(seed,mapVersion);
     G.blinkWindow=mapVersion===5?9.5:S.progress.blinkWindow(G.seed,G.difficulty,0);
     G.world = S.buildWorld(G);
@@ -217,7 +219,7 @@ window.SCP = window.SCP || {};
   G.enterChamber=function(){
     if(G.area!=='intake'||!G.world.intake.open) return;
     G.world.intake.group.visible=false;
-    G.area='facility';G.time=0;G.blink=1;G.blinking=false;G.stamina=1;
+    G.area='facility';G.time=0;G.coffinExposure=0;G.blink=1;G.blinking=false;G.stamina=1;
     const sp=G.world.spawn.chamber;G.player.x=sp.x;G.player.z=sp.z;G.player.yaw=0;G.player.pitch=0;
     setFog('facility');G.msg('收容间 173 · 等候指令。','#e3c486');
   };
@@ -280,7 +282,15 @@ window.SCP = window.SCP || {};
 
   const _frMat = new THREE.Matrix4();
   const _frustum = new THREE.Frustum();
-  const _sph173 = new THREE.Sphere(new THREE.Vector3(), 1);
+  const _statuePoint = new THREE.Vector3();
+  const statueSamples = [[0,.48],[0,1.0],[0,1.52],[-.2,1.12],[.2,1.12]];
+  G.canSeeStatueBody=function(x,z,framed=false){
+    const dx=x-G.player.x,dz=z-G.player.z,d=Math.hypot(dx,dz)||1;
+    return statueSamples.some(([offset,y])=>{
+      const sx=x-dz/d*offset,sz=z+dx/d*offset;
+      return (!framed||G.pointInView(_statuePoint.set(sx,y,sz))) && G.canSeePoint(sx,sz,y);
+    });
+  };
   const _sph106 = new THREE.Sphere(new THREE.Vector3(), 1);
   G.canSee173 = function () {
     const p = G.npcs.p173;
@@ -288,13 +298,7 @@ window.SCP = window.SCP || {};
     if (G.blinking) return false;
     const dx = p.x - G.player.x, dz = p.z - G.player.z;
     const d = Math.hypot(dx, dz);
-    if (d > 26 || !G.canSeePoint(p.x, p.z)) return false;
-    G.camera.updateMatrixWorld();
-    _frMat.multiplyMatrices(G.camera.projectionMatrix, G.camera.matrixWorldInverse);
-    _frustum.setFromProjectionMatrix(_frMat);
-    _sph173.center.set(p.x, 0.95, p.z);
-    _sph173.radius = 1.0;
-    return _frustum.intersectsSphere(_sph173);
+    return d<=26 && G.canSeeStatueBody(p.x,p.z,true);
   };
   const projected=new THREE.Vector3();
   G.pointInView=function(v){G.camera.updateMatrixWorld();projected.copy(v).project(G.camera);
@@ -338,6 +342,9 @@ window.SCP = window.SCP || {};
     const seal=G.checkpointReason(door);
     if (!door.open && seal) {A.beepDeny();G.msg(seal,'#ecb27a');return;}
     if (door.locked) { A.beepDeny(); G.msg('门控失效'); return; }
+    if (door.open && G.area==='facility' && S.circleVsAabb(G.player.x,G.player.z,.39,door.aabb)) {
+      A.beepDeny(); G.msg('请离开门洞后再关门','#ecb27a'); return;
+    }
     if (!door.open && door.level > 0) {
       const have = G.inv.maxKeyLevel();
       if (have >= door.level) {
@@ -541,7 +548,7 @@ window.SCP = window.SCP || {};
   G.dropItemAt = dropItem;
 
   /* ---------- 触屏 / 移动端对外接口（供 js/mobile.js 调用） ---------- */
-  G.doInteract = function () { if (hintTarget) doInteract(); };
+  G.doInteract = doInteract;
   G.doBlink = function (d) { if (!G.blinking) doBlink(d || 0.32); };
   G.toggleInventory = function () {
     if (G.state !== 'play' || G.dead) return;
@@ -751,18 +758,15 @@ window.SCP = window.SCP || {};
     let spd=(sprint?6.6:crouch?1.45:3.5)*analog;
     if (G.superman) spd *= 4;
     if (G.noclip) spd = G.noclipSpeed * (sprint ? 2 : 1);
+    const force=G.npcs.extra?.roomMotion?.(dt);
+    let dx=force?.x||0,dz=force?.z||0;
     if (moving) {
       const len = Math.hypot(mx, mz);
       mx /= len; mz /= len;
       const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
       const wx = mx * cos + mz * sin;
       const wz = mz * cos - mx * sin;
-      const distance=spd*dt, steps=Math.max(1,Math.ceil(distance/0.16));
-      for (let i=0;i<steps;i++) {
-        const nx=p.x+wx*distance/steps,nz=p.z+wz*distance/steps;
-        const res=G.noclip?{x:nx,z:nz}:S.resolveCircle(nx,nz,0.36,G.world.collidersNear(nx,nz,G.area));
-        p.x=res.x; p.z=res.z;
-      }
+      dx+=wx*spd*dt;dz+=wz*spd*dt;
       G.stepT = (G.stepT || 0) - spd * dt;
       if (G.stepT <= 0) {
         G.stepT = 2.4;
@@ -771,13 +775,21 @@ window.SCP = window.SCP || {};
       }
       G.bobT = (G.bobT || 0) + dt * (sprint ? 11 : 7);
     }
+    if(dx||dz){
+      const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.16));
+      for(let i=0;i<steps;i++){
+        const nx=p.x+dx/steps,nz=p.z+dz/steps;
+        const res=G.noclip?{x:nx,z:nz}:S.resolveCircle(nx,nz,.36,G.world.collidersNear(nx,nz,G.area));
+        p.x=res.x;p.z=res.z;
+      }
+    }
     G.lookDir.x = -Math.sin(p.yaw);
     G.lookDir.z = -Math.cos(p.yaw);
     const bobY = Math.sin(G.bobT || 0) * (moving && !G.steadyView ? 0.045 : 0);
     G.eyeHeight=(G.eyeHeight||1.62)+((crouch?1.16:1.62)-(G.eyeHeight||1.62))*Math.min(1,dt*12);
     G.camera.position.set(p.x,G.eyeHeight+bobY,p.z);
     G.camera.rotation.y = p.yaw;
-    G.camera.rotation.x = p.pitch;
+    G.camera.rotation.x = p.pitch+(force?.shake||0);
     G.plight.position.set(p.x, 1.88, p.z);
 
     if (G.area === 'facility') {
@@ -798,6 +810,7 @@ window.SCP = window.SCP || {};
       const lbl = {
         intake: '收容前接待区 — D–9341',
         maintenance: '维修隧道 — MAINTENANCE',
+        storage939: '负一层 · 冷藏储库 — B1 STORAGE',
         pd: '口袋维度 — POCKET DIMENSION',
         outside: 'B 大门 · 顶层平台 — LZ-B',
         forest: 'SCP-860-1 — 针叶林',
@@ -828,25 +841,40 @@ window.SCP = window.SCP || {};
     hintTarget = null;
     let best = null, bestD = 99;
     const p = G.player;
+    // Keyboard, pointer and touch can arrive after a look event but before the next
+    // simulation tick. Use the current view and never gate interaction on stale HUD state.
+    const lx=-Math.sin(p.yaw),lz=-Math.cos(p.yaw);
+    function aim(x,z,r,threshold) {
+      const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz);
+      const dot=d>1e-6?(dx*lx+dz*lz)/d:1;
+      return d>r||(d>.6&&dot<threshold)?Infinity:d+(1-dot)*.82;
+    }
     for (const it of G.world.nearby('interact',p.x,p.z,G.area)) {
       if ((it.area||'facility')!==G.area) continue;
-      const d = S.dist2d(p.x, p.z, it.x, it.z);
-      if (d > (it.r || 2)) continue;
-      if(G.area==='facility'&&!it.door&&!S.losClear(G.layout,p.x,p.z,it.x,it.z,.7))continue;
-      const dx = (it.x - p.x) / (d || 1), dz = (it.z - p.z) / (d || 1);
-      const dot = dx * G.lookDir.x + dz * G.lookDir.z;
-      if (d > 0.6 && dot < 0.55) continue;
-      const score=d+(1-dot)*.82;if(score<bestD){bestD=score;best={type:'obj',it};}
+      let score=Infinity;
+      if(it.readers){
+        const door=it.door, signed=door.horiz?p.z-door.z:p.x-door.x;
+        const lateral=door.horiz?p.x-door.x:p.z-door.z;
+        // The two physical panels share the same lock. Only the approached face
+        // is selectable; the aperture remains a forgiving target on touch.
+        const reader=it.readers[signed<0?0:1];
+        const normalLook=door.horiz?lz:lx;
+        if(Math.abs(lateral)<1.76&&normalLook*signed<0)
+          score=aim(it.x,it.z,it.r,.55);
+        if (S.losClear(G.layout,p.x,p.z,reader.x,reader.z,.7))
+          score=Math.min(score,aim(reader.x,reader.z,2.35,.62));
+      }else{
+        if(G.area==='facility'&&!S.losClear(G.layout,p.x,p.z,it.x,it.z,.7))continue;
+        score=aim(it.x,it.z,it.r||2,.55);
+      }
+      if(score<bestD){bestD=score;best={type:'obj',it};}
     }
     for (const pk of G.world.nearby('pickups',p.x,p.z,G.area)) {
       if (pk.taken || pk.area !== G.area || S.r6SidePickupBlocked?.(G,pk)) continue;
-      const d = S.dist2d(p.x, p.z, pk.x, pk.z);
-      if (d > 2.0) continue;
+      const score=aim(pk.x,pk.z,2,.5);
+      if(score>=bestD)continue;
       if(G.area==='facility'&&!S.losClear(G.layout,p.x,p.z,pk.x,pk.z,.7))continue;
-      const dx = (pk.x - p.x) / (d || 1), dz = (pk.z - p.z) / (d || 1);
-      const dot = dx * G.lookDir.x + dz * G.lookDir.z;
-      if (d > 0.6 && dot < 0.5) continue;
-      const score=d+(1-dot)*.82;if(score>=bestD)continue;bestD=score;best={type:'pickup',pk};
+      bestD=score;best={type:'pickup',pk};
     }
     if (best) {
       hintTarget = best;
@@ -863,7 +891,7 @@ window.SCP = window.SCP || {};
     }
   }
   function doInteract() {
-    if (G.state !== 'play' || G.dead || G.uiOpen || G.transition) return;
+    if (G.state !== 'play' || G.dead || G.uiOpen || G.transition || G.consoleOpen) return;
     updateInteract();
     if (!hintTarget) return;
     if (hintTarget.type === 'pickup') {
@@ -905,7 +933,9 @@ window.SCP = window.SCP || {};
     const inLane = Math.abs(p.x - T.x) < 1.9;
     const nearZ = Math.abs(p.z - T.z);
     if (T.state === 'idle') {
-      if (inLane && nearZ < 2.4) {
+      const oldMan=G.npcs.p106;
+      const chasingAcross=oldMan.state==='chase'&&Math.abs(oldMan.x-T.x)<1.9&&Math.abs(oldMan.z-T.z)<1.45;
+      if ((inLane && nearZ < 2.4)||chasingAcross) {
         T.state = 'charge'; T.t = 0.42;
         A.teslaCharge();
       }
@@ -1059,16 +1089,17 @@ window.SCP = window.SCP || {};
     const n = G.npcs;
     let d = 0;
     if (G.area === 'pd' || G.area === 'odim' || G.area === 'forest') d = 0.55;
-    if (n.p106.state === 'chase' || n.p106.state === 'rising') d = Math.max(d, 1);
+    if (['chase','rising','pipes'].includes(n.p106.state)) d = Math.max(d, 1);
     else if (n.p096.state === 'chase' || n.p096.state === 'enrage') d = Math.max(d, 0.92);
     else if (n.p173.active && S.dist2d(n.p173.x, n.p173.z, G.player.x, G.player.z) < 14) d = Math.max(d, 0.38);
     if (n.extra) {
       for (const e of (n.extra.p939 || [])) {
-        if (e.state === 'chase' && S.dist2d(e.x, e.z, G.player.x, G.player.z) < 18) d = Math.max(d, 0.62);
+        if ((e.area || 'facility') === G.area && e.state === 'chase' && S.dist2d(e.x, e.z, G.player.x, G.player.z) < 18) d = Math.max(d, 0.62);
       }
     }
     let scene = G.area==='intake'?'menu':'lcz';
     if (G.area === 'pd'||G.area==='odim'||G.area==='forest') scene = 'pocket';
+    else if (G.area === 'storage939') scene = 'hcz';
     else if (G.area === 'outside' || G.area === 'gatea') scene = 'ez';
     else {
       const cell = G.layout.get(S.colOf(G.player.x), S.rowOf(G.player.z));
@@ -1186,6 +1217,7 @@ window.SCP = window.SCP || {};
       updateBgmDanger();
     }
     if(G.layout.version===6)S.tickR6Maintenance?.(G,dt);
+    S.tickStorage939?.(G,dt);
     // 手电 / 环境光：停电时给一束可依赖的锥光
     if (G.flash) {
       const darkNow = G.lightsOut > 0 || G.area === 'pd';
@@ -1332,8 +1364,10 @@ window.SCP = window.SCP || {};
       }
       A.resume();
     });
-    $('c').addEventListener('click', () => {
-      if (G.state === 'play' && G.uiOpen === 0 && !G.pointerLocked && !G.consoleOpen) lockPointer();
+    $('c').addEventListener('click', (e) => {
+      if (G.state !== 'play' || G.uiOpen || G.consoleOpen || G.dead || S.fx.isTouch || e.button !== 0) return;
+      if (G.pointerLocked) doInteract();
+      else lockPointer();
     });
     addEventListener('resize', () => {
       if (!G.renderer) return;
@@ -1391,7 +1425,7 @@ window.SCP = window.SCP || {};
   const ROOM_ALIASES = {
     '173': 'chamber173', 'start': 'chamber173', 'chamber': 'chamber173', 'scp-173': 'chamber173',
     '914': 'room914', 'scp-914': 'room914', 'room914': 'room914',
-    '106': 'chamber106', 'scp-106': 'chamber106', 'coffin': 'chamber106', '895': 'chamber106', 'scp-895': 'chamber106',
+    '106': 'chamber106', 'scp-106': 'chamber106', 'coffin': 'coffin', '895': 'coffin', 'scp-895': 'coffin',
     '096': 'corridor096', 'scp-096': 'corridor096',
     'gateb': 'gateB', 'exit1': 'gateB', 'exit': 'gateB',
     'storage': 'storage', 'office': 'office2', 'offices': 'office2', 'office2': 'office2',

@@ -542,8 +542,10 @@ function bear(eared){
     const p=ell(g,tan,s*.126,.686,.005,.061,.064,.042);p.rotation.z=s*-.44;
     ell(g,eared?'reddark':'teddyPatch',s*.127,.687,.037,.035,.041,.014);
     ell(g,end,s*.056,.613,.119,.019,.022,.016);
-    const arm=ell(g,tan,s*.160,.331,.028,.066,.125,.064);arm.rotation.z=s*.49;
-    ell(g,end,s*.169,.251,.062,.037,.047,.029);
+    const shoulder=group(g,s===1?'waveArm':'leftArm',s*.145,.388,.02);
+    const arm=ell(shoulder,tan,s*.015,-.057,.008,.066,.125,.064);arm.rotation.z=s*.49;
+    ell(shoulder,end,s*.024,-.137,.042,.037,.047,.029);
+    if(s===1)g.userData.waveArm=shoulder;
     ell(g,tan,s*.088,.124,.029,.086,.10,.084);
     ell(g,end,s*.099,.085,.082,.058,.059,.065);
  }

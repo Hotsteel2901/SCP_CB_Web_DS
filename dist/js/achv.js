@@ -23,7 +23,7 @@ window.SCP = window.SCP || {};
     a008:'Encounter the zombie plague.', a012:'Encounter the unfinished score.',
     a035:'Encounter the possessive mask.', a049:'Find the cure.',
     a055:'Recontain SCP-055.', a079:'Encounter the old AI.',
-    a096:'Encounter the shy man.', a106:'Encounter the old man.',
+    a096:'Encounter the shy man.', a106:'Encounter the old man.', aRecall106:'Recontain SCP-106 with the recall platform.',
     a148:'Obtain the alloy.', a205:'Encounter the shadow lamps.',
     a294:'Order a drink from the coffee machine.', a372:'Encounter the peripheral jumper.',
     a420:'Take a smoke break.', a427:'Find and equip the locket.',

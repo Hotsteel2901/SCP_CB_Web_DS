@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const cx={window:{}};vm.createContext(cx);
+for(const n of ['util','navigation','storage939'])vm.runInContext(fs.readFileSync('js/'+n+'.js','utf8'),cx);
+const plan=cx.window.SCP.storage939Plan,at=plan.at;
+const safeRoute=plan.route(0,0,4,5);
+assert.ok(safeRoute.length>6,'a closed gate never locks either lift out');
+assert.equal(plan.route(1,2,2,2,false,true).length,2);
+assert.ok(plan.route(1,2,2,2,false,false).length>2);
+assert.equal(plan.route(3,0,0,0,true),null,'939 cannot enter lift A');
+assert.equal(plan.route(3,0,4,5,true),null,'939 cannot enter lift B');
+assert.equal(plan.guardTarget(at(1,0),at(0,0),'sprint',[]),null,'lift landing does not expose player');
+assert.equal(plan.guardTarget(at(3,0),at(1,0),'crouch',[]),null,'quiet motion is not heard at running range');
+assert.equal(plan.guardTarget(at(3,0),at(1,0),'walk',[]).x,at(1,0).x);
+assert.equal(plan.guardTarget(at(3,0),at(1,0),'still',[]),null);
+assert.ok(plan.guardTarget(at(1,0),{...at(1,0),x:at(1,0).x+1.4},'still',[]));
+assert.equal(plan.guardTarget(at(1,0),{...at(1,0),x:at(1,0).x+1.4},'still',[cx.window.SCP.aabb(at(1,0).x+.7,at(1,0).z,.1,1)]),null,'wall blocks an otherwise close-range trigger');

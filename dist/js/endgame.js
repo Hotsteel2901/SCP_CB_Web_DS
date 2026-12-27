@@ -339,6 +339,13 @@ window.SCP = window.SCP || {};
   };
 
   /* ======================================================= 监控室 / 电子中心 */
+  G.readCheckpointMonitor=function(){
+    G.termMode='dialogue';termOpen('监控室 · 检查点状态','本控制室管辖轻收容区检查点，不负责全站供电。');
+    termLine(G.lockdownLifted?'轻区 → 重区：封锁解除，仍需持卡通行。':'轻区 → 重区：封锁中。拉下背墙的检查点开关。',G.lockdownLifted?'ok':'err');
+    termLine('重区 → 入口区：'+(G.sealed008?'008 容器已关闭。':'须在 008 收容间关闭容器。'));
+    termLine('维护通道本班接入码：4471。','dim');
+    termChoice('关闭',termClose);
+  };
   G.useSurveillance = function () {
     if(G.layout.version===6){
       if(!G.lockdownLifted){G.lockdownLifted=true;A.beepOk();G.subtitle('区域管制：轻收容区检查点已允许刷卡通行。');}
@@ -448,32 +455,26 @@ window.SCP = window.SCP || {};
   };
 
   /* ======================================================= SCP-895 监控 */
-  G.watchCoffinFeed = function () {
-    if (G.worn.scp714 || G.worn.scp148) {
-      G.msg('玉石戒指让画面变得模糊而无害。', '#7fbf6a');
-      G.achv('a895');
-      return;
+  G.watchCoffinFeed=function(){
+    if(!S.roomSafety.watchesFeed(G,G.world.rooms.coffin)){
+      G.msg('从正面看向监控屏才能看清画面。');return;
     }
     G.achv('a895');
-    A.sting372();
-    $('flash').style.opacity = '1';
-    setTimeout(function () {
-      $('flash').style.opacity = '0';
-      G.DEATHS_EXT = G.DEATHS_EXT || {};
-      G.DEATHS_EXT.d895 = {
-        title: '你死了', body: '事件记录 #895-CAM\n\nD-9341 在 SCP-895 收容间的监控画面前停留了 4 秒。\n\n' +
-          '现场没有发现外伤。尸体的表情保持着观看屏幕时的样子。'
-      };
-      G.die('d895');
-    }, 900);
+    G.msg(G.worn.scp714||G.worn.scp148?'屏幕上的干扰被防护隔绝。':'信号异常。你可以移开视线。');
+  };
+  G.touchSkull1123=function(){
+    G.achv('a1123');G.blurTime=Math.max(G.blurTime||0,2.6);
+    A.rumble(.6,.12);G.subtitle('灯灭了一瞬。有人报了一个不属于你的名字。');
   };
 
   /* ======================================================= SCP-106 召回 */
   // UpdateEvents.bb room106: transmission runs the sequence; magnets must be down
-  // at 2500/70 s and raised at 3200/70 s. No staged human/voice assets here.
+  // at 2500/70 s and raised at 3200/70 s. Art and sound cues are built locally.
   G.open106Panel=function(){
     G.termMode='dialogue';termOpen('RP-106-N · 收容控制台','本面板暂停游戏。关闭后时间继续。');
     termLine('传输：'+(G.audio106?'在线':'断开')+'　磁悬浮：'+(G.magnets106?'升起':'降下'));
+    if (G.recallBait) termLine((G.recallWindow>0?'磁力确认倒计时：':'诱导监测倒计时：')+
+      Math.ceil(G.recallWindow||G.recallTimer||0)+' 秒'+(!G.audio106?'（传输已暂停）':''));
     termLine(G.contained106?'状态：已收容。':G.recallWindow>0?'实体已到达。现在升起磁悬浮并等候确认。':G.recallBait?'诱导进行中。保持传输在线及平台降下。':'程序：降下平台 → 开启传输 → 启动诱导 → 等待检测 → 升起平台。','sys');
     const act=(t,fn)=>termChoice(t,()=>{fn();termClose();});
     if(!G.contained106){
@@ -489,20 +490,36 @@ window.SCP = window.SCP || {};
     if(G.layout.version===6&&!G.audio106)return G.msg('声音传输未接通。','#c9a13b');
     G.recallBait=true;G.recallTimer=G.layout.version===6?2500/70:9;G.recallWindow=0;
     A.sample('circuit',.32);
+    const r=G.world.rooms.chamber106;
+    if(r) { A.sample('static',.32,r.cx,r.cz); G.subtitle('（传输扬声器响了一声，诱导舱开始运行）'); }
     G.msg('RP-106-N：诱导信号已接通，等待平台指示灯。','#c9a13b');
   };
   G.recall106=function(){
     const N=G.npcs;
     if(G.contained106) return G.msg('SCP-106 已经被收容。');
     if(!G.recallBait) return G.msg('先接通 RP-106-N 诱导信号。','#c9a13b');
-    if(!(G.recallWindow>0)) return G.msg('平台未检测到 SCP-106。等待绿色指示。','#c9a13b');
+    if(!(G.recallWindow>0)) return G.msg('平台未检测到 SCP-106。等待黄色指示。','#c9a13b');
     G.recallBait=false;G.recallWindow=0;G.contained106=true;
     N.p106.disabled=true;N.reset106(Infinity);
     A.sample('bulkhead',.5);
     G.announce('Recall complete. Containment stable.','召回完成。SCP-106 收容状态稳定。');
-    G.achv('aPD');
+    G.achv('aRecall106');
   };
+  function paintRecallCorrosion(r){
+    const spot=r.toWorld(0,-1.4);
+    G.world.addDecal(G.TEX.corrosion,spot.x,spot.z,1.7);
+  }
   G.updateRecall=function(dt){
+    const rig=G.world.recallRig;
+    if(rig){
+      const inFacility=G.area==='facility';
+      rig.platform.visible=inFacility;
+      const target=G.magnets106 ? .63 : .23;
+      rig.platform.position.y+=(target-rig.platform.position.y)*Math.min(1,dt*3.5);
+      rig.lure.visible=!G.contained106 && !(G.recallWindow>0);
+      rig.lure.rotation.z=G.recallBait&&G.audio106?Math.sin(G.time*3.7)*.034:0;
+      rig.status.color.setHex(G.contained106?0x52da79:G.recallWindow>0?0xe8bc45:G.recallBait?0xb65c3e:G.audio106?0x86bddc:0x585b50);
+    }
     if(!G.recallBait || G.contained106) return;
     const strict=G.layout.version===6;
     if(strict&&!G.audio106)return;
@@ -523,8 +540,11 @@ window.SCP = window.SCP || {};
       if(strict&&G.magnets106){fail();return;}
       const N=G.npcs,p=N.p106,r=G.world.rooms.chamber106;
       N.removePuddle106();
-      const spot=r.toWorld(0,-1.4);p.x=spot.x;p.z=spot.z;p.y=.1;p.state='recall';p.mesh.visible=true;p.mesh.position.set(p.x,p.y,p.z);
+      const spot=r.toWorld(0,-1.4);p.x=spot.x;p.z=spot.z;p.y=.25;
+      p.mesh.rotation.y=Math.atan2(r.toWorld(0,1).x-spot.x,r.toWorld(0,1).z-spot.z);
+      p.state='recall';p.mesh.visible=true;p.mesh.position.set(p.x,p.y,p.z);
       G.recallWindow=strict?700/70:19;
+      paintRecallCorrosion(r);
       A.sample('breach',.45,p.x,p.z);G.subtitle('收容平台检测到实体。现在锁定。');
     }
   };
@@ -596,6 +616,8 @@ window.SCP = window.SCP || {};
   G.enter1499 = function () {
     const A_ = G.world.extraAreas && G.world.extraAreas.odim;
     if (!A_) return;
+    const oldMan=G.npcs.p106;
+    if (['rising','chase','sinking','pipes'].includes(oldMan.state)) G.npcs.reset106(G.rng.range(190,320));
     G.odimReturn={x:G.player.x,z:G.player.z,yaw:G.player.yaw,pitch:G.player.pitch};
     G.area = 'odim';
     if (G.setFog) G.setFog('odim');
@@ -806,6 +828,8 @@ window.SCP = window.SCP || {};
 
   /* ======================================================= 每帧追加逻辑 */
   G.updateEndgame = function (dt) {
+    G.world.syncCheckpointLever?.();
+    S.roomSafety.updateFeed(G,dt);
     G.updateRecall(dt);
     if (G.holeCool > 0) G.holeCool -= dt;
     updateMTF(dt);
@@ -1033,11 +1057,7 @@ window.SCP = window.SCP || {};
         if (g.spawnStalker) g.spawnStalker();
         return true;
       case 'scp1123':
-        $('flash').style.opacity = '1';
-        setTimeout(function () { $('flash').style.opacity = '0'; }, 800);
-        g.damage(20, 'd1123');
-        g.subtitle('记忆灌进来：雪、铁丝网、还有人数的报数声。');
-        g.achv('a1123');
+        g.touchSkull1123();
         return true;
       case 'syringe':
         g.hp = Math.min(100, g.hp + 30);

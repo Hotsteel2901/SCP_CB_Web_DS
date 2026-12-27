@@ -1,5 +1,9 @@
-"""Chromium test. Use CHROME=/path/to/chromium and SCP_URL base URL."""
-import json, os, pathlib, sys, time
+"""Chromium regression: real menu, keys and touch; fixture setup for saves and endings.
+
+Use CHROME=/path/to/chromium and SCP_URL base URL. This is not a fresh
+campaign walkthrough or a physical-phone run.
+"""
+import json, os, pathlib
 from playwright.sync_api import sync_playwright
 root=pathlib.Path(os.getenv('SCP_QA','qa-output'));root.mkdir(parents=True,exist_ok=True)
 url=os.getenv('SCP_URL','http://127.0.0.1:8697')
@@ -19,11 +23,16 @@ with sync_playwright() as pw:
         page.screenshot(path=str(root/name),timeout=60000)
     p.on('console',lambda m: print('BROWSER',m.type,m.text,flush=True) if m.type=='error' else None)
     p.goto(url+'/?seed=R4-CHECK')
-    p.locator('#qualityInput').select_option('low')
+    p.locator('#openOptions').click()
+    p.locator('#qualityInput').select_option('minimal')
     p.locator('#reduceFlash').check()
+    p.locator('#menuBack').click()
     p.wait_for_timeout(520)
     shot(p,'00-title.png',False)
-    p.locator('#startBtn').click(force=True)
+    p.locator('#openSession').click()
+    p.locator('#diffInput').select_option('safe')
+    p.locator('#seedInput').fill('R4-CHECK')
+    p.locator('#newRun').click()
     p.wait_for_function("SCP.game.state==='play'",timeout=70000,polling=100)
     check('actual button starts WebGL + audio + desktop pointer lock',p.evaluate("SCP.game.pointerLocked && SCP.audio.ctx.state==='running' && SCP.game.area==='intake'"))
     shot(p,'01-intake.png',True)
@@ -61,7 +70,7 @@ with sync_playwright() as pw:
     snap=p.evaluate("localStorage.getItem(SCP.checkpoint.key)")
     assert json.loads(snap)['s914']['pending']=='keycard3'
     p.reload()
-    p.locator('#loadBtn').click(force=True)
+    p.locator('#loadBtn').click()
     p.wait_for_function("SCP.game.state==='play'&&SCP.game.breach",timeout=45000,polling=100)
     check('reload restores spent pickups, card, lives, exploration, puzzle and an in-flight 914 job',p.evaluate("""()=>{
       const g=SCP.game;return g.inv.maxKeyLevel()===5&&g.hp===78&&g.layout.get(4,1).visited&&
@@ -82,7 +91,7 @@ with sync_playwright() as pw:
     for i,branch in enumerate(['A1','A2','B2','B3']):
         if i:
             p.evaluate("raw=>localStorage.setItem(SCP.checkpoint.key,raw)",saved)
-            p.reload();p.locator('#loadBtn').click(force=True)
+            p.reload();p.locator('#loadBtn').click()
             p.wait_for_function("SCP.game.state==='play'&&SCP.game.gateUnlocked",timeout=45000,polling=100)
         if branch.startswith('A'):
             p.evaluate("id=>{const g=SCP.game;g.contained106=id==='A2';if(SCP.progress.exitReason(g))throw Error(SCP.progress.exitReason(g));g.gateA();if(g.state!=='elevator')throw Error('gateA:'+g.state);}",branch)
@@ -106,7 +115,13 @@ with sync_playwright() as pw:
     m.add_init_script("window.__qaRAF=window.requestAnimationFrame; window.requestAnimationFrame=()=>0;")
     m.on('pageerror',lambda e:errors.append(str(e)))
     m.goto(url+'/?seed=MOBILE-CASE&diff=euclid')
-    m.locator('#startBtn').tap(force=True)
+    m.locator('#openOptions').tap()
+    m.locator('#qualityInput').select_option('minimal')
+    m.locator('#menuBack').tap()
+    m.locator('#openSession').tap()
+    m.locator('#seedInput').fill('MOBILE-CASE')
+    m.locator('#diffInput').select_option('euclid')
+    m.locator('#newRun').tap()
     m.wait_for_function("SCP.game.state==='play'",timeout=45000,polling=100)
     check('mobile sees touch UI with no pointer lock, seed and Euclid',m.evaluate("""()=>SCP.fx.isTouch&&SCP.game.difficulty==='euclid'&&SCP.game.seed==='MOBILE-CASE'&&!!document.getElementById('touchUI')&&!SCP.game.pointerLocked"""))
     shot(m,'06-touch-390x844.png')

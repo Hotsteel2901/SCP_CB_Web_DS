@@ -1,13 +1,15 @@
 """Supplemental encounter, controls and bounded rendering test on the actual game page."""
 import json, os, pathlib
 from playwright.sync_api import sync_playwright
+from r6_compare import serve
 root=pathlib.Path(os.getenv('SCP_QA','qa-output'));root.mkdir(parents=True,exist_ok=True)
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.environ['CHROME'],args=['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
  p=b.new_page(viewport={'width':880,'height':540})
+ errors=[]; p.on('pageerror', lambda e: (errors.append(str(e)), print('BROWSER ERROR:',e,flush=True)))
  p.add_init_script("window.requestAnimationFrame=()=>0;")
- p.goto(os.environ['SCP_URL']+'/?seed=MECH-096&diff=euclid')
- p.locator('#qualityInput').select_option('low')
+ p.goto((os.getenv('SCP_URL') or serve(pathlib.Path(__file__).resolve().parent.parent))+'/?seed=MECH-096&diff=euclid')
+ p.locator('#qualityInput').select_option('minimal')
  p.locator('#startBtn').click(force=True);p.wait_for_function("SCP.game.state==='play'",timeout=75000,polling=125)
  checks=p.evaluate("""()=>{
     const g=SCP.game,C=SCP,R={};
@@ -24,16 +26,18 @@ with sync_playwright() as pw:
     R['173 occluded by closed door']=!g.canSee173()&&!g.canSeePoint(n.x,n.z);
     g.setDoor(door,true,true);for(let i=0;i<16;i++)g._tick(.1);
     R['door aperture restores line of sight']=g.canSeePoint(n.x,n.z);
-    const e=g.npcs.extra.p939[0],room=g.world.rooms.storage939;
-    e.x=room.cx;e.z=room.cz;e.state='patrol';e.target=null;
-    g.player.x=e.x+.1;g.player.z=e.z+2.75;g.playerMotion='walk';
-    e.update(.1);
+    const e=g.npcs.extra.p939[0], plan=SCP.storage939Plan;
+    const nest=plan.at(3,0),target=plan.at(1,0);
+    Object.assign(e,nest,{state:'patrol',target:null});Object.assign(g.player,target);
+    g.playerMotion='walk';e.update(.1);
+    R['939 never follows player on the surface']=!e.mesh.visible&&e.state==='patrol';
+    g.area='storage939';e.update(.1);
     R['939 hears walking through connected geometry']=e.state==='chase';
-    g.player.x=room.cx+.1;g.player.z=room.cz+3.35;
     g.playerMotion='still';e.update(.1);
     R['939 stops tracking live coordinates when still']=e.state==='investigate'||e.state==='patrol';
     e.lastHeardTTL=.05;g.playerMotion='still';e.update(.2);
     R['939 falls back after sound memory expires']=e.state==='patrol';
+    g.area='facility';e.update(.01);
     g.npcs.p106.disabled=false;g.notarget=true;
     const rc=g.world.rooms.chamber106;g.player.x=rc.cx+2.55;g.player.z=rc.cz+2.6;
     g.placeFemur();R['106 refuses inactive sound transmission']=!g.recallBait;
@@ -64,5 +68,6 @@ with sync_playwright() as pw:
  p.screenshot(path=str(root/'07-1499.png'),timeout=75000)
  rendered=p.evaluate("""()=>{const g=SCP.game;return {calls:g.renderer.info.render.calls,triangles:g.renderer.info.render.triangles,lights:g.scene.children.filter(x=>x.isLight).length,fixtures:g.world.lights.length};}""")
  print(json.dumps({'mechanics':checks,'render_one_frame':rendered},ensure_ascii=False,indent=2),flush=True)
+ assert not errors, errors
  assert all(checks.values()),[k for k,v in checks.items() if not v]
  b.close()

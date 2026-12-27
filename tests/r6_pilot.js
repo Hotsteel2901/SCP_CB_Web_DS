@@ -11,18 +11,19 @@ function reset(){for(const k of [...held])key(k,false);}
 function step(dt=.04){const x=P.x,z=P.z;g._tick(dt);const d=Math.hypot(P.x-x,P.z-z);if(d<2)travelled+=d;if(g.npcs.p096.state!==shyState){shyState=g.npcs.p096.state;log('096 '+shyState+' pitch '+P.pitch.toFixed(2)+' range '+Math.hypot(P.x-g.npcs.p096.x,P.z-g.npcs.p096.z).toFixed(2));}if(g.dead)throw Error('dead '+document.querySelector('#deathBody').textContent.slice(0,75)+' '+JSON.stringify(now())+' 173='+g.npcs.p173.x+','+g.npcs.p173.z+' last='+notes.at(-1)?.step);}
 function wait(t){reset();while(t>1e-6){step(Math.min(.04,t));t-=.04;}}
 function aim(x,z,watch=false){const shy=g.npcs.p096;const pitch=!watch&&g.area==='facility'&&Math.hypot(P.x-shy.x,P.z-shy.z)<25?1.44:0;const desired=Math.atan2(P.x-x,P.z-z),d=Math.atan2(Math.sin(P.yaw-desired),Math.cos(P.yaw-desired));dispatchEvent(new MouseEvent('mousemove',{movementX:Math.round(d/g.sens),movementY:Math.round((P.pitch-pitch)/g.sens),bubbles:true}));step(.001);}
+function statueVisible(n){return g.canSeeStatueBody?.(n.x,n.z)??g.canSeePoint(n.x,n.z);}
 function move(x,z,dt=.035){
  const n0=g.npcs.p173;
  // A player can blink deliberately while the statue is distant or physically screened.
  if(g.area==='facility'&&g.breach&&!g.blinking&&g.blink<.69&&
-   (Math.hypot(n0.x-P.x,n0.z-P.z)>13||(Math.hypot(n0.x-P.x,n0.z-P.z)>5&&!g.canSeePoint(n0.x,n0.z))))press('Space');
+   (Math.hypot(n0.x-P.x,n0.z-P.z)>15||(Math.hypot(n0.x-P.x,n0.z-P.z)>5&&!statueVisible(n0))))press('Space');
  const f=g.npcs.p106;const sprint=g.area==='facility'&&['rising','chase'].includes(f.state)&&Math.hypot(P.x-f.x,P.z-f.z)<13;
  if(held.has('ShiftLeft')!==sprint)key('ShiftLeft',sprint);
  const T=w.tesla;
  if(g.area==='facility'&&T&&Math.abs(P.x-T.x)<1.8&&Math.abs(P.z-T.z)>1.23&&Math.abs(P.z-T.z)<2.35&&T.state==='charge'){
    reset();wait(Math.max(.02,T.t)+.45);
  }
- const n=g.npcs.p173;let watch=g.area==='facility'&&(g.breach||g.time>24)&&Math.hypot(n.x-P.x,n.z-P.z)<10&&g.canSeePoint(n.x,n.z);
+ const n=g.npcs.p173;let watch=g.area==='facility'&&(g.breach||g.time>24)&&n.active&&Math.hypot(n.x-P.x,n.z-P.z)<15&&statueVisible(n);
  if(watch){aim(n.x,n.z,true);let a=Math.atan2(x-P.x,-(z-P.z))+P.yaw;
   const want=new Set();if(Math.cos(a)>.40)want.add('KeyW');if(Math.cos(a)<-.40)want.add('KeyS');if(Math.sin(a)>.40)want.add('KeyD');if(Math.sin(a)<-.40)want.add('KeyA');
   for(const k of ['KeyW','KeyS','KeyA','KeyD'])if(held.has(k)!==want.has(k))key(k,want.has(k));
@@ -51,7 +52,7 @@ function local(x,z,rad=1.3,face=false,q=.32){
  if(found<0)throw Error('local route blocked: '+JSON.stringify({sx,sz,x,z,rad,room:roomOf(sx,sz)?.special}));
  const path=[];for(let i=found;i>0;i=nodes[i][2])path.unshift([sx+nodes[i][0]*q,sz+nodes[i][1]*q]);
  // Walk successive waypoints; no jumps, collision bypass, or position writes.
- for(const [tx,tz] of path){let t=0;while(Math.hypot(P.x-tx,P.z-tz)>.15&&t++<36)move(tx,tz,.029);if(t>=36)throw Error('walk blocked '+JSON.stringify({target:[tx,tz],player:[P.x,P.z],transition:g.transition,area:g.area,n106:[g.npcs.p106.state,g.npcs.p106.x,g.npcs.p106.z],tesla:w.tesla?.state,doors:g.layout.doors.filter(d=>Math.hypot(d.x-P.x,d.z-P.z)<4).map(d=>[d.id,d.open,d.amount])}));}
+ for(const [tx,tz] of path){let t=0;while(Math.hypot(P.x-tx,P.z-tz)>.15&&t++<46)move(tx,tz,.018);if(t>=46)throw Error('walk blocked '+JSON.stringify({target:[tx,tz],player:[P.x,P.z],transition:g.transition,area:g.area,n106:[g.npcs.p106.state,g.npcs.p106.x,g.npcs.p106.z],tesla:w.tesla?.state,doors:g.layout.doors.filter(d=>Math.hypot(d.x-P.x,d.z-P.z)<4).map(d=>[d.id,d.open,d.amount])}));}
  reset();
 }
 function room(name){
@@ -67,7 +68,10 @@ function room(name){
   // Wait out an actual Tesla discharge from outside the active lane.
   if(w.tesla&&Math.abs(bx-w.tesla.x)<2&&Math.abs(bz-w.tesla.z)<4&&w.tesla.state!=='cool')wait(1.4);
   local(bx+(nx-cx)/8*1.02,bz+(nz-cz)/8*1.02,.30);
-  if(d&&d.open&&a.special?.type==='chamber173'){use(d.x,d.z);aim(g.npcs.p173.x,g.npcs.p173.z,true);wait(.48);}
+  const n=g.npcs.p173;
+  if(d&&d.open&&!d.broken&&(a.special?.type==='chamber173'||(n.active&&Math.hypot(n.x-P.x,n.z-P.z)<17&&roomOf(n.x,n.z)!==b))){
+   use(d.x,d.z);if(n.active&&Math.hypot(n.x-P.x,n.z-P.z)<15&&statueVisible(n))aim(n.x,n.z,true);
+  }
  }
  log('reached '+name);
 }

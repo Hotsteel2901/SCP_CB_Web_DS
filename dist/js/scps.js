@@ -61,7 +61,7 @@ window.SCP = window.SCP || {};
       const dx = x - G.player.x, dz = z - G.player.z;
       const d = Math.hypot(dx, dz);
       if (d > 26) return false;
-      if (!G.canSeePoint(x,z)) return false;
+      if (!G.canSeePoint(x,z,y||1.0)) return false;
       G.camera.updateMatrixWorld();
       const v = new THREE.Vector3(x, y || 1.0, z).project(G.camera);
       return v.z >= -1 && v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1;
@@ -150,7 +150,9 @@ window.SCP = window.SCP || {};
 
     /* ---------------------------------------------------- SCP-939 */
     EXTRA.p939 = [];
-    if (W.spawn.p939) {
+    if (W.storage939) {
+      EXTRA.p939 = S.spawnStorage939(G, T);
+    } else if (W.spawn.p939) {
       for (const sp of W.spawn.p939) {
         const m = build939(T);
         const e = {
@@ -222,6 +224,7 @@ window.SCP = window.SCP || {};
           if(w)stepToward(e,w.x,w.z,e.speed*(e.hunt?1.8:.85),dt,.32);
           face(m, e.x, e.z, G.player.x, G.player.z);
           e.atk -= dt;
+          if(m.visible&&d<8&&seenByPlayer(e.x,e.z,1.15))G.achv('a966');
           if (e.hunt && d < 1.0 && G.canSeePoint(e.x,e.z) && !G.god && e.atk <= 0) {
             e.atk = 1.2;
             G.damage(G.worn.scp148 ? 3 : 9, 'd966');
@@ -242,7 +245,10 @@ window.SCP = window.SCP || {};
       EXTRA.p372 = e;
       e.update = function (dt) {
         if (game.state !== 'play' || game.area !== 'facility') { m.visible = false; return; }
-        if (dist2(G.player.x, G.player.z, sp.x, sp.z) > 30 && !m.visible) { e.cool = Math.max(e.cool, 8); return; }
+        if(!e.active){
+          if(!S.roomSafety.inRoom(G,W.rooms.roompj)||dist2(G.player.x,G.player.z,sp.x,sp.z)>=2.5)return;
+          e.active=true;e.cool=1.35;A.sting372();G.subtitle('头顶的风管里传来一阵窸窣声。');
+        }
         e.cool -= dt;
         if (e.show > 0) {
           e.show -= dt;
@@ -253,7 +259,7 @@ window.SCP = window.SCP || {};
           const ang = G.player.yaw + side * rng.range(1.5, 2.2);
           const px = G.player.x - Math.sin(ang) * rng.range(5, 9);
           const pz = G.player.z - Math.cos(ang) * rng.range(5, 9);
-          if (W.isWalkable(px, pz, 0.4)) {
+          if (W.isWalkable(px, pz, 0.4)&&G.canSeePoint(px,pz,.8)) {
             e.x = px; e.z = pz;
             e.show = rng.range(0.6, 1.3);
             m.visible = true;
@@ -279,9 +285,10 @@ window.SCP = window.SCP || {};
         const d = dist2(e.x, e.z, G.player.x, G.player.z);
         if(G.released035){
           const home=W.rooms.room035;
-          const moved=stepToward(e,home.cx,home.cz+2.7,1.4,dt,.34);walkAnim(e,e.t,moved>.003?.25:0);
-          if(Math.hypot(e.x-home.cx,e.z-home.cz-2.7)<.6){m.visible=false;return;}
-        }else if(d<9&&G.canSeePoint(e.x,e.z)){
+          const exit=home.toWorld(0,2.7);
+          const moved=stepToward(e,exit.x,exit.z,1.4,dt,.34);walkAnim(e,e.t,moved>.003?.25:0);
+          if(Math.hypot(e.x-exit.x,e.z-exit.z)<.6){m.visible=false;return;}
+        }else if(d<9&&S.roomSafety.inRoom(G,W.rooms.room035)&&G.canSeePoint(e.x,e.z)){
           e.laugh-=dt;if(e.laugh<=0){e.laugh=18;G.subtitle('隔离间内的宿主：“把门打开，我可以告诉你该去哪里。”');}
           face(m,e.x,e.z,G.player.x,G.player.z);G.achv('a035');
         }
@@ -289,70 +296,101 @@ window.SCP = window.SCP || {};
       };
     }
 
-    /* ---------------------------------------------------- SCP-1048 / 1048-A */
-    const bear = { mesh: buildBear(T, false), t: 0, cool: 12, on: false };
-    bear.mesh.visible = false;
-    game.scene.add(bear.mesh);
-    EXTRA.bear = bear;
-    game.achv1048 = function () { game.achv('a1048'); };
-    EXTRA.bear.update = function (dt) {
-      if (game.state !== 'play' || game.area !== 'facility' || !G.breach) { bear.mesh.visible = false; return; }
-      bear.t += dt;
-      if (G.time < 100) return;
-      if (bear.cool > 0) { bear.cool -= dt; return; }
-      bear.cool = rng.range(45, 95);
-      const p = spot(G.player.x, G.player.z, 4, 8);
-      if (!p) return;
-      bear.mesh.position.set(p.x, 0, p.z);
-      bear.mesh.visible = true;
-      bear.on = true;
-      bear.x = p.x; bear.z = p.z;
-      bear.life = 30;
-      A.quack();
-    };
-    EXTRA.bear.check = function (dt) {
-      if (!bear.on) return;
-      bear.life -= dt;
-      if (bear.life <= 0) { bear.on = false; bear.mesh.visible = false; return; }
-      const m = bear.mesh;
-      m.rotation.y = Math.atan2(G.player.x - m.position.x, G.player.z - m.position.z);
-      if (dist2(m.position.x, m.position.z, G.player.x, G.player.z) < 3.2 && !seenByPlayer(m.position.x, m.position.z, 0.7)) {
-        bear.on = false;
-        m.visible = false;
-        game.achv('a1048');
+    /* 1.3.11 UpdateEvents.bb: checkpoint bear and straight-hall 1048-A. */
+    const tr=(zh,en)=>S.i18n.t(zh,en);
+    const bear={mesh:buildBear(T,false),state:'waiting',on:false,t:0};
+    const checkCells=[...L.cells.values()].filter(c=>c.special?.type==='checkpoint');
+    sceneAdd(bear);
+    EXTRA.bear=bear;
+    function sceneAdd(e){e.mesh.visible=false;game.scene.add(e.mesh);}
+    function activeFacility(){return G.state==='play'&&G.area==='facility'&&G.breach&&!G.dead;}
+    function angleTo(px,pz,tx,tz){return Math.atan2(px-tx,pz-tz);}
+    function angleDelta(to,from){return Math.atan2(Math.sin(to-from),Math.cos(to-from));}
+    bear.update=function(dt){
+      if(!activeFacility()||bear.state==='gone'){bear.on=false;bear.mesh.visible=false;return;}
+      const here=cellOf(G.player.x,G.player.z);
+      if(bear.state==='waiting'){
+        // R6 saves can contain the old randomly positioned bear. Discard that placement.
+        bear.on=false;bear.mesh.visible=false;
+        if(!checkCells.includes(here))return;
+        // One encounter in this adaptation so the new layout always offers it.
+        // Use the side of the checkpoint interior, not a doorway/adjacent room.
+        const cx=S.worldX(here.c),cz=S.worldZ(here.r);
+        const positions=[[1.45,0],[-1.45,0],[0,1.45],[0,-1.45]];
+        const p=positions.find(([x,z])=>W.isWalkable(cx+x,cz+z,.32));
+        if(!p)return;
+        [bear.x,bear.z]=[cx+p[0],cz+p[1]];
+        bear.state='greeting';bear.t=0;
       }
-      if (dist2(m.position.x, m.position.z, G.player.x, G.player.z) > 26) { bear.on = false; m.visible = false; }
+      const belongs=here===cellOf(bear.x,bear.z);
+      bear.on=belongs;bear.mesh.visible=belongs;
+      if(!belongs)return;
+      bear.mesh.position.set(bear.x,0,bear.z);
+      bear.mesh.rotation.y=Math.atan2(G.player.x-bear.x,G.player.z-bear.z);
+      const yaw=Math.abs(angleDelta(angleTo(G.player.x,G.player.z,bear.x,bear.z),G.player.yaw));
+      if(bear.state==='greeting'){
+        if(yaw<40*Math.PI/180&&seenByPlayer(bear.x,bear.z,.48))bear.state='wave';
+      }
+      if(bear.state==='wave'){
+        bear.t+=dt;
+        const arm=bear.mesh.userData.waveArm;
+        if(arm)arm.rotation.z=(1.05+.43*Math.sin(bear.t*13))*Math.max(0,Math.min(1,bear.t*9,(.75-bear.t)*7));
+        if(bear.t>.7&&yaw>Math.PI/2&&!G.blinking){
+          bear.state='gone';bear.on=false;bear.mesh.visible=false;G.achv('a1048');
+        }
+      }
     };
 
-    /* 1048-A：长满耳朵的熊，靠得太近会被尖叫杀死 */
-    const bearA={mesh:buildBear(T,true),placed:false,state:'idle',t:0};
-    const bearRoom=S.makeRng(L.seed+':1048-a').pick([...L.cells.values()].filter(c=>c.zone==='LCZ'&&!c.special&&!c.sideType&&!c.hallType&&
-      Object.values(c.open).filter(Boolean).length===2&&((c.open.n&&c.open.s)||(c.open.e&&c.open.w))));
-    bearA.mesh.visible=false;game.scene.add(bearA.mesh);EXTRA.bearA=bearA;
+    const bearA={mesh:buildBear(T,true),placed:false,state:'idle',t:0,cool:0};
+    const hallRooms=[...L.cells.values()].filter(c=>c.zone==='LCZ'&&!c.special&&!c.sideType&&!c.hallType&&
+      Object.values(c.open).filter(Boolean).length===2&&((c.open.n&&c.open.s)||(c.open.e&&c.open.w))&&
+      W.isWalkable(S.worldX(c.c),S.worldZ(c.r),.4));
+    const bearRng=S.makeRng(L.seed+':1048-a');
+    sceneAdd(bearA);EXTRA.bearA=bearA;
     bearA.update=function(dt){
-      if(game.state!=='play'||game.area!=='facility'||G.notarget||!G.breach||bearA.state==='gone'){bearA.mesh.visible=false;return;}
-      if(!bearA.placed){
-        if(!bearRoom||!G.blinking||cellOf(G.player.x,G.player.z)===bearRoom)return;
-        const x=S.worldX(bearRoom.c),z=S.worldZ(bearRoom.r);if(Math.hypot(x-G.player.x,z-G.player.z)>=16)return;
-        bearA.x=x;bearA.z=z;bearA.placed=true;
+      if(bearA.state==='growth'){
+        bearA.mesh.visible=activeFacility();
+        if(G.state!=='play'||G.dead||G.notarget)return;
+        bearA.t+=dt;
+        if(bearA.t-dt<250/70&&bearA.t>=250/70)G.msg(tr('耳朵在你的皮肤上生长。','Ears are growing all over your body.'),'#c33');
+        if(bearA.t-dt<600/70&&bearA.t>=600/70)G.msg(tr('你快喘不过气了。','It is becoming difficult to breathe.'),'#c33');
+        if(bearA.t>=15&&!G.god){bearA.state='gone';bearA.mesh.visible=false;G.die('d1048');}
+        return;
       }
-      bearA.mesh.position.set(bearA.x,0,bearA.z);bearA.mesh.visible=true;
-      const d=dist2(bearA.x,bearA.z,G.player.x,G.player.z),same=cellOf(bearA.x,bearA.z)===cellOf(G.player.x,G.player.z);
+      if(!activeFacility()||G.notarget||bearA.state==='gone'){bearA.mesh.visible=false;return;}
+      const here=cellOf(G.player.x,G.player.z);
+      if(!bearA.placed){
+        bearA.cool=Math.max(0,bearA.cool-dt);
+        if(!G.blinking||bearA.cool>0)return;
+        const candidates=hallRooms.filter(c=>c!==here&&c!==cellOf(bearA.x,bearA.z)&&
+          dist2(S.worldX(c.c),S.worldZ(c.r),G.player.x,G.player.z)<16);
+        if(!candidates.length)return;
+        const hall=bearRng.pick(candidates);
+        bearA.x=S.worldX(hall.c);bearA.z=S.worldZ(hall.r);bearA.placed=true;bearA.t=0;bearA.cool=0;
+      }
+      const d=dist2(bearA.x,bearA.z,G.player.x,G.player.z),same=cellOf(bearA.x,bearA.z)===here;
+      bearA.mesh.position.set(bearA.x,0,bearA.z);
+      bearA.mesh.visible=true;
       bearA.mesh.rotation.y=Math.atan2(G.player.x-bearA.x,G.player.z-bearA.z);
       bearA.t+=dt;
       if(bearA.state==='idle'){
-        if(d<9&&!bearA.warned){bearA.warned=true;A.whisper939();G.subtitle('走廊里有什么在窸窣作响。');}
-        if(d<2.5&&same&&G.canSeePoint(bearA.x,bearA.z)){
-          // At 70 animation frames/s, start somewhere in idle frames 2..395.
-          const idle=2+(bearA.t*70)%393;bearA.seenT=(400-idle)/70;
-          bearA.state='windup';bearA.t=0;G.msg('小熊抬起了头。','#c9a13b');
+        bearA.cool=same?0:bearA.cool+dt;
+        if(bearA.cool>=25){
+          bearA.placed=false;bearA.mesh.visible=false;bearA.cool=5;return;
+        }
+        if(same&&d<2.5&&G.canSeePoint(bearA.x,bearA.z,.48)){
+          const frame=2+(bearA.t*70)%393;
+          bearA.seenT=(400-frame)/70;bearA.state='windup';bearA.t=0;
+          G.msg(tr('小熊抬起了头。','The bear raises its head.'),'#c9a13b');
         }
       }else if(bearA.state==='windup'&&bearA.t>=bearA.seenT){
-        bearA.state='shriek';bearA.t=0;A.scream1048();G.subtitle('尖啸回荡在这段走廊里。');
+        bearA.state='shriek';bearA.t=0;
+        if(same){A.scream1048();G.subtitle(tr('尖啸回荡在这段走廊里。','A shriek echoes down the hallway.'));}
       }else if(bearA.state==='shriek'&&bearA.t>=247/70){
-        bearA.state=same?'growth':'gone';bearA.t=0;if(same)G.msg('你的皮肤出现了异样。','#c33');else bearA.mesh.visible=false;
-      }else if(bearA.state==='growth'){
-        if(bearA.t>=15&&!G.god){bearA.state='gone';G.die('d1048');}
+        if(same&&!G.god){
+          bearA.state='growth';bearA.t=0;
+          G.msg(tr('有什么东西在你皮肤上生长。','Something is growing on your skin.'),'#c33');
+        }else{bearA.state='gone';bearA.mesh.visible=false;}
       }
     };
 
@@ -436,18 +474,55 @@ window.SCP = window.SCP || {};
     const flags = {};
     function inRoom(cx, cz, r) { return dist2(G.player.x, G.player.z, cx, cz) < r; }
 
+    const event012=EV.find(ev=>ev.type==='compulsion012');
+    function compulsion012(){
+      if(!event012||!activeFacility()||G.notarget||G.worn.scp714||G.worn.scp148)return null;
+      const p=G.player,ev=event012;
+      if(cellOf(p.x,p.z)!==ev.cell||!G.canSeePoint(ev.x,ev.z,1.0))return null;
+      const target=W.rooms.room012.toWorld(0,-1.15);
+      const distance=dist2(p.x,p.z,target.x,target.z);
+      const yaw=angleTo(p.x,p.z,ev.x,ev.z);
+      return {target,distance,yaw};
+    }
+    EXTRA.roomMotion=function(dt){
+      const p=G.player,pull=compulsion012();
+      let x=0,z=0,shake=0;
+      if(pull&&!G.noclip){
+        const turn=angleDelta(pull.yaw,p.yaw);
+        p.yaw+=turn*Math.min(1,dt*1.45);
+        p.pitch+=(-.24-p.pitch)*Math.min(1,dt*.7);
+        const step=Math.min(pull.distance,dt*(Math.abs(turn)<.72?2.25:.9));
+        if(pull.distance>.01){
+          x=(pull.target.x-p.x)/pull.distance*step;z=(pull.target.z-p.z)/pull.distance*step;
+        }
+      }
+      if(!G.steadyView&&bearA.state==='shriek'&&cellOf(bearA.x,bearA.z)===cellOf(p.x,p.z)){
+        const intensity=Math.min(1,bearA.t/.65,(247/70-bearA.t)/.2);
+        shake=Math.max(0,intensity)*.04*Math.sin(G.time*37);
+      }
+      return {x,z,shake};
+    };
+
     EXTRA.roomEvents = function (dt) {
       if (game.state !== 'play' || game.area !== 'facility') return;
       for (const ev of EV) {
         if (ev.type === 'testroom173') {
-          if (ev.done) continue;
-          if (inRoom(ev.cx, ev.cz, 3.4) && N.p173.active) {
-            ev.done = true;
-            A.doorBreak();
-            G.subtitle('（玻璃在一声巨响中碎裂——SCP-173 冲进了测试室）');
-            N.p173.x = ev.cx + 2.6; N.p173.z = ev.cz;
-            N.p173.path = null;
+          const room=W.rooms.testroom,wnd=W.testWindow;
+          if(ev.done){if(wnd)wnd.glass.visible=ev.phase!==2;continue;}
+          if(!S.roomSafety.inRoom(G,room)||!N.p173.active)continue;
+          const statue=N.p173,behind=room.toWorld(2.92,0),outside=room.toWorld(1.23,0);
+          if(!ev.phase){
+            if(!W.isWalkable(behind.x,behind.z,.32)||dist2(G.player.x,G.player.z,behind.x,behind.z)<1.25)continue;
+            Object.assign(statue,behind,{hasLastSeen:false,path:null});statue.mesh.position.set(statue.x,0,statue.z);
+            ev.phase=1;ev.timer=0;continue;
           }
+          if(dist2(statue.x,statue.z,behind.x,behind.z)>5){ev.done=true;continue;}
+          const d=dist2(G.player.x,G.player.z,outside.x,outside.z);
+          ev.timer=d<1?Math.max(ev.timer||0,12):(ev.timer||0)+dt;
+          if(d<=1.4||ev.timer<=12||!G.blinking||!W.isWalkable(outside.x,outside.z,.32))continue;
+          ev.done=true;ev.phase=2;wnd.glass.visible=false;
+          A.doorBreak();G.subtitle('观察窗的玻璃碎了。');
+          Object.assign(statue,outside,{hasLastSeen:false,path:null});statue.mesh.position.set(statue.x,0,statue.z);
         } else if (ev.type === 'closet173') {
           if (ev.done) continue;
           if (inRoom(ev.cx, ev.cz, 3.6) && N.p173.active) {
@@ -455,69 +530,83 @@ window.SCP = window.SCP || {};
             A.neckSnap();
             G.subtitle('（两声颈椎断裂的脆响，从你身后的房间里传来）');
             const sc = spot(ev.cx, ev.cz, 3, 4);
-            if (sc) { N.p173.x = sc.x; N.p173.z = sc.z; N.p173.path = null; }
+            if (sc) { N.p173.x = sc.x; N.p173.z = sc.z; N.p173.path = null; N.p173.hasLastSeen = false; }
           }
         } else if (ev.type === 'compulsion012') {
-          const d = dist2(G.player.x, G.player.z, ev.cx, ev.cz);
-          if (d < 5 && !G.worn.scp714 && !G.worn.scp148) {
-            G.damage(4.5 * dt, 'd012');
-            if (!flags['012']) { flags['012'] = 1; game.achv('a012'); G.subtitle('乐谱……还差一段。你的手腕在发痒。'); }
-            $('damageVg').style.opacity = '0.55';
+          const pull=compulsion012();
+          if(!pull){ev.timer=0;continue;}
+          if(!ev.done){
+            ev.done=true;G.achv('a012');A.bell();
+            G.subtitle(tr('乐谱……还差一段。向后退，离开收容室。','The score is unfinished. Back away to escape the pull.'));
           }
+          if(pull.distance<=.92){
+            const previous=ev.timer||0;ev.timer=previous+dt;
+            if(ev.timer>=2&&Math.floor(previous)<Math.floor(ev.timer))G.damage(5,'d012');
+          }else ev.timer=0;
         } else if (ev.type === 'lamps205') {
-          const d = dist2(G.player.x, G.player.z, ev.cx, ev.cz);
-          if (d < 12) {
-            game.achv('a205');
-            if (rng.chance(dt * 0.35)) {
-              A.sting372();
-              $('flash').style.opacity = '0.35';
-              setTimeout(function () { $('flash').style.opacity = '0'; }, 120);
-              G.damage(5, 'd205');
-              G.subtitle('（灯下站着一个不存在的人）');
-            }
+          const close=cellOf(G.player.x,G.player.z)===ev.cell&&inRoom(ev.x,ev.z,2)&&G.canSeePoint(ev.x,ev.z,1.4);
+          if(!close){
+            ev.timer=0;ev.count=0;
+            for(const shadow of ev.shadows)shadow.visible=false;
+            continue;
           }
+          if(!ev.done){ev.done=true;G.achv('a205');}
+          const previous=ev.timer||0;ev.timer=previous+dt;
+          if(ev.timer>=.35&&ev.count===0){
+            ev.count=1;A.sting372();
+            G.subtitle(tr('灯下多了一道影子。','A shadow has appeared beneath the lamps.'));
+          }
+          for(let i=0;i<ev.shadows.length;i++){
+            ev.shadows[i].visible=ev.timer>=.35+i*.8;
+            ev.shadows[i].rotation.z=Math.sin(G.time*1.3+i)*.16;
+          }
+          if(ev.timer>5.5&&Math.floor(previous)<Math.floor(ev.timer))G.damage(9,'d205');
         } else if (ev.type === 'skull1123') {
-          const d = dist2(G.player.x, G.player.z, ev.cx, ev.cz);
-          if (d < 4.5) {
-            game.achv('a1123');
-            if (d < 1.6 && !flags.skull) {
-              flags.skull = 1;
-              $('flash').style.opacity = '1';
-              setTimeout(function () { $('flash').style.opacity = '0'; }, 900);
-              G.damage(28, 'd1123');
-              G.subtitle('你看见了不属于你的记忆。有人在雪地里数着尸体。');
-              A.rumble(2.2, 0.25);
-            }
-          }
+          // Activated only by the skull's use target, not by a proximity sphere.
         } else if (ev.type === 'pipes106') {
-          if (ev.done) continue;
-          if (inRoom(ev.cx, ev.cz, 4) && N.p106.state === 'off' && !N.p106.disabled) {
-            ev.done = true;
-            const p = W.spawn.pipes106;
-            N.p106.x = p.x; N.p106.z = p.z; N.p106.y = 0;
-            N.p106.state = 'chase'; N.p106.t = 0; N.p106.unseen = 0;
-            N.p106.chaseLimit = 90;
-            N.p106.mesh.visible = true;
+          const n=N.p106,r=W.rooms.pipes;
+          if(ev.done||!r||G.contained106||n.disabled)continue;
+          const entry=r.toWorld(2,-1),mid=r.toWorld(0,-1),exit=r.toWorld(-2,-1);
+          if(!ev.phase){
+            const playerCell=cellOf(G.player.x,G.player.z);
+            if(playerCell!==r.cell||!['off','puddle'].includes(n.state)||G.notarget)continue;
+            N.removePuddle106();
+            ev.phase=1;ev.timer=0;
+            Object.assign(n,{x:entry.x,z:entry.z,y:0,state:'pipes',t:0,unseen:0});
             A.crack106();
-            G.subtitle('（墙壁像皮肤一样裂开，一只手臂伸了出来）');
+            G.subtitle('（管道背后响起了湿重的脚步声。）');
+          }else if(n.state!=='pipes'){
+            ev.done=true; // Recall or dimension entry displaced the scripted actor.
+            continue;
           }
-        } else if (ev.type === 'recursive') {
-          const d = dist2(G.player.x, G.player.z, ev.cx, ev.cz);
-          if (d < 4.5) {
-            game.achv('a970');
-            if (ev.armed === undefined) ev.armed = true;
-            const goingN = G.lookDir.z < -0.35;
-            if (goingN && ev.armed) {
-              ev.armed = false;
-              ev.loops = (ev.loops || 0) + 1;
-              const cell = ev.cell;
-              G.player.x = S.worldX(cell.c); G.player.z = S.worldZ(cell.r) + 5.0;
-              A.flicker();
-              G.subtitle(ev.loops < 3 ? '（走廊……又回到了起点）' : '（第三圈。也许该往回走）');
-            } else if (!goingN) {
-              ev.armed = true;
+          ev.timer+=dt;
+          const t=ev.timer*49; // UpdateEvents.bb advances room2pipes106 at 0.7 per 70 Hz.
+          if(t<50){
+            n.x=entry.x+(mid.x-entry.x)*t/50;n.z=entry.z+(mid.z-entry.z)*t/50;
+            n.mesh.rotation.y=Math.atan2(mid.x-entry.x,mid.z-entry.z);
+          }else if(t<200){
+            n.x=mid.x;n.z=mid.z;
+            const yaw=Math.atan2(exit.x-mid.x,exit.z-mid.z)+(t-50)/150*Math.PI*1.4;
+            n.mesh.rotation.y=yaw;
+            const dx=G.player.x-n.x,dz=G.player.z-n.z,d=Math.hypot(dx,dz);
+            if(d<4&&!G.notarget&&(d<.3||(Math.sin(yaw)*dx+Math.cos(yaw)*dz)/d>.18)&&G.canSeePoint(n.x,n.z,1.35)){
+              Object.assign(n,{state:'chase',t:0,chaseLimit:42,unseen:0});
+              G.achv('a106');A.crack106();
+              G.subtitle('（它在管道中转过脸，发现了你。）');
+              ev.done=true;
             }
+          }else if(t<250){
+            const f=(t-200)/50;
+            n.x=mid.x+(exit.x-mid.x)*f;n.z=mid.z+(exit.z-mid.z)*f;
+            n.mesh.rotation.y=Math.atan2(exit.x-mid.x,exit.z-mid.z);
+          }else{
+            ev.done=true;
+            N.reset106();
+            continue;
           }
+          n.mesh.visible=true;n.mesh.position.set(n.x,n.y,n.z);
+        } else if (ev.type === 'recursive') {
+          S.roomSafety.updateLoop(G,ev);
         } else if (ev.type === 'buttghost') {
           const d = dist2(G.player.x, G.player.z, ev.cx, ev.cz);
           if (d < 2.2 && !flags.butt) {
@@ -530,7 +619,7 @@ window.SCP = window.SCP || {};
             game.achv('a789');
           }
         } else if (ev.type === 'offices') {
-          if (flags.offices) continue;
+          if (L.version===6 || flags.offices) continue; // R6 awards the individual office at its own door.
           if (inRoom(ev.cx, ev.cz, 6)) {
             flags.offices = 1;
             game.achv('aHarp');
@@ -538,8 +627,7 @@ window.SCP = window.SCP || {};
           }
         }
       }
-      EXTRA.bear.check(dt);
-    };
+      };
 
     /* 鸭子 */
     if (W.spawn.duck) {
@@ -559,8 +647,12 @@ window.SCP = window.SCP || {};
       });
     }
 
+    if(W.rooms.cafeteria && L.version===6){
+      EXTRA.p066=S.create066(G, stepToward);
+    }
     /* ---------------------------------------------------- 统一更新入口 */
     N.updateExtras = function (dt) {
+      EXTRA.p066?.update(dt);
       for (const e of EXTRA.list) if (e.update) e.update(dt);
       for (const e of EXTRA.p939) e.update(dt);
       for (const e of EXTRA.p966) e.update(dt);
@@ -606,12 +698,11 @@ window.SCP = window.SCP || {};
           G.tunnelCode = true;
           G.msg('维护通道密码：4471', '#7fbf6a');
           G.subtitle('屏幕上滚动着一串数字：4471');
-          game.achv('a372');
         }
       });
     }
     const st = W.rooms && W.rooms.storage939;
-    if (st) {
+    if (st && !W.storage939) {
       const bait=st.toWorld(0,2.8);
       if(L.version===6)W.addPickup('meat',bait.x,.88,bait.z,'facility');
       else W.interact.push({...bait,y:.8,r:2,hint:()=>'[E] 捡起一块诱饵',action:()=>{

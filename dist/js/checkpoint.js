@@ -8,8 +8,8 @@ window.SCP = window.SCP || {};
   const drafts = new Map();
   let selected = 0;
   let refresh = null;
-  const nums = ['time','hp','stamina','blink','blinkCount','doorsOpened','blinkTimer','blinkWindow','recallTimer','recallWindow','noDrain','lightsOut','regent','holeCool','healOverTime','blurTime'];
-  const flags = ['audio106','magnets106','maintenancePowered','sideMaynard','sideHarp','sideConference','sideDrL','sideDrLEcho','sideArchiveHint','side714','side1025','side860','side427','generator049','feed049','baitTaken','released035','lockdownLifted','sealed008','power','remoteDoors','warheadsOn','remoteDet','contained106','recallBait','tunnelCode','gateUnlocked','blinking'];
+  const nums = ['coffinExposure','time','hp','stamina','blink','blinkCount','doorsOpened','blinkTimer','blinkWindow','recallTimer','recallWindow','noDrain','lightsOut','regent','holeCool','healOverTime','blurTime'];
+  const flags = ['storage939Gate','audio106','magnets106','maintenancePowered','sideMaynard','sideHarp','sideConference','sideDrL','sideDrLEcho','sideArchiveHint','side714','side1025','side860','side427','generator049','feed049','baitTaken','released035','lockdownLifted','sealed008','power','remoteDoors','warheadsOn','remoteDet','contained106','recallBait','tunnelCode','gateUnlocked','blinking'];
   const npcKeys = ['p173','p106','p096','p049','p939','p966','p1048','p513','p035','p0492','dclass'];
   const npcFields = ['placed','warned','seenT','hit','laugh','moan','hasLastSeen','lastSeenX','lastSeenZ','buttonTimer','naturalRise','fatigue','hunt','x','y','z','yaw','state','t','active','scripted','moving','dead','nextPuddle','puddleLife','chaseLimit','unseen','postCooldown','disabled','announced','stun','breakT','breaks','reloc','cool','sitPose','life','atk','on','seen','warn','touched','spoken','lastHeardX','lastHeardZ','lastHeardTTL'];
   const roomFields = ['type','done','count','timer','phase','loops','armed'];
@@ -47,7 +47,7 @@ window.SCP = window.SCP || {};
   }
   const pick = (o, fields) => Object.fromEntries(fields.filter(k => ['number','string','boolean'].includes(typeof o[k]) && (typeof o[k] !== 'number' || Number.isFinite(o[k]))).map(k => [k,o[k]]));
   const keyItem = id => id === null || typeof id === 'string' && Object.hasOwn(S.ITEMS,id);
-  const pickupAreas=new Set(['facility','maintenance','pd','odim','forest','intake','gatea','outside']);
+  const pickupAreas=new Set(['facility','maintenance','pd','odim','forest','intake','gatea','outside','storage939']);
   const coord = x => Number.isFinite(x) && Math.abs(x) < 10000;
   function parse(raw) {
     if (!raw || raw.length > 1500000) return null;
@@ -237,7 +237,7 @@ window.SCP = window.SCP || {};
       npcs[k] = Array.isArray(n) ? n.map(e => pick(e,npcFields)) : pick(n,npcFields);
     }
     const extra={};
-    for(const k of ['list','p939','p966','zombies','bear','bearA','stalker','p372']){
+    for(const k of ['list','p939','p966','zombies','bear','bearA','stalker','p372','p066']){
       const n=g.npcs.extra?.[k]; if(!n) continue;
       const snap=e=>Object.assign(pick(e,npcFields),{target:e.target&&pick(e.target,['x','z'])});
       extra[k]=Array.isArray(n)?n.map(snap):snap(n);
@@ -290,12 +290,15 @@ window.SCP = window.SCP || {};
     const visits=new Set(s.visited); for (const [k,c] of g.layout.cells) c.visited=visits.has(k);
     for (const d of g.layout.doors) { const src=s.doors[d.id]; if (!src || src.id!==d.id) throw new Error('门控快照校验失败'); Object.assign(d,pick(src,['open','locked','broken','amount','closeAt'])); g.world.updateDoor(d); }
     S.syncR6Side?.(g); // Unlock side-door colliders before validating a position in the doorway.
-    if (!g.layout.get(S.colOf(g.player.x),S.rowOf(g.player.z)) || !g.world.isWalkable(g.player.x,g.player.z,0.27)) {
-      const sp=g.world.spawn.chamber; g.player.x=sp.x; g.player.z=sp.z;
+    if (!g.layout.get(S.colOf(g.player.x),S.rowOf(g.player.z)) || !g.world.isWalkable(g.player.x,g.player.z,.36)) {
+      // An older save may stand inside a moved cabinet. Keep it on the same
+      // side of the same room's locked doors without changing inventory or flags.
+      const sp=g.world.nearestSafeFacilityPosition?.(g.player.x,g.player.z)||g.world.spawn.chamber;
+      g.player.x=sp.x; g.player.z=sp.z;
     }
     for (const p of g.world.pickups) { g.scene.remove(p.sprite); p.sprite.material.dispose(); }
     g.world.pickups.length=0;
-    for (const rec of s.pickups) { const p=g.world.addPickup(rec.id,rec.x,rec.y0,rec.z,rec.area||'facility'); p.taken=rec.taken; p.sprite.visible=!p.taken; }
+    for (const rec of (S.migrateStorage939Pickups?.(g,s.pickups) || s.pickups)) { const p=g.world.addPickup(rec.id,rec.x,rec.y0,rec.z,rec.area||'facility'); p.taken=rec.taken; p.sprite.visible=!p.taken; }
     for (const k of npcKeys) {
       const np=g.npcs[k], src=s.npcs[k]; if (!np||!src) continue;
       function apply(n,r) {
@@ -308,7 +311,7 @@ window.SCP = window.SCP || {};
     }
     if(s.extra){
       if(s.extra.stalker&&g.spawnStalker) g.spawnStalker();
-      for(const k of ['list','p939','p966','zombies','bear','bearA','stalker','p372']){
+      for(const k of ['list','p939','p966','zombies','bear','bearA','stalker','p372','p066']){
         const n=g.npcs.extra?.[k],r=s.extra[k]; if(!n||!r)continue;
         const apply=(e,v)=>{
           if(!e||!v)return;
@@ -319,6 +322,7 @@ window.SCP = window.SCP || {};
         if(Array.isArray(n)&&Array.isArray(r))n.forEach((e,i)=>apply(e,r[i]));else apply(n,r);
       }
     }
+    S.syncStorage939NPCs?.(g);
     if (s.roomEvents) g.world.events?.forEach((e,i)=>{
       const r=s.roomEvents[i];
       if (r && r.type===e.type) Object.assign(e,pick(r,roomFields));

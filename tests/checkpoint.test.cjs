@@ -134,3 +134,23 @@ test('dropped items retain their area and legacy pickups default to facility',()
   save.pickups[0].area='unknown';
   assert.equal(c.parse(JSON.stringify(save)),null);
 });
+
+test('a saved position inside relocated furniture recovers without changing inventory or door progress', () => {
+  const {c,makeGame}=fixture(), saved=makeGame();
+  saved.inv.add('keycard3');
+  saved.lockdownLifted=true;
+  assert.ok(c.write(saved,false));
+  const next=makeGame();
+  next.world.isWalkable=()=>false;
+  next.world.nearestSafeFacilityPosition=(x,z)=>{
+    assert.equal(x,1);
+    assert.equal(z,2);
+    return {x:.75,z:2.25};
+  };
+  c.restore(next,c.read());
+  assert.equal(next.player.x,.75);
+  assert.equal(next.player.z,2.25);
+  assert.equal(next.inv.has('keycard3'),true);
+  assert.equal(next.layout.doors[0].open,true);
+  assert.equal(next.lockdownLifted,true);
+});

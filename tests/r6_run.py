@@ -1,6 +1,6 @@
 """Normal inventory/gates and survival; production simulation stepped deterministically with input events.
 Uses read-only map/position knowledge for navigation; not a blind human or a physical-device run."""
-import os,pathlib,sys,json,time,base64
+import os,pathlib,sys,base64
 from playwright.sync_api import sync_playwright
 from r6_compare import serve
 base=pathlib.Path(__file__).resolve().parent
@@ -9,7 +9,18 @@ seed=sys.argv[3] if len(sys.argv)>3 else 'DEAD-CIRCUIT-06'
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.environ['CHROME'],args=['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
  p=b.new_page(viewport={'width':640,'height':400});errors=[];p.on('pageerror',lambda e:errors.append(str(e)));p.on('console',lambda m:print(m.type,m.text,flush=True) if m.type=='error' else print(m.text,flush=True) if m.text.startswith('PILOT ') else None)
- p.add_init_script('window.requestAnimationFrame=()=>0;');p.goto(serve(sys.argv[1])+'/?seed='+seed);p.locator('#qualityInput').select_option('low');p.locator('#startBtn').click(force=True);p.wait_for_function("SCP.game.state==='play'",timeout=120000,polling=80)
+ p.add_init_script('window.requestAnimationFrame=()=>0;')
+ p.goto(serve(sys.argv[1]))
+ if p.locator('#openOptions').count():
+  p.locator('#openOptions').click()
+ p.locator('#qualityInput').select_option('minimal' if '--no-shots' in sys.argv else 'low')
+ if p.locator('#openOptions').count():
+  p.locator('#menuBack').click()
+  p.locator('#openSession').click()
+ p.locator('#seedInput').fill(seed)
+ p.locator('#diffInput').select_option('safe')
+ p.locator('#newRun' if p.locator('#openSession').count() else '#startBtn').click()
+ p.wait_for_function("SCP.game.state==='play'",timeout=120000,polling=80)
  def inject():p.evaluate((base/'r6_pilot.js').read_text())
  def run(js):p.evaluate(js)
  def relock():
@@ -19,6 +30,7 @@ with sync_playwright() as pw:
    else:p.locator('#c').click(position={'x':200,'y':180},force=True)
   p.wait_for_function('SCP.game.pointerLocked',timeout=6000,polling=35)
  def shot(name):
+  if '--no-shots' in sys.argv:return
   # Read the actual WebGL framebuffer in the render task; no compositor/font rendezvous for ordinary rooms.
   def framebuffer():
    raw=p.evaluate("()=>{const g=SCP.game;g.world.cullTiles();g.renderer.render(g.scene,g.camera);return g.renderer.domElement.toDataURL('image/png').split(',')[1]}")

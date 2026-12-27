@@ -96,7 +96,8 @@
 // Translate at presentation boundaries so interaction tests and IDs remain language neutral.
 (function(S){
   const words=new Map([
-    ['关闭','Close'],['开启闸门','Open door'],['关闭闸门','Close door'],['门已损坏','Broken door'],
+    ['关闭','Close'],['开启闸门','Open door'],['关闭闸门','Close door'],['门已损坏','Broken door'],['门已损坏 · 通道开放','Broken door · Passage open'],
+    ['刷卡开启闸门','Swipe keycard to open'],['请离开门洞后再关门','Clear the doorway before closing'],
     ['控制失效 · 无法开启','Door controls offline'],['放行许可已验证','Clearance verified'],
     ['接收押送许可','Accept escort clearance'],['阅读人员通知','Read personnel notice'],
     ['进入 SCP-173 收容间','Enter the SCP-173 chamber'],
@@ -104,6 +105,15 @@
     ['押送员：“走到尽头。别碰任何东西。”','Escort: “Go to the end of the hall. Don’t touch anything.”'],
     ['收容间 173 · 等候指令。','Chamber 173 · Wait for instructions.'],
     ['放入物品','Insert item'],['拉动拉杆','Pull lever'],['SCP-914 运转中……','SCP-914 is running…'],
+    ['解除轻收容区封锁 · 拉下检查点开关','Lift the Light Containment lockdown: pull the checkpoint switch'],
+    ['查看检查点监视屏','View checkpoint status monitors'],['触摸 SCP-1123','Touch SCP-1123'],
+    ['监控室 · 检查点状态','Surveillance: checkpoint status'],
+    ['本控制室管辖轻收容区检查点，不负责全站供电。','This room controls the LCZ checkpoint, not facility power.'],
+    ['轻区 → 重区：封锁解除，仍需持卡通行。','LCZ to HCZ: lockdown lifted. A keycard is still required.'],
+    ['轻区 → 重区：封锁中。拉下背墙的检查点开关。','LCZ to HCZ: locked. Pull the checkpoint switch on the back wall.'],
+    ['重区 → 入口区：008 容器已关闭。','HCZ to Entrance: the 008 container is closed.'],
+    ['重区 → 入口区：须在 008 收容间关闭容器。','HCZ to Entrance: close the container in SCP-008 containment.'],
+    ['维护通道本班接入码：4471。','Maintenance access code for this shift: 4471.'],
     ['解除轻收容区封锁','Lift the Light Containment lockdown'],['区域封锁已解除','Lockdown lifted'],
     ['轻收容区封锁：在监控室解除封锁（三级卡）','Lockdown. Use a level 3 card in surveillance.'],
     ['入口区封锁：返回重收容区封闭 SCP-008 容器（四级卡）','Lockdown. Seal SCP-008 in Heavy Containment with a level 4 card.'],
@@ -147,7 +157,8 @@
     const prefix=text.startsWith('[E] ')?'[E] ':'';
     const raw=text.slice(prefix.length);
     if(words.has(raw))return prefix+words.get(raw);
-    return prefix+raw.replace(/^需要 (\d+) 级钥匙卡$/,'Requires level $1 keycard')
+    return prefix+raw.replace(/^刷卡 · 需要 (\d+) 级钥匙卡$/,'Swipe · requires level $1 keycard')
+      .replace(/^需要 (\d+) 级钥匙卡$/,'Requires level $1 keycard')
       .replace(/^拾取 /,'Pick up ').replace(/^推上闸门 /,'Raise breaker ')
       .replace(/^闸门已推上 /,'Breaker raised ').replace(/^旋钮：/,'Setting ')
       .replace(/^SCP-914 旋钮：/,'SCP-914 setting · ');
