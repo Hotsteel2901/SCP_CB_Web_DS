@@ -5,7 +5,28 @@ window.SCP=window.SCP||{};
 'use strict';
 const H={}, baseGeo=new Map(), materials=new Map(), tau=Math.PI*2;
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
-function geometry(key,build){if(!baseGeo.has(key))baseGeo.set(key,build());return baseGeo.get(key);}
+// Share procedural variants across actors. Keep animation pivots and materials intact.
+const variants=new WeakMap();
+function geometry(key,build){
+ if(!baseGeo.has(key)){
+   const geo=build(0);
+   baseGeo.set(key,geo);
+   if(build.length)variants.set(geo,{build,levels:[geo]});
+ }
+ return baseGeo.get(key);
+}
+function atLevel(geo,level){
+ const set=variants.get(geo);
+ if(!set)return geo;
+ return set.levels[level]||(set.levels[level]=set.build(level));
+}
+function merge(parts,level){
+ const pieces=parts.map(p=>({geo:atLevel(p.geo,level).clone(),matrix:p.matrix}));
+ const result=S.mergeGeos(pieces);
+ for(const p of pieces)p.geo.dispose();
+ result.computeBoundingSphere();
+ return result;
+}
 function random(seed){let x=5381;for(const c of seed)x=(x*33+c.charCodeAt(0))>>>0;return ()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296;};}
 function map(name,kind){
  const c=document.createElement('canvas');c.width=c.height=128;
@@ -71,19 +92,19 @@ function mesh(g,geo,m,x,y,z,rx=1,ry=1,rz=1){
  const o=new THREE.Mesh(geo,typeof m==='string'?mat(m):m);
  o.position.set(x,y,z);o.scale.set(rx,ry,rz);g.add(o);return o;
 }
-const sphere=()=>geometry('sphere',()=>new THREE.SphereGeometry(1,12,9));
-const faceted=()=>geometry('ico',()=>new THREE.IcosahedronGeometry(1,1));
+const sphere=()=>geometry('sphere',i=>new THREE.SphereGeometry(1,[12,9,6][i],[9,6,4][i]));
+const faceted=()=>geometry('ico',i=>new THREE.IcosahedronGeometry(1,i===2?0:1));
 const cube=()=>geometry('box',()=>new THREE.BoxGeometry(1,1,1));
 function ell(g,m,x,y,z,w,h,d,f=false){return mesh(g,f?faceted():sphere(),m,x,y,z,w,h,d);}
 function box(g,m,x,y,z,w,h,d){return mesh(g,cube(),m,x,y,z,w,h,d);}
 function rod(g,m,a,b,r0,r1=r0,depth=1){
  const x=V(...a),y=V(...b),v=y.clone().sub(x),p=x.addScaledVector(v,.5);
  const q=Math.round(r1/r0*20)/20;
- const o=mesh(g,geometry('rod'+q,()=>new THREE.CylinderGeometry(q,1,1,10,2)),m,p.x,p.y,p.z,r0,v.length(),r0*depth);
+ const o=mesh(g,geometry('rod'+q,i=>new THREE.CylinderGeometry(q,1,1,[10,8,5][i],i?1:2)),m,p.x,p.y,p.z,r0,v.length(),r0*depth);
  o.quaternion.setFromUnitVectors(V(0,1,0),v.normalize());return o;
 }
 function profile(g,m,tag,points,x,y,z,width=1,height=1,depth=1){
- const geo=geometry('lathe'+tag,()=>new THREE.LatheGeometry(points.map(p=>new THREE.Vector2(...p)),20));
+ const geo=geometry('lathe'+tag,i=>new THREE.LatheGeometry(points.map(p=>new THREE.Vector2(...p)),[20,12,7][i]));
  return mesh(g,geo,m,x,y,z,width,height,depth);
 }
 const torsoProfile=[[0,0],[.17,.015],[.186,.13],[.177,.22],[.215,.38],[.225,.47],[.17,.52],[.086,.56],[0,.565]];
@@ -136,7 +157,7 @@ function face(g,sk='skinA',hair='hair',s=1,eye='iris'){
  ell(f,'lip',0,-.082,.113,.042*s,.012*s,.015*s);
  ell(f,sk,0,-.097,.103,.061*s,.026*s,.018*s);
  if(hair!=='none'){
-   const hairGeo=geometry('hairCap',()=>new THREE.SphereGeometry(1,14,8,0,tau,0,Math.PI*.61));
+   const hairGeo=geometry('hairCap',i=>new THREE.SphereGeometry(1,[14,10,7][i],[8,6,4][i],0,tau,0,Math.PI*.61));
    mesh(f,hairGeo,hair,0,.037,-.023,.114*s,.129*s,.107*s);
    for(let i=0;i<4;i++)ell(f,hair,-.054*s+i*.033*s,.092,.073-.010*i,.049,.024,.041).rotation.z=.20;
  }
@@ -615,10 +636,10 @@ function batchNode(node,key){
    const k=key+'|'+m.name;
    let geo=batches.get(k);
    if(!geo){
-     const pieces=list.map(o=>{o.updateMatrix();return {geo:o.geometry.clone(),matrix:o.matrix.clone()};});
-     geo=S.mergeGeos(pieces);
-     for(const p of pieces)p.geo.dispose();
-     geo.computeBoundingSphere();batches.set(k,geo);
+     const parts=list.map(o=>{o.updateMatrix();return {geo:o.geometry,matrix:o.matrix.clone()};});
+     geo=merge(parts,0);
+     if(parts.some(p=>variants.has(p.geo)))variants.set(geo,{build:i=>merge(parts,i),levels:[geo]});
+     batches.set(k,geo);
    }
    for(const part of list)node.remove(part);
    const combined=new THREE.Mesh(geo,m);combined.name='paint-kit:'+m.name;node.add(combined);
@@ -671,9 +692,32 @@ function assemble(id,variation=0){
  default:throw Error('Unknown character '+id);
  }
  }
+const actors=new Set(), kits=new WeakMap(), position=V(0,0,0);
+H.setDetail=function(actor,level){
+ const kit=kits.get(actor);
+ if(!kit||kit.level===level)return;
+ for(const part of kit.parts)part.mesh.geometry=atLevel(part.geo,level);
+ kit.level=level;
+};
+H.updateDetail=function(camera,quality){
+ const near={minimal:3,low:5,medium:7,high:9,ultra:12}[quality]||7;
+ for(const actor of actors){
+   if(!actor.visible)continue;
+   const distance=actor.getWorldPosition(position).distanceTo(camera.position);
+   const current=kits.get(actor).level;
+   // Hysteresis avoids swapping repeatedly at a boundary.
+   const first=near+(current===0?.6:-.6), second=near*2+(current===2?-1:1);
+   H.setDetail(actor,distance>second?2:distance>first?1:0);
+ }
+};
 H.create=function(id,variation=0){
  const g=assemble(id,variation);
  batchNode(g,id+':'+(variation%2));
+ const parts=[];
+ g.traverse(mesh=>{if(mesh.isMesh&&variants.has(mesh.geometry))parts.push({mesh,geo:mesh.geometry});});
+ kits.set(g,{parts,level:0});
+ g.addEventListener('added',()=>actors.add(g));
+ g.addEventListener('removed',()=>actors.delete(g));
  return g;
 };
 H.ids=Object.freeze([...Object.keys(outfits),'173','106','096','049','939','966','372','513-1','035-mask','1048','1048-A','duck','860-3','1499-1','1123']);

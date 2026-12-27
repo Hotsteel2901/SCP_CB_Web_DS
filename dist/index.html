@@ -54,7 +54,7 @@ body.blink #lidBottom{transform:translateY(0)}
 #gasVg{position:fixed;inset:0;z-index:12;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(70,110,40,.12) 30%,rgba(60,120,30,.5)100%);transition:opacity .4s}
 #maskVg{position:fixed;inset:0;z-index:13;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.9)98%);transition:opacity .3s}
 #fade{position:fixed;inset:0;background:#000;z-index:30;opacity:1;transition:opacity .6s;pointer-events:none}
-/* 画面后期：暗角 / 胶片颗粒 / 扫描线（纯 DOM，零 GPU 开销） */
+/* 画面后期：暗角 / 胶片颗粒 / 扫描线（DOM 图层） */
 .fxLayer{position:fixed;inset:0;pointer-events:none;z-index:11}
 #vignette{background:radial-gradient(ellipse at 50% 50%,transparent 42%,rgba(0,0,0,.55) 88%,rgba(0,0,0,.8) 100%);opacity:.8}
 #grain{opacity:.16;background-image:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E");animation:grainShift .7s steps(3) infinite;mix-blend-mode:overlay}
@@ -64,6 +64,7 @@ body.blink #lidBottom{transform:translateY(0)}
 #minimap{position:fixed;top:14px;right:14px;z-index:11;background:rgba(5,6,8,.8);border:1px solid #333;image-rendering:pixelated}
 #invGrid{display:grid;grid-template-columns:repeat(5,86px);gap:10px;justify-content:center;margin:16px 0}
 .slot{width:86px;height:86px;background:#101214;border:1px solid #3a3d42;position:relative;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-direction:column}
+.slot:focus-visible{outline:2px solid #ffd98a;outline-offset:2px}
 .slot:hover{border-color:var(--amber)}
 .slot img{width:52px;height:52px;image-rendering:pixelated}
 .slot .nm{font-size:10px;color:#aaa;position:absolute;bottom:3px;left:0;right:0;text-align:center}
@@ -186,7 +187,20 @@ body.touch #hud .meter .lbl span:last-child{display:none}
 }
 ::-webkit-scrollbar{width:8px}::-webkit-scrollbar-thumb{background:#333}
 body.reduced-flash #flash{display:none}
+body.economy #grain{animation:none;mix-blend-mode:normal}
 body.reduced-flash #grain,body.reduced-flash #scanlines{animation:none}
+body.contrast #hud :is(.meter,#zoneTag,#hpBox,#hint,.msg),body.contrast #subtitle:not(:empty){background:#060908ed;color:#fff}
+body.contrast #hud .lbl{color:#fff}
+body.contrast #hud #hpBox{color:#ffbaba;padding:2px 5px}
+body.large-type #hud :is(#subtitle,#hint,.msg){font-size:clamp(16px,2vw,21px);line-height:1.35;letter-spacing:0}
+body.large-type #hint{max-width:90vw;width:max-content;text-align:center}
+body.touch #msgs{top:24%}
+body.touch #zoneTag{color:#c0d3dc}
+body.touch #hpBox{color:#ffadad;background:#13070ac9;padding:2px 4px}
+#bindings{color:#bdd3d4;font-size:13px;margin:12px auto;max-width:620px}
+#bindings summary{cursor:pointer;padding:8px;border-block:1px solid #344749}
+#keyList button,#resetKeys{font-size:12px;padding:8px;min-height:36px}
+#keyList button:focus-visible,#bindings summary:focus-visible{outline:2px solid #edbe78}
 .options{gap:16px;flex-wrap:wrap}
 .options label{font-size:12px;letter-spacing:.04em;color:#ccd9db}
 #launchNote,#saveNote{color:#edbe78}
@@ -207,8 +221,8 @@ body.reduced-flash #grain,body.reduced-flash #scanlines{animation:none}
 <div id="hud" class="hidden">
   <div id="zoneTag"></div>
   <div id="crosshair"></div>
-  <div id="msgs"></div>
-  <div id="subtitle"></div>
+  <div id="msgs" role="status"></div>
+  <div id="subtitle" aria-live="polite" aria-atomic="true"></div>
   <div id="hint" class="hidden"></div>
   <div class="meter" id="blinkMeter"><div class="lbl"><span>眨眼 BLINK</span><span>[SPACE]</span></div><div class="bar"><div class="fill" id="blinkFill"></div></div></div>
   <div class="meter" id="stamMeter"><div class="lbl"><span>体力 SPRINT</span><span>[SHIFT]</span></div><div class="bar"><div class="fill" id="stamFill"></div></div></div>
@@ -254,11 +268,26 @@ body.reduced-flash #grain,body.reduced-flash #scanlines{animation:none}
       <label>音量 <input type="range" id="volInput" min="0" max="100" value="80"></label>
     </div>
     <div class="row options">
-      <label>画质 <select id="qualityInput"><option value="low">低</option><option value="medium">中</option><option value="high">高</option></select></label>
+      <label>画质 <select id="qualityInput"><option value="minimal">极低</option><option value="low">低</option><option value="medium">中</option><option value="high">高</option><option value="ultra">极高</option></select></label>
       <label>曝光 <input type="range" id="exposureInput" min="65" max="130" value="94"></label>
       <label><input type="checkbox" id="reduceFlash">减少强闪</label>
       <label><input type="checkbox" id="muteInput">静音</label>
-    </div><div class="help">
+      <label><input type="checkbox" id="steadyView">减少镜头晃动</label>
+      <label><input type="checkbox" id="metrics">帧率统计</label>
+    </div>
+    <details id="bindings"><summary>键盘与辅助操作 / Controls</summary>
+      <div class="row options">
+        <label><input type="checkbox" id="contrast">高对比 HUD / High contrast</label>
+        <label><input type="checkbox" id="captions">字幕 / Subtitles</label>
+        <label><input type="checkbox" id="largeType">加大字幕与提示 / Large text</label>
+        <label><input type="checkbox" id="toggleRun">切换跑步 / Toggle sprint</label>
+        <label><input type="checkbox" id="toggleWalk">切换静步 / Toggle sneak</label>
+        <button class="btn" id="resetKeys">重置按键 / Reset</button>
+      </div>
+      <div class="row options" id="keyList"></div>
+      <div id="keyNotice" role="status"></div>
+      <p>标准手柄 · 左右摇杆移动和转向，A 互动，B 静步，X 手电，Y 背包，LB 冲刺，RB 眨眼，Start 暂停。菜单仍需键鼠或触屏。</p>
+    </details><div class="help">
       你是 D-9341。今天是你参与 SCP-173 收容室例行清洁的日子——直到整个设施的大门开始失灵。<br>
       <b>目标：</b>穿过轻收容区 → 重收容区 → 入口区，取得高级钥匙卡，在轻收容监控室解除封锁、封闭重收容区 008 容器，在入口区电子中心切断远程门控，返回重收容区与 SCP-079 交易再恢复门控，然后从 <b>A 大门</b> 或 <b>B 大门</b> 撤离。<br><br>
       <kbd>W A S D</kbd> 移动　<kbd>Shift</kbd> 冲刺　<kbd>C</kbd> 静步　<kbd>L</kbd> 手电　<kbd>Space</kbd> 主动眨眼　<kbd>E</kbd> 互动　<kbd>Tab</kbd> 背包　<kbd>Esc</kbd> 暂停（成就）　<kbd>F3</kbd> 控制台<br><br>
@@ -317,7 +346,7 @@ body.reduced-flash #grain,body.reduced-flash #scanlines{animation:none}
   <div class="panel" style="text-align:center">
     <h1 style="font-size:20px;letter-spacing:3px">随身物品</h1>
     <div id="invGrid"></div>
-    <div id="invTip">左键：使用 / 装备　右键：丢弃　<kbd>Tab</kbd> 关闭</div>
+    <div id="invTip">方向键选择 · 左键或 Enter 使用 · 右键或 Delete 丢弃 · Esc 关闭</div>
     <div class="row"><button class="btn" id="invClose">关闭</button></div>
   </div>
 </div>
@@ -378,6 +407,8 @@ body.reduced-flash #grain,body.reduced-flash #scanlines{animation:none}
 <script src="js/npcs.js"></script>
 <script src="js/progression.js"></script>
 <script src="js/checkpoint.js"></script>
+<script src="js/runtime.js"></script>
+<script src="js/controls.js"></script>
 <script src="js/game.js"></script>
 <script src="js/scps.js"></script>
 <script src="js/endgame.js"></script>

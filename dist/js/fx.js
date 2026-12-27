@@ -68,7 +68,7 @@ window.SCP = window.SCP || {};
   /* 标准材质工厂：自动补 normalMap / roughness，兼容性优先 */
   FX.std = function (opts) {
     const o = Object.assign({ roughness: 0.82, metalness: 0.06 }, opts || {});
-    if (FX.quality!=='low' && o.map && !o.normalMap && o.normalStrength !== 0) {
+    if (!FX.economy() && o.map && !o.normalMap && o.normalStrength !== 0) {
       try {
         const key = '__nm_' + (o.map.uuid || o.map.id) + '_' + (o.normalStrength || 1);
         if (!FX[key]) FX[key] = FX.normalFrom(o.map.image, o.normalStrength || 1);
@@ -99,7 +99,7 @@ window.SCP = window.SCP || {};
 
   /* ---------------------------------------------------------------- 环境反射 */
   FX.initEnvironment = function (renderer, scene) {
-    if(FX.quality==='low') return;
+    if(FX.economy()) return;
     try {
       const pmrem = new THREE.PMREMGenerator(renderer);
       pmrem.compileCubemapShader();
@@ -190,30 +190,28 @@ window.SCP = window.SCP || {};
   };
 
   /* ---------------------------------------------------------------- 画质分级 / 动态分辨率 */
+  const levels = {
+    minimal: {cap:1,   scale:.58, floor:.4, grain:0},
+    low:     {cap:1.2, scale:.72, floor:.5, grain:.12},
+    medium:  {cap:1.5, scale:.9,  floor:.55,grain:.16},
+    high:    {cap:2,   scale:1,   floor:.65,grain:.18},
+    ultra:   {cap:2.5, scale:1.1, floor:.75,grain:.18}
+  };
   const prefQuality=FX.prefs('quality');
-  FX.quality = ['low','medium','high'].includes(prefQuality)?prefQuality:IS_TOUCH?(FX.lowPower?'low':'medium'):'high';
+  FX.quality = Object.hasOwn(levels,prefQuality)?prefQuality:IS_TOUCH?(FX.lowPower?'low':'medium'):'high';
+  FX.economy = () => ['minimal','low'].includes(FX.quality);
+  FX.dpr = () => Math.min(window.devicePixelRatio || 1, levels[FX.quality].cap);
   FX.scale = 1;
-  FX.minScale = IS_TOUCH ? 0.55 : 0.7;
-
   FX.applyQuality = function (renderer, camera, scene, q) {
     FX.quality=q;
-    FX.maxScale={low:0.72,medium:0.9,high:1}[q]||1;
-    FX.minScale=q==='low'?0.5:IS_TOUCH?0.55:0.65;
-    if (q === 'low') {
-      FX.scale = 0.72;
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.2) * FX.scale);
-      if (scene.fog) { scene.fog.near = 1.2; scene.fog.far = 20; }
-      FX.setGrain(0.12);
-    } else if (q === 'medium') {
-      FX.scale = 0.9;
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5) * FX.scale);
-      if (scene.fog) { scene.fog.near = 1.6; scene.fog.far = 25; }
-      FX.setGrain(0.16);
-    } else {
-      FX.scale = 1;
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      FX.setGrain(0.18);
-    }
+    const level=levels[q];
+    FX.scale=FX.maxScale=level.scale;
+    FX.minScale=IS_TOUCH?Math.min(.55,level.floor):level.floor;
+    FX._fps=60;
+    FX._t=0;
+    renderer.setPixelRatio(FX.dpr()*FX.scale);
+    FX.setGrain(level.grain);
+    document.body.classList.toggle('economy',FX.economy());
     if (camera) { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
   };
 
@@ -233,6 +231,4 @@ window.SCP = window.SCP || {};
     }
   };
 
-  /* ---------------------------------------------------------------- 杂项 */
-  FX.dpr = function () { return Math.min(window.devicePixelRatio || 1, {low:1.2,medium:1.5,high:2}[FX.quality]); };
 })(window.SCP);

@@ -242,62 +242,28 @@ window.SCP = window.SCP || {};
   });
 
   /* ------------------------------------------------- SCP-914 精炼（忠于原作） */
-  const baseRecipes = S.RECIPES;
-  const RC = {
-    /* 精制档：升级 / 改良 */
-    fine: {
-      gasmask: 'gasmask', hazmat: 'hazmat', vest: 'heavyvest', nvg: 'finenvg',
-      firstaid: 'firstaid', eyedrops: 'eyedrops', battery: 'battery18',
-      snav: 'snav_ult', radio: 'radio', scrap: 'electronics', cup: 'scrap'
-    },
-    /* 极精制档：不可预测 */
-    veryfine: {
-      vest: 'heavyvest', nvg: 'nvg', firstaid: 'superdrops', battery: 'scrap',
-      gasmask: 'gasmask', hazmat: 'hazmat', snav: 'snav_ult',
-      electronics: 'battery18', scrap: 'scrap', cup: 'cup', hand: 'scrap',
-      card: 'mastercard', mastercard: 'card'
-    }
-  };
-  S.RECIPES = function (id, setting, random = Math.random) {
-    const lv = S.ITEMS[id] && S.ITEMS[id].level ? S.ITEMS[id].level : 0;
-    if (lv) {
-      if (setting === 0) return 'scrap';
-      if (setting === 1) return lv > 1 ? 'keycard' + (lv - 1) : 'scrap';
-      if (setting === 2) return id;
-      if (setting === 3) return id.indexOf('omni') >= 0 ? id : 'keycard' + Math.min(5, lv + 1);
-      if (setting === 4) {
-        if (id === 'keycard_omni') return 'keycard_omni';
-        if (lv >= 5) return 'keycard_omni';
-        if (random() < 0.34) return 'scrap';
-        return 'keycard' + Math.min(5, lv + 2);
-      }
-    }
-    if (setting === 0) return 'scrap';
-    if (setting === 1) {
-      if (id === 'firstaid') return 'scrap';
-      if (id === 'vest') return 'scrap';
-      if (id === 'scp500') return 'cup';
-      return id;
-    }
-    if (setting === 2) return id;
-    if (setting === 3) {
-      const t = RC.fine[id];
-      if (t) return t;
-      if (id === 'scp500') return 'scrap';
-      return id;
-    }
-    /* 极精制 */
-    if (id === 'scp714') return 'scp427';
-    if (id === 'scp513') return 'scrap';
-    if (id === 'scp500') return 'scrap';
-    if (id === 'key860') return 'key860';
-    if (id === 'battery' || id === 'battery18') return 'scrap';
-    const t2 = RC.veryfine[id];
-    if (t2) {
-      if (id === 'battery' && Math.random() < 0.5) return 'scrap';
-      return t2;
-    }
-    return baseRecipes(id, setting);
+  // R6 conversions. Non-card entries default to identity except on Rough.
+  const recipes = [
+    {},
+    {firstaid:'scrap',vest:'scrap',scp500:'cup'},
+    {},
+    {vest:'heavyvest',nvg:'finenvg',battery:'battery18',snav:'snav_ult',
+     scrap:'electronics',cup:'scrap',scp500:'scrap'},
+    {vest:'heavyvest',firstaid:'superdrops',battery:'scrap',battery18:'scrap',
+     snav:'snav_ult',electronics:'battery18',hand:'scrap',card:'mastercard',
+     mastercard:'card',scp714:'scp427',scp513:'scrap',scp500:'scrap',eyedrops:'superdrops'}
+  ].map(Object.freeze);
+  S.RECIPES = function(id,setting,random=Math.random) {
+    if(!Object.hasOwn(S.ITEMS,id)||!Number.isInteger(setting)||!recipes[setting])
+      throw new RangeError('Invalid conversion input');
+    if(setting===0)return 'scrap';
+    const item=S.ITEMS[id], lv=item.level;
+    if(!lv)return recipes[setting][id]??id;
+    if(setting===1)return lv>1?'keycard'+(lv-1):'scrap';
+    if(setting===2||item.omni)return id;
+    if(setting===3)return 'keycard'+Math.min(5,lv+1);
+    if(lv>=5)return 'keycard_omni';
+    return random()<.34?'scrap':'keycard'+Math.min(5,lv+2);
   };
 
   /* ------------------------------------------------------------- 成就 */

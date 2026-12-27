@@ -706,7 +706,7 @@ window.SCP = window.SCP || {};
       G.bEnd = { t: 75, resolved: false,phase:0 };
       $('warheadHud').classList.remove('hidden');
       G.announce('Gate B surface. All units report.', 'B 大门地表，所有单位报告。平台没有响应撤离请求。');
-      if (!(G.warheadsOn && G.remoteDet)) spawnMTF(o.x - 12, o.z + 4, 3);
+      if (S.progress.branch(G,"B")==="B3") spawnMTF(o.x - 12, o.z + 4, 3);
     }, 4200);
   };
   function resolveGateB() {
@@ -773,7 +773,7 @@ window.SCP = window.SCP || {};
       m.position.set(px, 0, z);
       G.scene.add(m);
       G.mtf = G.mtf || [];
-      G.mtf.push({ mesh: m, x: px, z: z, t: Math.random() * 3, cool: 0, role });
+      G.mtf.push({ mesh: m, x: px, z: z, t: S.makeRng(G.seed+":"+role+":"+i).range(0,3), cool: 0, role });
     }
   }
   function updateMTF(dt) {
@@ -948,10 +948,10 @@ window.SCP = window.SCP || {};
       G.bEnd.t -= dt;
       if(G.bEnd.phase===0&&G.bEnd.t<69){G.bEnd.phase=1;A.rumble(1.2,.18);G.subtitle('无线电：SCP-682 已突破外围防线。');}
       else if(G.bEnd.phase===1&&G.bEnd.t<36){G.bEnd.phase=2;A.alarmPing();G.subtitle('广播：站点已失守，请求远程起爆。');}
-      else if(G.bEnd.phase===2&&G.bEnd.t<9){G.bEnd.phase=3;A.beepDeny();G.subtitle(G.warheadsOn&&G.remoteDet?'警报保持长鸣。':'无线电：起爆未响应，地表小组报告目视目标。');}
+      else if(G.bEnd.phase===2&&G.bEnd.t<9){G.bEnd.phase=3;A.beepDeny();G.subtitle(S.progress.branch(G,'B')==='B2'?'警报保持长鸣。':'无线电：起爆未响应，地表小组报告目视目标。');}
       const s = Math.max(0, Math.ceil(G.bEnd.t));
       $('warheadHud').textContent = '撤离窗口 — ' + Math.floor(s / 60) + ':' + (s % 60 < 10 ? '0' : '') + (s % 60) +
-        (G.warheadsOn && G.remoteDet ? '  ·  远程引爆已启用' : '  ·  核弹头已关闭');
+        (S.progress.branch(G,'B')==='B2' ? '  ·  远程引爆已启用' : G.warheadsOn ? '  ·  远程引爆已取消' : '  ·  核弹头已关闭');
       if (s <= 30 && s > 0 && s % 10 === 0 && G.bEnd.beeped !== s) { G.bEnd.beeped = s; A.alarmPing(); }
       if (s <= 0) resolveGateB();
 

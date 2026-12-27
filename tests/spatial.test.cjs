@@ -1,0 +1,18 @@
+const assert=require('node:assert/strict');
+global.window={SCP:{}};
+require('../js/audio.js');
+const S=window.SCP;
+const game={player:{x:0,z:0,yaw:0},layout:{},area:'facility'};
+S.losClear=()=>true;
+const clear=S.audio.spatial(game,8,0);
+assert.equal(clear.pan,.8);
+assert.equal(clear.cutoff,0);
+assert.ok(S.audio.spatial(game,12,0).gain<clear.gain);
+game.player.yaw=Math.PI;
+assert.equal(S.audio.spatial(game,8,0).pan,-.8);
+S.losClear=()=>false;
+const blocked=S.audio.spatial(game,8,0);
+assert.ok(blocked.gain<clear.gain && blocked.cutoff===1150);
+game.area='outside';
+assert.equal(S.audio.spatial(game,8,0).gain,clear.gain);
+console.log('Distance, rotation, occlusion and exterior passed');

@@ -407,6 +407,15 @@ window.SCP = window.SCP || {};
       return t;
     })();
 
+    // Use one sliding panel geometry and two finishes throughout the facility.
+    const panelGeo=S.texturedBoxGeo(GAP/2,3,.18,GAP);
+    const finishes=[T.door,T.doorBig].map(map=>std(map,{roughness:.55,metalness:.55,normalStrength:1.2}));
+    const bandGeo=new THREE.PlaneGeometry(GAP,.5);
+    const bandMat=new THREE.MeshBasicMaterial({map:hazardTex,transparent:true});
+    const ledGeo=new THREE.BoxGeometry(.14,.045,.015);
+    const pairedLights=S.mergeGeos([-1,1].map(side=>({
+      geo:ledGeo,matrix:S.boxAt(0,0,side*.416,1,1,1,0)
+    })));
     for (const door of L.doors) {
       const cell = L.get(door.c, door.r);
       const dd = S.DIRS[door.side];
@@ -414,42 +423,36 @@ window.SCP = window.SCP || {};
       const horiz = (door.side === 'n' || door.side === 's');
       const x = horiz ? cx : (door.side === 'e' ? cx + CELL / 2 : cx - CELL / 2);
       const z = horiz ? (door.side === 'n' ? cz - CELL / 2 : cz + CELL / 2) : cz;
-      const texMat = S.fx.std({ map: door.big ? T.doorBig : T.door, roughness: 0.55, metalness: 0.55, normalStrength: 1.2 });
-      const g1 = S.texturedBoxGeo(GAP / 2, 3, 0.18, GAP);
-      const p1 = new THREE.Mesh(g1, texMat);
-      const p2 = new THREE.Mesh(g1, texMat);
+      const texMat=finishes[door.big?1:0];
+      const p1=new THREE.Mesh(panelGeo,texMat);
+      const p2=new THREE.Mesh(panelGeo,texMat);
       const grp = new THREE.Group();
       grp.add(p1); grp.add(p2);
       grp.position.set(x, 1.5, z);
       if (!horiz) grp.rotation.y = Math.PI / 2;
       scene.add(grp);
-      const fg = S.texturedBoxGeo(0.5, H, 0.6, 2);
-      const fm = new THREE.Mesh(fg, mats.dark);
-      fm.position.set(horiz ? x - GAP / 2 - 0.2 : x, H / 2, horiz ? z : z - GAP / 2 - 0.2);
-      const fm2 = fm.clone();
-      fm2.position.set(horiz ? x + GAP / 2 + 0.2 : x, H / 2, horiz ? z : z + GAP / 2 + 0.2);
-      scene.add(fm); scene.add(fm2);
-
-      // 门体细节：顶部轨道、读卡器、状态灯、地面警示
-      const track = new THREE.Mesh(
-        new THREE.BoxGeometry(horiz ? GAP + 0.9 : 0.34, 0.16, horiz ? 0.34 : GAP + 0.9),
-        mats.metal
-      );
-      track.position.set(x, 3.08, z);
-      scene.add(track);
-      const off = GAP / 2 + 0.42;
-      const rx = x + (horiz ? off : 0);
-      const rz = z + (horiz ? 0 : off);
-      const reader = new THREE.Mesh(new THREE.BoxGeometry(horiz ? 0.16 : 0.12, 0.34, horiz ? 0.12 : 0.16), mats.dark);
-      reader.position.set(rx, 1.32, rz);
-      scene.add(reader);
-      const ledMat = new THREE.MeshBasicMaterial({ color: door.level > 0 ? 0xff3b28 : 0x4dff88 });
-      const led = new THREE.Mesh(new THREE.BoxGeometry(horiz ? 0.1 : 0.03, 0.05, horiz ? 0.03 : 0.1), ledMat);
-      led.position.set(rx, 1.43, rz);
+      // Batch fixed hardware with the surrounding room. Readers sit on the
+      // two exposed faces of the jamb, with a shared per-door LED state.
+      const hardware=(mat,u,y,v,w,h,d)=>addBox(mat,w,h,d,
+        x+(horiz?u:v),y,z+(horiz?v:u),horiz?0:Math.PI/2,false,cell);
+      const jamb=GAP/2+.2;
+      for(const side of [-1,1]){
+        hardware(mats.dark,side*jamb,H/2,0,.5,H,.6);
+        hardware(mats.metal,side*jamb,.18,0,.54,.36,.64);
+        hardware(mats.metal,side*jamb,2.91,0,.54,.16,.65);
+        hardware(mats.metal,jamb,1.32,side*.35,.235,.4,.115);
+        hardware(mats.trim,jamb,1.315,side*.408,.195,.32,.012);
+        hardware(mats.metal,jamb,1.24,side*.42,.16,.025,.014);
+      }
+      hardware(mats.metal,0,3.08,0,GAP+.9,.16,.34);
+      const ledMat=new THREE.MeshBasicMaterial({color:0x4dff88});
+      const led=new THREE.Mesh(pairedLights,ledMat);
+      led.rotation.y=horiz?0:Math.PI/2;
+      led.position.set(x+(horiz?jamb:0),1.43,z+(horiz?0:jamb));
       scene.add(led);
       door.ledMat = ledMat;
       if (door.level > 0) {
-        const band = new THREE.Mesh(new THREE.PlaneGeometry(GAP, 0.5), new THREE.MeshBasicMaterial({ map: hazardTex, transparent: true }));
+        const band = new THREE.Mesh(bandGeo,bandMat);
         band.rotation.x = -Math.PI / 2;
         band.rotation.z = horiz ? 0 : Math.PI / 2;
         band.position.set(x + (horiz ? 0 : 1.1), 0.025, z + (horiz ? 1.1 : 0));
@@ -901,7 +904,16 @@ window.SCP = window.SCP || {};
       let tile=tiles.get(k);if(!tile){tile={group:new THREE.Group(),bounds:new THREE.Box3()};tiles.set(k,tile);scene.add(tile.group);}
       const v=sphere.center,rr=sphere.radius;tile.bounds.expandByPoint(new THREE.Vector3(v.x-rr,v.y-rr,v.z-rr));tile.bounds.expandByPoint(new THREE.Vector3(v.x+rr,v.y+rr,v.z+rr));tile.group.add(o);
     }
-    W.cullTiles=()=>{const cam=game.camera.position,far=game.scene.fog.far+3;for(const t of tiles.values())t.group.visible=t.bounds.distanceToPoint(cam)<far;};
+    const frustum=new THREE.Frustum(), projection=new THREE.Matrix4();
+    W.cullTiles=()=>{
+      const camera=game.camera, far=game.scene.fog.far+3;
+      camera.updateMatrixWorld();
+      projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+      frustum.setFromProjectionMatrix(projection);
+      for(const t of tiles.values()){
+        t.group.visible=t.bounds.distanceToPoint(camera.position)<far && frustum.intersectsBox(t.bounds);
+      }
+    };
 
     const doorGrid=new Map();
     for(const d of L.doors){

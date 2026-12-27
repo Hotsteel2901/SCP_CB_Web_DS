@@ -57,6 +57,7 @@ with sync_playwright() as pw:
   p.wait_for_function("id=>SCP.game.lastEnding===id",arg='A2' if early else 'A1',timeout=18000,polling=100);shot('run-ending-A2.png' if early else 'run-ending.png');assert not errors
   print('FULL INPUT RUN',p.evaluate('pilot.now()'),flush=True)
   if '--branches' in sys.argv:
+   failed=[]
    for branch in ['B2','B3','A2']:
     try:
      p.reload();p.locator('#loadBtn').click(force=True);p.wait_for_function("SCP.game.state==='play'&&SCP.game.gateUnlocked&&SCP.game.remoteDoors",timeout=120000,polling=100);inject();relock()
@@ -70,7 +71,9 @@ with sync_playwright() as pw:
      p.wait_for_function("id=>SCP.game.lastEnding===id",arg=branch,timeout=30000,polling=100)
      shot('run-ending-'+branch+'.png');assert not errors;print('CHECKPOINT INPUT BRANCH',branch,p.evaluate('pilot.now()'),flush=True)
     except Exception as err:
+     failed.append(branch)
      print('BRANCH STOP',branch,str(err),p.evaluate('pilot.now()'),flush=True);shot('run-attempt-'+branch+'.png')
+   assert not failed,failed
  except Exception as e:
   print('RUN STOP',str(e),p.evaluate("({state:window.pilot?.now(),launch:document.querySelector('#launchNote')?.textContent,hint:document.querySelector('#hint').textContent,keys:SCP.game.keys,lock:SCP.game.pointerLocked,ui:SCP.game.uiOpen})"),flush=True);
   try:shot('run-last.png')

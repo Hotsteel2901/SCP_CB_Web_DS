@@ -491,7 +491,7 @@ window.SCP = window.SCP || {};
     ctx.addPickup('keycard5', cx, 0.5, cz + 3.0);
     lit(ctx, 0xff9060, 0.5, 10, cx, H - 0.6, cz);
     it(ctx, cx - 1.0, cz + 3.2, 1.3, 2.0,
-      function () { return ctx.game.warheadsOn ? '[E] 拉下闸门：关闭阿尔法核弹头' : '阿尔法核弹头已关闭'; },
+      function () { return ctx.game.warheadsOn ? '[E] 拉下闸门：关闭阿尔法核弹头' : '[E] 推上闸门：武装阿尔法核弹头'; },
       function () { ctx.game.toggleWarheads(); });
     it(ctx, cx + 1.0, cz + 3.2, 1.3, 2.0,
       function () { return ctx.game.remoteDet ? '[E] 取消远程引爆' : '[E] 启动远程引爆'; },

@@ -34,6 +34,16 @@ window.SCP = window.SCP || {};
   };
   A.isPaused=()=>paused;
   A.resume = function () { if (ctx && ctx.state === 'suspended') ctx.resume().catch(()=>{}); };
+  A.spatial=function(game,x,z){
+    const p=game.player,dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz);
+    const blocked=game.area==='facility'&&game.layout&&d>1&&
+      !S.losClear(game.layout,p.x,p.z,x,z,.65);
+    return {
+      pan:Math.max(-.9,Math.min(.9,(dx*Math.cos(p.yaw)-dz*Math.sin(p.yaw))/10)),
+      gain:(blocked?.38:1)/(1+d*.23+d*d*.005),
+      cutoff:blocked?1150:0
+    };
+  };
   A.sample=function(name,vol=0.26,x,z){
     if(!ctx||!S.soundbank||muted||paused) return;
     const variation=sampleNumber++%3, key=name+':'+variation;
@@ -47,9 +57,17 @@ window.SCP = window.SCP || {};
     src.connect(g);
     const p=S.game?.player;
     if(Number.isFinite(x)&&Number.isFinite(z)&&p&&ctx.createStereoPanner){
-      const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz);
-      const pan=ctx.createStereoPanner(); pan.pan.value=Math.max(-.9,Math.min(.9,(dx*Math.cos(p.yaw)-dz*Math.sin(p.yaw))/10));
-      g.gain.value=vol/(1+d*.23+d*d*.005); g.connect(pan);pan.connect(sfxBus);
+      const field=A.spatial(S.game,x,z);
+      const pan=ctx.createStereoPanner();
+      pan.pan.value=field.pan;
+      g.gain.value=vol*field.gain;
+      if(field.cutoff){
+        const wall=ctx.createBiquadFilter();
+        wall.type='lowpass';
+        wall.frequency.value=field.cutoff;
+        g.connect(wall);wall.connect(pan);
+      }else g.connect(pan);
+      pan.connect(sfxBus);
     } else g.connect(sfxBus);
     src.start();
   };

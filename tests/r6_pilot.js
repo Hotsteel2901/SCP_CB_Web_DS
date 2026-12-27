@@ -80,7 +80,7 @@ function interact(name,word,index=0){
  room(name);const r=w.rooms[name],it=w.interact.filter(it=>!it.door&&(it.area||'facility')==='facility'&&roomOf(it.x,it.z)===r.cell&&it.hint().includes(word))[index];
  if(!it)throw Error('missing interaction '+word+' in '+name);
  let cause;for(const rad of [.72,1.05,.45,1.28,.58,1.65]){
-  try{local(it.x,it.z,rad,true);}catch(e){reset();cause=e.message;continue;}aim(it.x,it.z);if(document.querySelector('#hint').textContent===it.hint()){press('KeyE');log(it.hint());return;}
+  try{local(it.x,it.z,rad,true);}catch(e){reset();cause=e.message;continue;}aim(it.x,it.z);if(document.querySelector('#hint:not(.hidden)')?.textContent===it.hint()){press('KeyE');log(it.hint());return;}
  }
  throw Error('could not focus '+word+' at '+JSON.stringify([it.x,it.z])+' hinted '+document.querySelector('#hint').textContent+' path: '+cause);
 }

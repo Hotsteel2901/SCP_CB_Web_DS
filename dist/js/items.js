@@ -54,40 +54,6 @@ window.SCP = window.SCP || {};
     }
   };
 
-  S.RECIPES = function (itemId, setting) {
-    const lv = itemId.startsWith('keycard') ? parseInt(itemId.slice(7)) : 0;
-    if (lv) {
-      if (setting === 0) return 'scrap';
-      if (setting === 1) return lv > 1 ? 'keycard' + (lv - 1) : 'scrap';
-      if (setting === 2) return itemId;
-      if (setting === 3) return 'keycard' + Math.min(5, lv + 1);
-      if (setting === 4) {
-        if (Math.random() < 0.3) return 'scrap';
-        return 'keycard' + Math.min(5, lv + 2);
-      }
-    }
-    if (itemId === 'eyedrops') {
-      if (setting === 3) return 'eyedrops';
-      if (setting === 4) return 'superdrops';
-      if (setting <= 1) return 'scrap';
-      return 'eyedrops';
-    }
-    if (itemId === 'battery') {
-      if (setting === 4 && Math.random() < 0.5) return 'keycard1';
-      if (setting <= 1) return 'scrap';
-      return 'battery';
-    }
-    if (itemId === 'firstaid') {
-      if (setting <= 1) return 'scrap';
-      return 'firstaid';
-    }
-    if (itemId === 'scrap') {
-      if (setting === 4 && Math.random() < 0.25) return 'battery';
-      return 'scrap';
-    }
-    if (setting <= 1) return 'scrap';
-    return itemId;
-  };
   S.SETTING_NAMES = ['粗制', '糙制', '1:1', '精制', '极精制'];
 
   S.Inventory = function (game) {

@@ -303,11 +303,65 @@ window.SCP = window.SCP || {};
     ['office4',3],['eleccenter',3],['room079',3],['sroom',4],['gateaentrance',5],['gateB',5]
   ];
   S.PROGRESSION_ROOMS=Object.freeze(PROGRESSION_ROOMS.map(Object.freeze));
+  // Validate the post-breach facility graph. A high card alone cannot lift
+  // either lockdown. Each stage must be reachable before its reward is used.
+  // The final stage covers both exits and both optional branch controls.
+  const r6Stages = [
+    [0, 0, ['storage']],
+    [1, 0, ['testroom']],
+    [2, 0, ['room914']],
+    [3, 0, ['surveillance']],
+    [3, 1, ['room049']],
+    [4, 1, ['chamber106', 'room008', 'room079']],
+    [4, 2, ['eleccenter', 'sroom']],
+    [5, 2, ['nuke', 'gateaentrance', 'gateB']]
+  ];
+  function validateR6(L, rooms) {
+    const start = L.get(4, 0);
+    if (!start || start !== rooms.get('chamber173')) return false;
+    const graph = new Map();
+    for (const cell of L.cells.values()) {
+      const edges = [];
+      graph.set(cell, edges);
+      for (const side in S.DIRS) {
+        const door = cell.doors[side];
+        if (!cell.open[side]) {
+          if (door) return false;
+          continue;
+        }
+        const {dc, dr, opp} = S.DIRS[side];
+        const next = L.get(cell.c + dc, cell.r + dr);
+        if (!next?.open[opp] || next.doors[opp] !== door) return false;
+        // The scripted opening releases only the spawn door.
+        if (door?.broken || (door?.locked && cell !== start && next !== start)) continue;
+        const seal = door?.checkpoint ? (door.r === 7 ? 1 : door.r === 15 ? 2 : 0) : 0;
+        edges.push({next, level: door?.level ?? 0, seal});
+      }
+    }
+    function reach(card, cleared) {
+      const seen = new Set([start]);
+      for (const cell of seen) {
+        for (const edge of graph.get(cell)) {
+          if (edge.level <= card && edge.seal <= cleared) seen.add(edge.next);
+        }
+      }
+      return seen;
+    }
+    for (const [card, cleared, targets] of r6Stages) {
+      const seen = reach(card, cleared);
+      if (!targets.every(type => seen.has(rooms.get(type)))) return false;
+      if (card === 5 && seen.size !== graph.size) return false;
+    }
+    // Even an early level-five upgrade must respect both lockdowns.
+    for (const cell of reach(5, 0)) if (cell.r >= 7) return false;
+    for (const cell of reach(5, 1)) if (cell.r >= 15) return false;
+    return true;
+  }
   S.checkSolvable=function(L){
     const rooms=new Map(Array.from(L.cells.values()).filter(c=>c.special).map(c=>[c.special.type,c]));
-    return stages(L).every(([name,key])=>S.findPath(L,L.get(4,0),rooms.get(name),d=>d.level<=key));
+    if (L.version === 6) return validateR6(L, rooms);
+    return PROGRESSION_ROOMS.every(([name,key])=>S.findPath(L,L.get(4,0),rooms.get(name),d=>d.level<=key));
   };
-  const stages=L=>L.version===5?PROGRESSION_ROOMS:[['storage',0],['testroom',1],['room914',2],['surveillance',3],['room049',3],['chamber106',4],['room008',4],['room079',4],['eleccenter',4],['sroom',4],['gateaentrance',5],['gateB',5]];
   function finishLayout(L,seed){
     L.originalSeed=seed;
     if(L.version===6){S.assignR6Side?.(L);S.assignR6Halls?.(L);}
@@ -318,10 +372,12 @@ window.SCP = window.SCP || {};
       const L=genOnce(seed+(i?'#'+i:''),version);
       if(S.checkSolvable(L)) return finishLayout(L,seed);
     }
+    // R6 retries never weaken door tiers. Preserve legacy R5 seed repair.
+    if (version === 6) throw new Error('地图校验失败：检查点或必经房间不可达');
     // Repair only non-checkpoint route blockers; never reduce the zone or B-gate tier.
     const L=genOnce(seed+'#fallback',version);
     const rooms=new Map(Array.from(L.cells.values()).filter(c=>c.special).map(c=>[c.special.type,c]));
-    for(const [name,key] of stages(L)){
+    for(const [name,key] of PROGRESSION_ROOMS){
       const path=S.findPath(L,L.get(4,0),rooms.get(name),d=>!d.checkpoint||d.level<=key);
       if(!path) throw new Error('地图无有效必经路线：'+name);
       for(let i=1;i<path.length;i++){
