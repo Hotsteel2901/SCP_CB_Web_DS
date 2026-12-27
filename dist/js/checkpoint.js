@@ -189,7 +189,7 @@ window.SCP = window.SCP || {};
         for(const other of panels) if(other.name!==name) other.name.value=name.value;
       };
       box.append(row,note);
-      if(id==='menu') el('startBtn').closest('.row').after(box);
+      if(id==='menu') el('slotMount').append(box);
       else el('saveNote').after(box);
       return {select,name,note};
     });

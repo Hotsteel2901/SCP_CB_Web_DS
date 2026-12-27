@@ -8,7 +8,7 @@ if out==root:
 out.mkdir(parents=True,exist_ok=True)
 for f in ('index.html','favicon.ico','favicon.svg','apple-touch-icon.png','ATTRIBUTION.md'):
     shutil.copy2(root/f,out/f)
-for d in ('lib','js'):
+for d in ('lib','js','assets'):
     dest=out/d
     dest.mkdir(exist_ok=True)
     for f in (root/d).iterdir():

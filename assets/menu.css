@@ -1,0 +1,114 @@
+#menu {
+  --gold:#ffb545; --edge:max(6vw,env(safe-area-inset-left),22px);
+  --head:calc(clamp(52px,10vh,90px) + env(safe-area-inset-top));
+  background:linear-gradient(90deg,#030608e0,transparent 65%),url(vault.webp) 65% center/cover #090b0c;
+  color:#f4f1e9; font:16px Arial,"Noto Sans SC",sans-serif;
+}
+#menu::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(#0008,transparent 24%,transparent 68%,#020404ad),repeating-linear-gradient(transparent 0 3px,#0001 3px 4px)}
+#menuHead{display:flex;align-items:center;justify-content:space-between;width:100%;height:var(--head);padding:env(safe-area-inset-top) var(--edge) 0;position:relative;background:linear-gradient(#0007,transparent)}
+#siteMark,.camStamp{font:bold 12px monospace;letter-spacing:.18em;color:#e2dfd6}
+#siteMark i,.camStamp i{display:inline-block;width:8px;height:8px;background:#fb513a;box-shadow:0 0 10px #ff381888;margin-right:12px}
+#siteMark span{color:#b3793e}
+.camStamp{position:absolute;bottom:6%;right:var(--edge);opacity:.82;font-size:11px}
+.camStamp i{border-radius:50%}
+#menuHead .language{margin:0;gap:6px}
+#menuHead label{font-size:0}
+#menuHead select,#menuBack{font:14px Arial,sans-serif;letter-spacing:.06em;color:#eee;border:1px solid #fff4;background:#1119;padding:0 12px;height:40px;cursor:pointer}
+#menu option{background:#171a1c}
+#menuDeck{position:relative;display:flex;align-items:stretch;overflow:hidden;width:100%;flex:1;min-height:0}
+#menuDeck>section{flex:0 0 100%;width:100%;min-width:0;max-width:none;max-height:none;height:100%;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#917044 #191b1b}
+#titlePage{display:flex;padding:2vh var(--edge) 9vh}
+.titleRail{width:clamp(300px,26vw,410px);margin:auto 0;max-width:100%;container-type:inline-size}
+#menu #titlePage h1{text-align:left;line-height:1;font-family:Arial,sans-serif;letter-spacing:0;color:#efece4;text-shadow:0 3px 30px #0007;margin:0 0 clamp(24px,6vh,60px)}
+#titlePage h1 strong{display:block;font-size:47cqw;line-height:.84;font-weight:1000;letter-spacing:.005em;margin-left:-.028em;transform:scaleX(.99);transform-origin:left;width:92%;-webkit-text-stroke:.008em}
+#titlePage h1 span{display:flex;justify-content:center;align-items:center;gap:5%;font-weight:800;font-size:8cqw;letter-spacing:.48em;color:inherit;margin-top:14px;white-space:nowrap}
+#titlePage h1 span::before,#titlePage h1 span::after{content:"";height:2px;background:#eae5d8;flex:1}
+#titlePage h1 span::after{margin-left:-.48em}
+html[lang=en] #titlePage h1 span{font-size:7cqw;letter-spacing:.04em;gap:3%}
+#titlePage nav{display:grid;gap:7px}
+#titlePage button,#menu .action{position:relative;display:flex;align-items:center;gap:17px;width:100%;text-align:left;padding:0 22px;height:clamp(48px,7.2vh,66px);font:600 17px Arial,sans-serif;letter-spacing:.1em;border:1px solid #fff3;border-left:3px solid #ffffff85;background:linear-gradient(90deg,#161918f5,#0c1011a8);color:#f0f0eb;cursor:pointer}
+#titlePage button::before{content:"";width:22px;height:22px;background:currentColor;mask:var(--glyph) center/contain no-repeat;-webkit-mask:var(--glyph) center/contain no-repeat}
+#titlePage button::after{content:"";width:7px;height:7px;transform:rotate(45deg);border:solid currentColor;border-width:2px 2px 0 0;margin-left:auto;opacity:.65}
+#titlePage #startBtn,#menu .action{background:var(--gold);border-color:var(--gold);color:#140f09;font-weight:800}
+#titlePage #startBtn{clip-path:polygon(0 0,100% 0,100% calc(100% - 13px),calc(100% - 13px) 100%,0 100%)}
+#titlePage button:is(:hover,:active),#menu .action:hover{background:#f2eee3;color:#111}
+#menu :focus-visible{outline:3px solid white;outline-offset:2px}
+#menu #launchNote{display:block;color:#ffd491;line-height:1.45;padding:0;margin-top:8px;font-size:13px}
+#menuDeck .panel{padding:4vh max(var(--edge),calc((100% - 680px)/2)) calc(5vh + env(safe-area-inset-bottom));background:linear-gradient(100deg,#0a0d0ff7,#121415e8);box-shadow:none;border:0;border-top:1px solid #ffffff26}
+#menu h2{font-size:clamp(22px,4vh,32px);letter-spacing:.08em;padding-left:16px;border-left:5px solid var(--gold);margin-bottom:20px}
+#menu .panel .row{justify-content:flex-start;gap:12px 18px;margin:12px 0}
+#menu .panel label{display:flex;align-items:center;gap:7px;color:#e0ded8!important;font-size:15px!important;min-height:40px;max-width:100%}
+#menu .panel :is(select,input[type=text],button){min-height:42px;max-width:100%;font-size:15px;border-color:#ffffff42}
+#menu input{accent-color:var(--gold)}
+#menu .panel .options{border-top:1px solid #fff2;padding-top:12px}
+#menu details{border:1px solid #fff3;background:#0003;padding:12px;margin:12px 0;line-height:1.6;color:#d9d7d0}
+#menu summary{color:var(--gold);cursor:pointer;font-size:16px;line-height:30px}
+#menu .panel .help{font-size:15px;line-height:1.85;color:#d6d6d1}
+#menu .help b{color:var(--gold)}
+#menu .action{justify-content:center;margin-top:12px}
+#menu #slotMount>div{background:#0003!important;border-color:#fff3!important;padding:14px!important}
+@media(max-aspect-ratio:4/5){
+ #menu{background-position:70% center;background-image:linear-gradient(0deg,#030608fa 0%,#03060894 40%,transparent 77%),url(vault.webp)}
+ #titlePage{padding-bottom:max(5vh,env(safe-area-inset-bottom))}
+ .titleRail{margin:auto auto 0;width:min(100%,390px)}
+ #titlePage h1 strong{font-size:37cqw}
+ #titlePage h1 span{width:80%}
+ #menu #titlePage h1{margin-bottom:4vh}
+ .camStamp{display:none}
+ #siteMark{font-size:10px;letter-spacing:.1em}
+ #menuHead select{font-size:12px;padding:0 4px}
+ #menu .panel .row{gap:6px 10px}
+}
+@media(max-height:540px) and (orientation:landscape){
+ #menu{--head:46px;--edge:max(5vw,env(safe-area-inset-left),20px)}
+ #titlePage{padding-block:8px 14px}
+ .titleRail{width:clamp(225px,34vw,306px)}
+ #menu #titlePage h1{margin-bottom:14px;display:flex;align-items:center;gap:8%}
+ #titlePage h1 strong{font-size:20cqw;width:43%}
+ #titlePage h1 span,html[lang=en] #titlePage h1 span{white-space:normal;width:49%;font-size:7cqw;letter-spacing:.1em;margin:0}
+ html[lang=en] #titlePage h1 span{font-size:5.8cqw}
+ #titlePage h1 span::before,#titlePage h1 span::after{display:none}
+ #titlePage button{height:clamp(44px,13vh,54px);font-size:15px}
+ #titlePage nav{gap:4px}
+ #menuHead select,#menuBack{height:34px}
+ #menuDeck .panel{padding-block:14px 32px}
+}
+#sessionPage>.row,#optionsPage>.row:not(#keyList){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#menu #sessionPage>.row{grid-template-columns:auto minmax(0,1fr)}
+#menu .panel input[type=range]{min-width:48px;max-width:100%;flex:1}
+#menu .panel input[type=checkbox]{width:20px;height:20px;flex-shrink:0}
+#menu #sessionPage>.row :is(input,select){width:100%;min-width:0;height:44px}
+#menu .panel #slotMount label{display:grid;grid-template-columns:auto minmax(0,1fr);width:100%}
+#menu .panel #slotMount :is(input,select){width:100%!important;max-width:none!important}
+#menu #slotMount p{text-align:left}
+#pause .panel,#inv .panel,#achv .panel{
+  border:1px solid #f8efe134;border-top:3px solid #ffb545;
+  background:linear-gradient(120deg,#191c1ff7,#0b0e11f7);box-shadow:0 16px 60px #000b;
+  font-family:Arial,sans-serif;scrollbar-width:thin;scrollbar-color:#9c7640 #161618}
+:is(#pause,#inv,#achv) .panel h1{text-align:left;font-weight:700;letter-spacing:.1em!important;border-bottom:1px solid #fff2;padding-bottom:12px}
+:is(#pause,#inv,#achv) .btn{border-color:#ffffff38;min-height:44px;background:#ffffff08;color:#eee;margin:0;letter-spacing:.04em;padding:8px 12px}
+#pause .row:has(#resumeBtn){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#pause #resumeBtn,#inv #invClose{background:#ffb545;color:#19140e;font-weight:700}
+#pause #resumeBtn{grid-column:1/-1}
+#pause :is(.sub,.touch-settings){text-align:left;letter-spacing:.05em}
+#pause input{accent-color:#ffb545}
+#pause .panel>.row:last-of-type label{display:flex;gap:8px;align-items:center;color:#ccc}
+#pause .btn.danger{color:#ffa18a}
+#inv #invTip{color:#c7c5be}
+#inv .slot{background:linear-gradient(145deg,#252a2e,#141719);border:1px solid #ffffff40}
+#inv .slot.equipped{border-color:#ffb545;box-shadow:inset 0 -3px #ffb545}
+#inv .slot .eq{color:#ffb545}
+#inv #invClose{min-width:120px}
+@media(max-width:520px){
+ #menu #optionsPage>.row:not(#keyList){grid-template-columns:1fr}
+ #pause .row:has(#resumeBtn){grid-template-columns:repeat(2,minmax(0,1fr))}
+ #menu .panel .touch-settings label{font-size:13px!important}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #inv .panel{max-height:97dvh;padding:10px 18px}
+ #inv #invGrid{grid-template-columns:repeat(5,minmax(0,100px));margin:8px 0}
+ #inv .slot{min-height:86px}
+ #inv .slot img{width:28px;height:28px}
+ #inv .panel h1{font-size:16px!important;padding-bottom:6px}
+ #inv .row{margin:2px 0}
+}

@@ -42,3 +42,7 @@ It is not represented as a release by Undertow Games or the SCP Wiki.
 | [SCP-1162](https://scp-wiki.wikidot.com/scp-1162) | See article history / official metadata |
 | [SCP-1499](https://scp-wiki.wikidot.com/scp-1499) | See article history / official metadata |
 | [SCP-420-J](https://scp-wiki.wikidot.com/scp-420-j) | See article history / official metadata |
+
+## Menu artwork and interface
+
+The original industrial vault background in `assets/vault.webp` was generated for Dead Circuit with OpenAI image generation. It is used only on the title screen. Touch icons and the new intake and facility details are drawn in code. No PC game textures or audio were imported for this update.

@@ -235,6 +235,7 @@ html[lang=en] #console button{letter-spacing:0;padding-inline:5px}
 }
 @media(max-width:420px){#invGrid{grid-template-columns:repeat(3,minmax(0,110px))}}
 </style>
+<link rel="stylesheet" href="assets/menu.css">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -267,10 +268,9 @@ html[lang=en] #console button{letter-spacing:0;padding-inline:5px}
 </div>
 
 <div id="menu" class="overlay">
-  <div class="panel">
-    <h1>SCP<span data-en=": ">：</span><span class="titleText" data-en="Containment Breach">收容失效</span></h1>
-    <div class="sub" data-en="SECURE NETWORK / DEAD CIRCUIT R6 · FAN GAME">SECURE NETWORK / DEAD CIRCUIT R6 · 独立同人重制</div>
-    <div class="warnStripe"></div>
+  <header id="menuHead">
+    <div id="siteMark"><i></i>SITE–19 <span>//</span> DEAD CIRCUIT</div>
+    <button id="menuBack" hidden><span aria-hidden="true">←</span> <span data-en="Main menu">主菜单</span></button>
     <div class="row language">
       <label for="languageInput">语言 / Language</label>
       <select id="languageInput">
@@ -278,6 +278,24 @@ html[lang=en] #console button{letter-spacing:0;padding-inline:5px}
         <option value="en" lang="en">English</option>
       </select>
     </div>
+  </header>
+  <div id="menuDeck">
+    <section id="titlePage">
+      <div class="titleRail">
+        <h1><strong>SCP</strong><span data-en="CONTAINMENT BREACH">收容失效</span></h1>
+        <nav>
+          <button id="startBtn" data-en="Start game">开始游戏</button>
+          <button id="loadBtn" class="hidden" data-en="Load game">读取存档</button>
+          <button id="openSession" data-en="Difficulty &amp; saves">难度与存档</button>
+          <button id="openOptions" data-en="Settings">游戏设置</button>
+          <button id="openGuide" data-en="Field guide">生存指南</button>
+        </nav>
+        <div id="launchNote" role="status"></div>
+      </div>
+      <div class="camStamp" aria-hidden="true"><i></i> CAM 04 &nbsp; / &nbsp; LCZ</div>
+    </section>
+    <section id="sessionPage" class="panel">
+      <h2 data-en="Difficulty &amp; saves">难度与存档</h2>
     <div class="row">
       <label for="seedInput" style="font-size:13px;color:#aaa"><span data-en="Map seed">地图种子</span></label>
       <input type="text" id="seedInput" maxlength="128" placeholder="留空 = 随机">
@@ -287,10 +305,13 @@ html[lang=en] #console button{letter-spacing:0;padding-inline:5px}
         <option value="euclid" data-en="Euclid · Save at terminals">Euclid · 终端存档</option>
         <option value="keter">Keter</option>
       </select>
-      <button class="btn" id="startBtn" data-en="▶ Start game">▶ 开始游戏</button>
-      <button class="btn hidden" id="loadBtn" data-en="Load game">读取存档</button>
-      <span id="launchNote" role="status"></span>
     </div>
+      <div id="slotMount"></div>
+      <button class="action" id="newRun" data-en="Start new game">开始新游戏</button>
+      <button class="action hidden" id="resumeSlot" data-en="Load selected save">读取所选存档</button>
+    </section>
+    <section id="optionsPage" class="panel">
+      <h2 data-en="Settings">游戏设置</h2>
     <div class="row" style="font-size:12px;color:#777">
       <label><span data-en="Mouse sensitivity">鼠标灵敏度</span> <input type="range" id="sensInput" min="2" max="20" value="8"></label>
       <label><span data-en="Volume">音量</span> <input type="range" id="volInput" min="0" max="100" value="80"></label>
@@ -316,6 +337,9 @@ html[lang=en] #console button{letter-spacing:0;padding-inline:5px}
       <div id="keyNotice" role="status"></div>
       <p data-en="Gamepad · Left stick to move, right stick to look. A to interact, B to sneak, X for flashlight, Y for inventory, LB to sprint, RB to blink, Start to pause. Use a keyboard, mouse or touchscreen for menus.">标准手柄 · 左右摇杆移动和转向，A 互动，B 静步，X 手电，Y 背包，LB 冲刺，RB 眨眼，Start 暂停。菜单仍需键鼠或触屏。</p>
     </details>
+    </section>
+    <section id="guidePage" class="panel">
+      <h2 data-en="Field guide">生存指南</h2>
     <div class="help" lang="en" hidden>
       <b>Dead Circuit R6</b> · You are D-9341. Report for cleaning duty. When the locks fail, find a way out of the facility.<br>
       <b>Escape route</b> · Find a higher-level keycard. Lift the lockdown in Light Containment surveillance and seal the 008 container in Heavy Containment. Restore power in the Entrance Zone electrical center and disable remote door control. Return to Heavy Containment to negotiate with SCP-079. Restore remote control, then head to Gate A or Gate B.<br><br>
@@ -343,7 +367,8 @@ html[lang=en] #console button{letter-spacing:0;padding-inline:5px}
       · 检查点大门可以关上，挡住身后的东西。特斯拉门放电前有预警声。
     </div>
     <div class="credit" lang="en" hidden>Fan game based on SCP – Containment Breach by Undertow Games (Regalis)<br>SCP Wiki · CC BY-SA 3.0 · Procedural textures and sound effects · Chrome or Edge recommended</div>
-    <div class="credit" lang="zh">同人重制 · 原作《SCP – Containment Breach》by Undertow Games (Regalis)<br>SCP 设定源自 SCP 基金会 Wiki（CC BY-SA 3.0）· 本作贴图/音效均为程序即时生成 · 建议 Chrome/Edge 桌面端游玩</div>
+    <div class="credit" lang="zh">同人重制 · 原作《SCP – Containment Breach》by Undertow Games (Regalis)<br>SCP 设定源自 SCP 基金会 Wiki（CC BY-SA 3.0）· 场景使用程序贴图及合成音效 · 建议 Chrome/Edge 桌面端游玩</div>
+    </section>
   </div>
 </div>
 
@@ -460,5 +485,6 @@ html[lang=en] #console button{letter-spacing:0;padding-inline:5px}
 <script src="js/r6-maintenance.js"></script>
 <script src="js/achv.js"></script>
 <script src="js/mobile.js"></script>
+<script src="js/menu.js"></script>
 </body>
 </html>

@@ -27,6 +27,153 @@ window.SCP = window.SCP || {};
     }
   }
 
+  // art2 replaces the base panels. Apply the final paint layer once, to the
+  // actual canvases used by the renderer, before generating their normal maps.
+  S.finishFacility = function (T) {
+    const wear = S.makeRng('industrial-coatings');
+    function paint(t, draw) {
+      if (t.userData.coated) return;
+      const c = t.image, x = c.getContext('2d');
+      x.save();
+      x.scale(c.width / 512, c.height / 512);
+      draw(x);
+      x.restore();
+      t.userData.coated = true;
+      t.needsUpdate = true;
+    }
+    function weather(x, count) {
+      for (let i = 0; i < count; i++) {
+        const u = wear.range(0, 512), v = wear.range(0, 512);
+        x.fillStyle = wear.chance(.48) ? '#1e201f45' : '#e7e5d747';
+        x.fillRect(u, v, wear.range(1, 6), wear.range(.5, 2));
+      }
+      const falloff = x.createLinearGradient(0, 0, 0, 512);
+      for (const [at, alpha] of [[0,.73],[.12,.18],[.46,0],[.83,.08],[.97,.44],[1,.78]]) {
+        falloff.addColorStop(at, 'rgba(13,16,17,' + alpha + ')');
+      }
+      x.fillStyle = falloff;
+      x.fillRect(0, 0, 512, 512);
+    }
+    function wall(t, upper, base, line, stamp) {
+      paint(t, x => {
+        x.fillStyle = upper; x.fillRect(0, 0, 512, 512);
+        x.fillStyle = base; x.fillRect(0, 339, 512, 173);
+        x.fillStyle = line; x.fillRect(0, 301, 512, 31); x.fillRect(0, 291, 512, 4);
+        x.fillStyle = '#101315b0'; x.fillRect(0, 339, 512, 5);
+        x.fillStyle = '#e8e7ddbb'; x.font = 'bold 21px monospace';
+        x.fillText(stamp, 35, 324);
+        for (let i = 0; i < 6; i++) {
+          x.fillRect(428 + i * 8, 307, i % 3 + 1, 19);
+        }
+        for (const u of [0, 256]) {
+          x.fillStyle = '#28282890'; x.fillRect(u, 0, 3, 512);
+          x.fillStyle = '#ffffff37'; x.fillRect(u + 3, 0, 2, 512);
+          for (const v of [34, 232, 380, 472]) {
+            const px = u + 20;
+            const stain = x.createLinearGradient(0, v, 0, v + wear.range(18, 105));
+            stain.addColorStop(0, '#62341280'); stain.addColorStop(1, '#62341200');
+            x.fillStyle = stain; x.fillRect(px - 3, v, 5, 105);
+            x.fillStyle = '#f3ebd976'; x.beginPath(); x.arc(px, v + 1, 5, 0, 7); x.fill();
+            x.fillStyle = '#201e1ac9'; x.beginPath(); x.arc(px, v, 5, 0, 7); x.fill();
+          }
+        }
+        // Patches of oxidized paint collect along the exposed edge.
+        for (let i = 0; i < 90; i++) {
+          x.fillStyle = wear.chance(.5) ? '#cec3acab' : '#51372bee';
+          x.fillRect(wear.range(0, 512), wear.range(330, 338), wear.range(.5, 7), wear.range(.5, 4));
+        }
+        weather(x, 1150);
+      });
+    }
+    wall(T.lczWall, '#e0e1d863', '#334143ce', '#aa461eee', 'LCZ   /   01');
+    wall(T.hczWall, '#69798145', '#262c30cc', '#b9821ef0', 'HCZ   /   02');
+    wall(T.ezWall, '#a6b2af4f', '#3d515cd1', '#265266f2', 'EZ   /   03');
+    for (const floor of [T.lczFloor,T.hczFloor,T.ezFloor]) {
+      paint(floor, x => {
+        // Scored slab edges, isolated repair marks and shadowed fasteners.
+        for (let u=0;u<512;u+=128) for(let v=0;v<512;v+=128) {
+          const shade = x.createLinearGradient(u,v,u+126,v+126);
+          shade.addColorStop(0,'#ebe7d923'); shade.addColorStop(1,'#12141836');
+          x.fillStyle=shade; x.fillRect(u+3,v+3,122,122);
+          x.strokeStyle='#16191e85'; x.lineWidth=2; x.strokeRect(u+1,v+1,126,126);
+          x.fillStyle='#eee7da60'; x.fillRect(u+3,v+3,122,1);
+          if (floor===T.hczFloor) {
+            for(let a=14;a<124;a+=20) for(let b=14;b<124;b+=20) {
+              x.save(); x.translate(u+a,v+b);
+              x.rotate((a+b)%40===8?Math.PI/4:-Math.PI/4);
+              x.fillStyle='#00000098'; x.fillRect(-7,-2,14,5);
+              x.fillStyle='#c1cace61'; x.fillRect(-7,-2,14,2);
+              x.restore();
+            }
+          }
+          if (floor!==T.ezFloor) for (const i of [10,118]) for (const j of [10,118]) {
+            x.fillStyle='#dedad681'; x.beginPath(); x.arc(u+i,v+j+1,3,0,7); x.fill();
+            x.fillStyle='#101517cf'; x.beginPath(); x.arc(u+i,v+j,3,0,7); x.fill();
+          }
+        }
+        for (let n=0;n<65;n++) {
+          x.save(); x.translate(wear.range(0,512),wear.range(0,512)); x.rotate(wear.range(0,Math.PI));
+          x.fillStyle=wear.chance(.5)?'#dedace31':'#1414114a';
+          x.fillRect(-2,0,wear.range(3,27),wear.range(.5,1.5));
+          x.restore();
+        }
+      });
+    }
+    for (const t of [T.door,T.doorBig]) {
+      paint(t, x => {
+        const safety = t === T.doorBig ? '#c6612a' : '#cc9a3b';
+        x.fillStyle = '#15191b'; x.fillRect(0, 0, 512, 512);
+        const steel = x.createLinearGradient(0,0,512,0);
+        for (const [u,color] of [[0,'#22272b'],[.13,'#5b6568'],[.57,'#818c8e'],[1,'#363a3c']]) steel.addColorStop(u,color);
+        x.fillStyle = steel; x.fillRect(12, 8, 488, 496);
+        for (const v of [32,330]) {
+          x.fillStyle = '#a2a5a2'; x.fillRect(58, v, 392, 138);
+          x.fillStyle = '#242a2e'; x.fillRect(56, v - 3, 392, 138);
+          x.fillStyle = '#424b50'; x.fillRect(74, v + 7, 356, 116);
+        }
+        x.fillStyle = '#25282b'; x.fillRect(12,204,488,70);
+        x.fillStyle = safety; x.fillRect(12,198,488,5); x.fillRect(12,275,488,5);
+        for (let n = 0; n < 6; n++) {
+          const u = n * 76 + 20;
+          x.beginPath(); x.moveTo(u,270); x.lineTo(u+38,270);
+          x.lineTo(u+82,208); x.lineTo(u+44,208); x.closePath(); x.fill();
+        }
+        for (const u of [32,480]) for(let v = 24; v < 512; v += 66) {
+          x.fillStyle = '#181b1d'; x.beginPath(); x.arc(u,v,8,0,7); x.fill();
+          x.fillStyle = '#949999'; x.fillRect(u-4,v-4,8,5);
+        }
+        weather(x, 1200);
+      });
+    }
+  };
+
+  // One small atlas for every destination in the generated grid. A portal
+  // shows the address on the other side, so revisits are identifiable.
+  S.destinationPlates = function (cells) {
+    const [canvas, x] = cv(1024, 1024);
+    const geometry = new Map();
+    const color = {LCZ:'#f08045',HCZ:'#e7b345',EZ:'#78c4dc',CPA:'#ef5140',CPB:'#ef5140',GATE:'#82c899'};
+    x.font = 'bold 20px monospace';
+    x.textBaseline = 'middle';
+    x.fillStyle = '#12191a'; x.fillRect(0,0,1024,1024);
+    for (const cell of cells.values()) {
+      const index = geometry.size, u = (index % 8) * 128, v = Math.floor(index / 8) * 32;
+      x.fillStyle = color[cell.zone]; x.fillRect(u+3,v+5,6,22);
+      x.fillText(cell.zone, u+15, v+17, 40);
+      x.fillStyle = '#eaeee5';
+      x.fillText(String.fromCharCode(65+cell.c)+'–'+String(cell.r+1).padStart(2,'0'), u+68, v+17);
+      const g = new THREE.PlaneGeometry(1.64,.40);
+      const uv = g.attributes.uv;
+      for (let i=0;i<uv.count;i++) {
+        uv.setXY(i, (u + 1 + uv.getX(i)*126)/1024, 1-(v + 31 - uv.getY(i)*30)/1024);
+      }
+      geometry.set(cell, g);
+    }
+    const map = tex(canvas);
+    if (THREE.sRGBEncoding) map.encoding = THREE.sRGBEncoding;
+    return {geometry, material:new THREE.MeshBasicMaterial({map})};
+  };
+
   S.buildTextures = function () {
     const T = {};
 

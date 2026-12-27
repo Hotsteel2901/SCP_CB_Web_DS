@@ -5,6 +5,8 @@ window.SCP = window.SCP || {};
   S.buildWorld = function (game) {
     const L = game.layout;
     const T = game.TEX;
+    S.finishFacility(T);
+    const plates = S.destinationPlates(L.cells);
     const scene = game.scene;
     const rng = S.makeRng(L.seed + ':deco');
 
@@ -202,6 +204,9 @@ window.SCP = window.SCP || {};
       }
     }
 
+    const conduit = (radius, length) => new THREE.CylinderGeometry(radius,radius,length,8,1,true).rotateZ(Math.PI/2);
+    const tube = conduit(.048,1.94), pipe = conduit(.105,CELL), returnPipe = conduit(.052,CELL);
+    const collar = new THREE.CylinderGeometry(.13,.13,.115,8).rotateZ(Math.PI/2);
     for (const cell of L.cells.values()) {
       const zm = zoneMats[cell.zone];
       const cx = S.worldX(cell.c), cz = S.worldZ(cell.r);
@@ -210,10 +215,14 @@ window.SCP = window.SCP || {};
       const fixtures={LCZ:[0xddedff,.72],CPA:[0xf0ac74,.58],HCZ:[0x9dc8e7,.54],CPB:[0x90b3ed,.51],EZ:[0xdcf4cc,.83],GATE:[0xece8c9,.81]};
       const [cTint,cIntensity]=fixtures[cell.zone]||fixtures.LCZ;
       addLight(cTint,cIntensity,9.5,cx,H-.26,cz);
-      // 灯具：金属灯槽 + 发光面板 + 吊杆（合并进静态几何）
-      addBox(mats.dark, 1.72, 0.12, 0.56, cx, H - 0.06, cz, 0, false, cell);
-      bucket(mats.lightPanel).push({ geo: new THREE.PlaneGeometry(1.58, 0.42).rotateX(Math.PI / 2), matrix: S.boxAt(cx, H - 0.125, cz) });
-      for (const ox of [-0.7, 0.7]) bucket(mats.metal).push({ geo: new THREE.CylinderGeometry(0.018, 0.018, 0.16, 5), matrix: S.boxAt(cx + ox, H - 0.02, cz) });
+      // Suspended twin-tube fixture with open guard bars and end caps.
+      addBox(mats.dark, 2.12, .15, .62, cx, H-.18, cz);
+      for (const side of [-1,1]) {
+        addBox(mats.metal, .08,.25,.64, cx + side, H-.22, cz);
+        addBox(mats.metal, .045,.16,.36, cx + side*.81, H-.08, cz);
+        bucket(mats.lightPanel).push({geo:tube,matrix:S.boxAt(cx,H-.279,cz+side*.14)});
+      }
+      for (const offset of [-.79,0,.79]) addBox(mats.trim,.024,.026,.61,cx+offset,H-.339,cz);
 
       for (const d of ['n', 'e']) {
         const dd = S.DIRS[d];
@@ -263,23 +272,25 @@ window.SCP = window.SCP || {};
     function trimPiece(cx, cz, alongX, len, y, h, t, mat) {
       const w = alongX ? len : t;
       const d = alongX ? t : len;
-      bucket(mat || mats.trim).push({ geo: S.texturedBoxGeo(w, h, d, 8), matrix: S.boxAt(cx, y, cz) });
+      bucket(mat || mats.trim).push({ geo: template(w,h,d), matrix: S.boxAt(cx, y, cz) });
     }
     const inner = CELL / 2 - WT / 2;       // 墙内表面到格心
     const gapHalf = GAP / 2;
     const segLen = (CELL - GAP) / 2;
     for (const cell of L.cells.values()) {
       const cx = S.worldX(cell.c), cz = S.worldZ(cell.r);
+      const opens = Object.values(cell.open).filter(Boolean).length;
+      const recessed = !cell.special && !cell.sideType && !cell.hallType && opens >= 2;
       for (const d of ['n', 's', 'e', 'w']) {
         const dd = S.DIRS[d];
         const nb = L.get(cell.c + dd.dc, cell.r + dd.dr);
         const open = cell.open[d] && nb;
         const horiz = (d === 'n' || d === 's');
-        const face = inner - 0.035;
+        const face = (recessed && !open ? INSET : inner) - 0.035;
         const px = d === 'e' ? cx + face : d === 'w' ? cx - face : cx;
         const pz = d === 'n' ? cz - face : d === 's' ? cz + face : cz;
         const spans = open
-          ? [[-1, gapHalf + segLen / 2, segLen], [1, gapHalf + segLen / 2, segLen]]
+          ? [[-1, -gapHalf - segLen / 2, segLen], [1, gapHalf + segLen / 2, segLen]]
           : [[0, 0, CELL]];
         for (const sp of spans) {
           const ox = horiz ? sp[1] : 0, oz = horiz ? 0 : sp[1];
@@ -295,6 +306,25 @@ window.SCP = window.SCP || {};
               geo: S.texturedBoxGeo(horiz ? 0.12 : 0.26, 3.1, horiz ? 0.26 : 0.12, 6),
               matrix: S.boxAt(px + dxx, 1.55, pz + dzz)
             });
+          }
+          if (!cell.special && !cell.sideType && !cell.hallType) {
+            const axis = horiz ? 0 : Math.PI / 2;
+            const outward = d === 'e' || d === 's' ? 1 : -1;
+            const head = (mat,u,y,v,w,h,depth) => addBox(mat,w,h,depth,
+              px + (horiz ? u : -outward*v), y, pz + (horiz ? -outward*v : u), axis);
+            head(mats.trim,0,3.27,.17,1.82,.5,.15);
+            const facing = {n:0,s:Math.PI,e:-Math.PI/2,w:Math.PI/2}[d];
+            bucket(plates.material).push({
+              geo:plates.geometry.get(nb),
+              matrix:S.boxAt(px-dd.dc*.25,3.27,pz+dd.dr*.25,1,1,1,facing)
+            });
+            for (const side of [-1,1]) {
+              head(mats.metal,side*1.12,3.2,.16,.35,.23,.12);
+              head(mats.lightPanel,side*1.12,3.18,.223,.22,.06,.015);
+              // Pair of guide lines stop short of every threshold.
+              head(mats.hazard,side*.86,.005,.96,.052,.008,1.46);
+              head(mats.hazard,side*.75,.005,1.71,.272,.008,.052);
+            }
           }
           // 门楣上方的加固梁
           bucket(mats.dark).push({
@@ -320,29 +350,28 @@ window.SCP = window.SCP || {};
         }
       }
 
-      // 走廊管线：沿墙上方走一根粗管 + 两根细管
-      let opens = 0;
-      for (const d in S.DIRS) if (cell.open[d]) opens++;
-      if (!cell.special && !cell.sideType && !cell.hallType && opens >= 2 && rng.chance(0.55)) {
-        const horiz = rng.chance(0.5);
-        const zoff = horiz ? -inner + 0.34 : 0;
-        const xoff = horiz ? 0 : inner - 0.34;
-        const y = H - 0.42;
-        for (let i = 0; i < 2; i++) {
-          bucket(mats.metal).push({
-            geo: new THREE.CylinderGeometry(0.055 - i * 0.015, 0.055 - i * 0.015, CELL, 8),
-            matrix: S.boxAt(cx + xoff + (horiz ? 0 : i * 0.16), y - i * 0.16, cz + zoff + (horiz ? i * 0.16 : 0))
-              .multiply(new THREE.Matrix4().makeRotationZ(horiz ? Math.PI / 2 : 0))
-              .multiply(new THREE.Matrix4().makeRotationX(horiz ? 0 : Math.PI / 2))
-          });
-        }
-        for (let i = 0; i < 3; i++) {
-          const px = cx + (horiz ? -3 + i * 3 : xoff);
-          const pz = cz + (horiz ? zoff : -3 + i * 3);
-          bucket(mats.dark).push({ geo: S.texturedBoxGeo(horiz ? 0.1 : 0.34, 0.34, horiz ? 0.34 : 0.1, 3), matrix: S.boxAt(px, y + 0.15, pz) });
+      // Route pipes on the room-facing side of the actual wall, including
+      // recessed corridors. Formerly these were hidden behind the inset.
+      if (recessed && rng.chance(.55)) {
+        const preferred = rng.chance(.5) ? 'n' : 'e';
+        const side = !cell.open[preferred] ? preferred : Object.keys(cell.open).find(d=>!cell.open[d]);
+        if (side) {
+          const dir = S.DIRS[side];
+          const alongX = !dir.dc;
+          const place = (geo,mat,u,y,depth) => {
+            const x = cx + dir.dc*(INSET-depth) + (alongX ? u : 0);
+            const z = cz - dir.dr*(INSET-depth) + (alongX ? 0 : u);
+            bucket(mat).push({geo,matrix:S.boxAt(x,y,z,1,1,1,alongX ? 0 : Math.PI/2)});
+          };
+          place(pipe,mats.metal,0,3.31,.24);
+          place(returnPipe,mats.copper,0,3.10,.24);
+          for (const u of [-3.15,-1.15,1.15,3.15]) {
+            place(template(.115,.61,.08),mats.dark,u,3.23,.04);
+            place(template(.085,.072,.37),mats.metal,u,2.978,.185);
+            place(collar,mats.hazard,u,3.31,.24);
+          }
         }
       }
-
       // 杂物：靠墙摆放，绝不影响通行
       if (!cell.special && !cell.sideType && !cell.hallType && opens >= 2) {
         const r = rng.next();
@@ -421,7 +450,7 @@ window.SCP = window.SCP || {};
     })();
 
     // Use one sliding panel geometry and two finishes throughout the facility.
-    const panelGeo=S.texturedBoxGeo(GAP/2,3,.18,GAP);
+    const panelGeo=new THREE.BoxGeometry(GAP/2,3,.18);
     const finishes=[T.door,T.doorBig].map(map=>std(map,{roughness:.55,metalness:.55,normalStrength:1.2}));
     const bandGeo=new THREE.PlaneGeometry(GAP,.5);
     const bandMat=new THREE.MeshBasicMaterial({map:hazardTex,transparent:true});
