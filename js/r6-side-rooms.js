@@ -11,7 +11,7 @@
     if(L.version!==6||[...L.cells.values()].some(c=>c.sideType))return;
     const rng=S.makeRng(L.seed+':r6:start-side-rooms');
     for(const [zone,id] of plan){
-      const cells=[...L.cells.values()].filter(c=>!c.special&&!c.sideType&&!c.hallType&&c.zone===zone&&straight(c));
+      const cells=[...L.cells.values()].filter(c=>!c.bypass&&!c.special&&!c.sideType&&!c.hallType&&c.zone===zone&&straight(c));
       if(cells.length)rng.pick(cells).sideType=id;
     }
   };

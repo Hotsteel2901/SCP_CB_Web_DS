@@ -85,7 +85,7 @@ with sync_playwright() as pw:
         g.blinking=false;bear.update(.1);
         R['1048 exits on observed look-away']=bear.state==='gone'&&!bear.mesh.visible&&!!g.achvUnlocked.a1048;
 
-        console.log("QA: 1048-A start");const a=E.bearA, hall=[...L.cells.values()].find(c=>c.zone==='LCZ'&&!c.special&&!c.sideType&&!c.hallType&&
+        console.log("QA: 1048-A start");const a=E.bearA, hall=[...L.cells.values()].find(c=>(L.revision!==9||c.bypass)&&c.zone==='LCZ'&&!c.special&&!c.sideType&&!c.hallType&&
              Object.values(c.open).filter(Boolean).length===2&&((c.open.n&&c.open.s)||(c.open.e&&c.open.w)));
         const hx=C.worldX(hall.c),hz=C.worldZ(hall.r);
         const offset=hall.open.n?{x:0,z:1}:{x:1,z:0};
@@ -101,6 +101,29 @@ with sync_playwright() as pw:
         R['1048-A same-hall approach produces timed shriek and camera effect']=a.state==='shriek'&&Math.abs(E.roomMotion(.02).shake)>0;
         position({x:hx+4.2*offset.x,z:hz+4.2*offset.z},a);a.update(2);
         R['1048-A leaving hall before shriek ends avoids growth']=a.state==='gone'&&!g.dead;
+        // Open both portals in the fixture. Exercise production movement and the
+        // actual camera, including the formerly safe sprint past the source.
+        for(const door of Object.values(hall.doors)){
+          if(!door)continue;
+          g.setDoor(door,true,true);door.amount=1;W.updateDoor(door);
+        }
+        Object.assign(a,{placed:true,x:hx,z:hz,state:'idle',t:0,cool:0});
+        position({x:hx+4.35*offset.x,z:hz+4.35*offset.z},a);
+        g._tick(1/60);
+        R['1048-A visible through open door does not attack']=a.state==='idle'&&g.canSeePoint(hx,hz,.48);
+        g.keys.KeyW=g.keys.ShiftLeft=true;
+        let peak=0;
+        for(let i=0;i<82;i++){
+          g._tick(1/60);
+          peak=Math.max(peak,Math.abs(g.camera.rotation.x-g.player.pitch));
+        }
+        g.keys.KeyW=g.keys.ShiftLeft=false;
+        R['1048-A camera visibly shakes during sprint']=peak>.04;
+        R['1048-A sprinting through opposite door cannot cancel exposure']=a.state==='exposed'&&a.mesh.visible&&
+          (g.player.x-hx)*offset.x+(g.player.z-hz)*offset.z<-4;
+        a.update(3);
+        R['1048-A exposure develops after sprint exit']=a.state==='growth'&&!g.dead;
+
         Object.assign(a,{placed:true,x:hx,z:hz,state:'idle',t:0,cool:0});
         position({x:hx+1.6*offset.x,z:hz+1.6*offset.z},a);
         a.update(.1);a.update(7);a.update(4);

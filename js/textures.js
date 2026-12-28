@@ -149,25 +149,54 @@ window.SCP = window.SCP || {};
 
   // One small atlas for every destination in the generated grid. A portal
   // shows the address on the other side, so revisits are identifiable.
-  S.destinationPlates = function (cells) {
-    const [canvas, x] = cv(1024, 1024);
+  S.destinationPlates = function (cells,routes) {
+    // Keep addresses and the new bilingual signs in one material. Duplicate
+    // destinations at equal distance can share both UVs and geometry.
+    const unique=new Map();
+    if(routes) for(const exits of routes.values()) for(const route of Object.values(exits)){
+      const key=route.name[1]+'-'+route.steps;
+      if(!unique.has(key)) unique.set(key,[]);
+      unique.get(key).push(route);
+    }
+    const width=unique.size?2048:1024, height=unique.size>128||cells.size>256?2048:1024;
+    const [canvas, x] = cv(width,height);
     const geometry = new Map();
+    function plane(u,v,pixels,w){
+      const g = new THREE.PlaneGeometry(w,.40);
+      const uv = g.attributes.uv;
+      for(let i=0;i<uv.count;i++){
+        uv.setXY(i,(u+1+uv.getX(i)*(pixels-2))/width,1-(v+31-uv.getY(i)*30)/height);
+      }
+      return g;
+    }
     const color = {LCZ:'#f08045',HCZ:'#e7b345',EZ:'#78c4dc',CPA:'#ef5140',CPB:'#ef5140',GATE:'#82c899'};
     x.font = 'bold 20px monospace';
     x.textBaseline = 'middle';
-    x.fillStyle = '#12191a'; x.fillRect(0,0,1024,1024);
+    x.fillStyle = '#12191a'; x.fillRect(0,0,width,height);
     for (const cell of cells.values()) {
       const index = geometry.size, u = (index % 8) * 128, v = Math.floor(index / 8) * 32;
       x.fillStyle = color[cell.zone]; x.fillRect(u+3,v+5,6,22);
       x.fillText(cell.zone, u+15, v+17, 40);
       x.fillStyle = '#eaeee5';
-      x.fillText(String.fromCharCode(65+cell.c)+'–'+String(cell.r+1).padStart(2,'0'), u+68, v+17);
-      const g = new THREE.PlaneGeometry(1.64,.40);
-      const uv = g.attributes.uv;
-      for (let i=0;i<uv.count;i++) {
-        uv.setXY(i, (u + 1 + uv.getX(i)*126)/1024, 1-(v + 31 - uv.getY(i)*30)/1024);
-      }
-      geometry.set(cell, g);
+      const column=cell.c+(routes?8:0);
+      x.fillText(String.fromCharCode(65+column)+'–'+String(cell.r+1).padStart(2,'0'), u+68, v+17);
+      geometry.set(cell,plane(u,v,128,1.64));
+    }
+    let index=0;
+    for(const group of unique.values()){
+      const {goal,steps,name}=group[0],u=1024+(index%4)*256,v=Math.floor(index/4)*32;
+      x.fillStyle=color[goal.zone];x.fillRect(u+2,v+3,7,26);
+      x.font='bold 22px sans-serif';
+      x.fillText(name[0],u+16,v+17,68);
+      x.fillStyle='#ebf3f0';
+      x.font='bold 23px monospace';
+      x.fillText(name[1],u+91,v+17,103);
+      x.fillStyle=color[goal.zone];
+      x.font='bold 19px monospace';
+      x.fillText(steps*8+'m',u+199,v+17,52);
+      const g=plane(u,v,256,2.26);
+      for(const route of group)geometry.set(route,g);
+      index++;
     }
     const map = tex(canvas);
     if (THREE.sRGBEncoding) map.encoding = THREE.sRGBEncoding;

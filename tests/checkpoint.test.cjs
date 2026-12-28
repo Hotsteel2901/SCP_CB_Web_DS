@@ -154,3 +154,35 @@ test('a saved position inside relocated furniture recovers without changing inve
   assert.equal(next.layout.doors[0].open,true);
   assert.equal(next.lockdownLifted,true);
 });
+
+test('1048-A committed exposure and growth restore the timer after crossing the doorway',()=>{
+  const {c,makeGame}=fixture();
+  for(const state of ['exposed','growth']){
+    const g=makeGame(),next=makeGame();
+    g.npcs.extra.bearA={placed:true,x:8,z:0,reloc:2,state,t:1.35};
+    next.npcs.extra.bearA={placed:false,state:'idle',t:0};
+    assert.equal(c.write(g,false),true);
+    c.restore(next,c.read());
+    for(const [key,value] of Object.entries(g.npcs.extra.bearA)){
+      assert.equal(next.npcs.extra.bearA[key],value);
+    }
+  }
+});
+
+test('same seed restores the saved generator revision and its door order',()=>{
+  const {S,c,makeGame}=fixture(),signatures=new Set();
+  for(const revision of [5,6,9]){
+    const g=makeGame();
+    g.layout=S.genLayout(g.seed,revision);
+    assert.equal(c.write(g,false),true);
+    const saved=c.read();
+    assert.equal(saved.layoutVersion,revision);
+    const next=makeGame();
+    next.layout=S.genLayout(saved.seed,saved.layoutVersion);
+    const signature=L=>JSON.stringify(L.doors.map(d=>[d.id,d.c,d.r,d.side,d.level]));
+    assert.equal(signature(g.layout),signature(next.layout));
+    signatures.add(signature(next.layout));
+    c.restore(next,saved);
+  }
+  assert.equal(signatures.size,3);
+});

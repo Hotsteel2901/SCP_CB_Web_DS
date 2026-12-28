@@ -2,11 +2,46 @@ window.SCP = window.SCP || {};
 (function (S) {
   const CELL = 8, H = 4, GAP = 2.6, WT = 0.4, INSET = 1.8;
 
+  // Only mark a route when this exit shortens a graph path to the named room.
+  // Measure in connected cells, not straight-line distance through partitions.
+  S.facilityRoutes = function (L) {
+    const names = {
+      storage: ['仓库','STORAGE'], testroom: ['测试间','TEST'], room914: ['加工','914'],
+      surveillance: ['监控室','CCTV'], storage939: ['货梯','B1'], room049: ['收容','049'],
+      room008: ['隔离','008'], chamber106: ['收容','106'], room079: ['机房','079'],
+      nuke: ['弹头','WARHEAD'], tunnelgate: ['隧道','TUNNEL'], eleccenter: ['配电','POWER'],
+      sroom: ['安保','SECURITY'], gateaentrance: ['出口','GATE A'], gateB: ['出口','GATE B']
+    };
+    const routes = new Map();
+    for (const goal of L.cells.values()) {
+      const type = goal.special?.type;
+      const name = type === 'checkpoint' ? ['检查点','CP '+goal.special.label] : names[type];
+      if (!name) continue;
+      const distances = new Map([[goal,0]]);
+      // A checkpoint can be approached from either zone, but never mark a
+      // path that crosses another checkpoint en route to an interior room.
+      for (const [cell,steps] of distances) {
+        for (const [side,dir] of Object.entries(S.DIRS)) {
+          const from = L.get(cell.c+dir.dc,cell.r+dir.dr);
+          if (!S.canTraverse(cell,side,from) || from.special?.type==='checkpoint') continue;
+          if (!distances.has(from)) distances.set(from, steps+1);
+          if (distances.get(from)!==steps+1 || from.special || from.sideType) continue;
+          if (!routes.has(from)) routes.set(from,{});
+          const exits=routes.get(from), old=exits[dir.opp];
+          if (!old || steps+1<old.steps)
+            exits[dir.opp]={goal,steps:steps+1,name};
+        }
+      }
+    }
+    return routes;
+  };
+
   S.buildWorld = function (game) {
     const L = game.layout;
     const T = game.TEX;
     S.finishFacility(T);
-    const plates = S.destinationPlates(L.cells);
+    const routes = L.revision===9 ? S.facilityRoutes(L) : null;
+    const plates = S.destinationPlates(L.cells,routes);
     const scene = game.scene;
     const rng = S.makeRng(L.seed + ':deco');
 
@@ -291,6 +326,86 @@ window.SCP = window.SCP || {};
       }
     }
 
+    // R9 transit modules. The clear cross at the centre is shared by every
+    // form, including elbows. Full-height corner cores hide the service voids.
+    const riser = new THREE.CylinderGeometry(.27,.27,H,12,1,true);
+    const cuff = new THREE.CylinderGeometry(.319,.319,.12,12);
+    const tunnelBrace = template(.24,1.17,.28);
+    const transit = cell => L.revision===9 && !cell.special && !cell.sideType && !cell.hallType;
+    function buildTransit(cell,zm,cx,cz,opens) {
+      const heavy=cell.zone==='HCZ', admin=cell.zone==='EZ';
+      const band=heavy?mats.hazard:admin?mats.navy:mats.orange;
+      // Vary the usable floor area with the number of branches. Each profile
+      // leaves at least 1.86 m each side for door readers, loot and walking.
+      const radius=opens===4?2.36:opens===3?2.08:1.9;
+      const width=3.81-radius, mid=radius+width/2;
+      for (const sx of [-1,1]) for (const sz of [-1,1]) {
+        const x=cx+mid*sx,z=cz+mid*sz;
+        addBox(heavy?mats.dark:zm.wall,width,H,width,x,2,z,0,true,cell);
+        if (heavy) {
+          // Boilers and flanges stand just proud of the ribbed concrete piers.
+          const px=cx+radius*sx,pz=cz+radius*sz;
+          bucket(mats.metal).push({geo:riser,matrix:S.boxAt(px,2,pz)});
+          colList(cell.c,cell.r).push(S.aabb(px,pz,.27,.27,0,H));
+          for (const y of [.26,1.34,2.92,3.46])
+            bucket(y===1.34?mats.hazard:mats.trim).push({geo:cuff,matrix:S.boxAt(px,y,pz)});
+        } else {
+          addBox(mats.trim,width+.048,.24,width+.048,x,.12,z);
+          if (admin) addBox(band,width+.025,.5,width+.025,x,.47,z);
+          addBox(mats.dark,width+.085,.21,width+.085,x,3.05,z);
+          if(!admin) addBox(mats.lightPanel,.088,.73,.088,cx+sx*radius,2.21,cz+sz*radius);
+        }
+      }
+      for (const [side,{dc,dr}] of Object.entries(S.DIRS)) {
+        const yaw=Math.atan2(-dc,dr);
+        const face=(mat,u,y,v,w,h,d,solid=false)=>
+          addBox(mat,w,h,d,cx+dr*u+dc*v,y,cz+dc*u-dr*v,yaw,solid,cell);
+        if (!cell.open[side]) {
+          // A shuttered return in LCZ, an exhaust bank in HCZ or a recessed
+          // glazed office in EZ. Keep a deep alcove on the far wall of ends.
+          const inset=opens===1||admin?3.71:heavy?2.85:2.34;
+          face(zm.wall,0,2,(inset+3.9)/2,radius*2,H,3.9-inset,true);
+          face(mats.trim,0,.13,inset-.035,radius*2,.26,.07);
+          if (admin) {
+            face(mats.navy,0,1.84,3.63,3.6,1.71,.14);
+            for(const u of [-1.1,0,1.1]) face(mats.screen,u,1.84,3.53,1.02,1.48,.06);
+            for(let i=0;i<6;i++) face(mats.metal,0,2.5-i*.12,3.46,3.35,.052,.10);
+            face(mats.wood,0,.95,3.4,3.68,.11,.63);
+            face(mats.dark,0,.45,3.48,3.42,.9,.46,true);
+          } else {
+            face(mats.trim,0,1.87,inset-.045,3.42,2.85,.09);
+            for(let i=0;i<10;i++) face(heavy?mats.dark:mats.metal,0,.62+i*.27,inset-.11,3.23,.22,.08);
+            for(const u of [-1.22,1.22]) face(band,u,1.89,inset-.17,.085,2.8,.08);
+            face(mats.lightPanel,0,3.32,inset-.15,1.46,.055,.18);
+          }
+          continue;
+        }
+        if (admin) {
+          // Timber ceiling baffles and deep blue skirting mark the office wing.
+          for(let i=0;i<5;i++) face(mats.wood,0,3.66,1.56+i*.40,3.04,.68,.12);
+          for(const u of [-1.20,1.20]) face(mats.lightPanel,u,3.3,2.36,.073,.08,1.84);
+        } else {
+          // An overhead compression frame, with angled shoulders. All sloping
+          // geometry sits entirely above player and interaction rays.
+          const v=radius+.23;
+          face(mats.dark,0,3.56,v,radius*2,.86,.32);
+          for(const sign of [-1,1]) {
+            const u=sign*(radius-.42);
+            const matrix=S.boxAt(cx+dr*u+dc*v,2.85,cz+dc*u-dr*v,1,1,1,yaw);
+            matrix.multiply(new THREE.Matrix4().makeRotationZ(sign*Math.PI/4));
+            bucket(heavy?mats.hazard:mats.white).push({geo:tunnelBrace,matrix});
+          }
+          face(band,0,3.18,v-.175,1.83,.075,.035);
+          if (heavy) {
+            face(mats.trim,0,.007,1.55,2.35,.012,.55);
+            for(let i=-5;i<=5;i++) face(mats.metal,i*.22,.018,1.55,.126,.014,.55);
+          }
+        }
+        // Lane paint joins each threshold to its corresponding hub edge.
+        if (!heavy) for(const u of [-.86,.86]) face(band,u,.012,1.404,.052,.01,1.14);
+      }
+    }
+
     const conduit = (radius, length) => new THREE.CylinderGeometry(radius,radius,length,8,1,true).rotateZ(Math.PI/2);
     const tube = conduit(.048,1.94), pipe = conduit(.105,CELL), returnPipe = conduit(.052,CELL);
     const collar = new THREE.CylinderGeometry(.13,.13,.115,8).rotateZ(Math.PI/2);
@@ -325,7 +440,8 @@ window.SCP = window.SCP || {};
 
       let opens = 0;
       for (const d in S.DIRS) if (cell.open[d]) opens++;
-      if (!cell.special && !cell.sideType && !cell.hallType && opens >= 2) {
+      if (transit(cell)) buildTransit(cell,zm,cx,cz,opens);
+      else if (!cell.special && !cell.sideType && !cell.hallType && opens >= 2) {
         for (const d in S.DIRS) {
           if (cell.open[d]) continue;
           if (d === 'n') addBox(zm.wall, CELL, H, WT, cx, H / 2, cz - INSET - WT / 2, 0, true, cell);
@@ -342,7 +458,7 @@ window.SCP = window.SCP || {};
         addClutter(mats.dark, 1.2, 1.0, 0.8, cx + rng.range(-2.4, 2.4), 0.5, cz + rng.range(-2.4, 2.4), rng.range(0, 3), cell);
         if (rng.chance(0.5)) addClutter(mats.dark, 0.8, 0.7, 0.6, cx + rng.range(-2.4, 2.4), 0.35, cz + rng.range(-2.4, 2.4), rng.range(0, 3), cell);
       }
-      if (!cell.special && !cell.sideType && !cell.hallType && rng.chance(0.1)) {
+      if (!transit(cell) && !cell.special && !cell.sideType && !cell.hallType && rng.chance(0.1)) {
         const side = rng.pick(['n', 's', 'e', 'w']);
         if (!cell.open[side]) {
           const inn = (opens >= 2) ? INSET : CELL / 2 - 0.25;
@@ -367,7 +483,7 @@ window.SCP = window.SCP || {};
     for (const cell of L.cells.values()) {
       const cx = S.worldX(cell.c), cz = S.worldZ(cell.r);
       const opens = Object.values(cell.open).filter(Boolean).length;
-      const recessed = !cell.special && !cell.sideType && !cell.hallType && opens >= 2;
+      const recessed = !transit(cell) && !cell.special && !cell.sideType && !cell.hallType && opens >= 2;
       for (const d of ['n', 's', 'e', 'w']) {
         const dd = S.DIRS[d];
         const nb = L.get(cell.c + dd.dc, cell.r + dd.dr);
@@ -376,6 +492,7 @@ window.SCP = window.SCP || {};
         const face = (recessed && !open ? INSET : inner) - 0.035;
         const px = d === 'e' ? cx + face : d === 'w' ? cx - face : cx;
         const pz = d === 'n' ? cz - face : d === 's' ? cz + face : cz;
+        if (transit(cell) && !open) continue;
         const spans = open
           ? [[-1, -gapHalf - segLen / 2, segLen], [1, gapHalf + segLen / 2, segLen]]
           : [[0, 0, CELL]];
@@ -394,20 +511,24 @@ window.SCP = window.SCP || {};
               matrix: S.boxAt(px + dxx, 1.55, pz + dzz)
             });
           }
-          if (!cell.special && !cell.sideType && !cell.hallType) {
+          const route=routes?.get(cell)?.[d];
+          if (!cell.special && !cell.sideType && (route || !cell.hallType)) {
             const axis = horiz ? 0 : Math.PI / 2;
             const outward = d === 'e' || d === 's' ? 1 : -1;
             const head = (mat,u,y,v,w,h,depth) => addBox(mat,w,h,depth,
               px + (horiz ? u : -outward*v), y, pz + (horiz ? -outward*v : u), axis);
-            head(mats.trim,0,3.27,.17,1.82,.5,.15);
+            const y=cell.hallType==='room3tunnel' ? 2.15 :
+              ['lockroom','room2doors'].includes(cell.hallType) ? 2.54 : routes ? 2.82 : 3.27;
+            head(mats.trim,0,y,.17,route?2.34:1.82,.5,.15);
             const facing = {n:0,s:Math.PI,e:-Math.PI/2,w:Math.PI/2}[d];
             bucket(plates.material).push({
-              geo:plates.geometry.get(nb),
-              matrix:S.boxAt(px-dd.dc*.25,3.27,pz+dd.dr*.25,1,1,1,facing)
+              geo:plates.geometry.get(route) || plates.geometry.get(nb),
+              matrix:S.boxAt(px-dd.dc*.25,y,pz+dd.dr*.25,1,1,1,facing)
             });
             for (const side of [-1,1]) {
               head(mats.metal,side*1.12,3.2,.16,.35,.23,.12);
               head(mats.lightPanel,side*1.12,3.18,.223,.22,.06,.015);
+              if(cell.hallType)continue;
               // Pair of guide lines stop short of every threshold.
               head(mats.hazard,side*.86,.005,.96,.052,.008,1.46);
               head(mats.hazard,side*.75,.005,1.71,.272,.008,.052);
@@ -460,7 +581,7 @@ window.SCP = window.SCP || {};
         }
       }
       // 杂物：靠墙摆放，绝不影响通行
-      if (!cell.special && !cell.sideType && !cell.hallType && opens >= 2) {
+      if (recessed) {
         const r = rng.next();
         const sides = ['n', 's', 'e', 'w'].filter((d) => !cell.open[d]);
         const side = sides.length ? sides[Math.floor(rng.next() * sides.length)] : null;
@@ -943,6 +1064,10 @@ window.SCP = window.SCP || {};
       const r=W.rooms[type];if(!r)continue;
       // Prefer a free wall with a clear standing position, away from
       // machines, monitors and collectibles competing for the same input.
+      // The maintenance control is installed after static mesh batching.
+      // Reserve its face now so the two wall controls cannot compete.
+      const controls=[...W.interact,...W.pickups];
+      if(type==='lobby'&&L.version===6&&S.maintenanceLobbyPanel)controls.push(S.maintenanceLobbyPanel(r));
       let terminal=null;
       const solids=colList(r.cell.c,r.cell.r).filter(b=>b.y0<1.8&&b.y1>.08);
       for(const [side,{dc,dr}] of Object.entries(S.DIRS)){
@@ -953,7 +1078,7 @@ window.SCP = window.SCP || {};
           if(solids.some(b=>S.circleVsAabb(station.x,station.z,.41,b)||
             S.rayBox3(station.x,1.62,station.z,panel.x,1.74,panel.z,b)))continue;
           let score=3;
-          for(const item of [...W.interact,...W.pickups]){
+          for(const item of controls){
             score=Math.min(score,Math.hypot(item.x-panel.x,item.z-panel.z));
           }
           if(!terminal||score>terminal.score)terminal={...panel,station,side,score};
@@ -968,7 +1093,7 @@ window.SCP = window.SCP || {};
       addSign(S.makeSignTex('保存终端','EUCLID / F5',{border:'#6fdfad'}),x,1.74,z,rot,1.3,.43);
       W.saveStations.push(station);
       if(game.difficulty==='euclid'){
-        W.interact.push({x,z,y:1.74,r:2.2,
+        W.interact.push({x,z,y:1.74,r:2.2,station,
           hint:()=>S.i18n.t('[E] 在终端保存游戏','[E] Save at terminal'),
           action:()=>game.saveCheckpoint(false)});
       }

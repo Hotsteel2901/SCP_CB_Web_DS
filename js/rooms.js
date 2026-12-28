@@ -33,6 +33,26 @@ window.SCP = window.SCP || {};
   }
   function lit(ctx, col, i, d, x, y, z) { return ctx.addLight(col, i, d, x, y, z); }
 
+  // Room-local fixtures. The world builder rotates these batches and their
+  // solid footprints together, including in west and east facing branches.
+  function workshop(cell, cx, cz, ctx) {
+    const m = ctx.mats;
+    function box(mat, x, y, z, w, h, d, solid = false, yaw = 0) {
+      ctx.addBox(mat, w, h, d, cx+x, y, cz+z, yaw, solid, cell);
+    }
+    function round(mat, x, y, z, r, h, axis = 'y', top = r) {
+      const geo = new THREE.CylinderGeometry(top, r, h, 16);
+      if (axis === 'z') geo.rotateX(Math.PI/2);
+      if (axis === 'x') geo.rotateZ(-Math.PI/2);
+      ctx.bucket(mat).push({geo, matrix:S.boxAt(cx+x, y, cz+z)});
+    }
+    function stripe(mat, x, z, w, d) {
+      box(mat, x, .008, z, w, .008, d);
+    }
+    return {box, round, stripe};
+  }
+  const rebuilt = ctx => ctx.game.layout.revision === 9;
+
   /* ==================================================================== LCZ */
 
   R.dcell = function (cell, cx, cz, ctx) {
@@ -57,6 +77,24 @@ window.SCP = window.SCP || {};
     for (let i = 0; i < 4; i++) {
       const oz = -2.9 + i * 1.73;
       for (const x of [-2.15,2.15]) {
+        if (rebuilt(ctx)) {
+          // Open compact stacks, with a numbered wheel at the end of each track.
+          const {box,round,stripe}=workshop(cell,cx,cz,ctx);
+          const inner=x-Math.sign(x)*.82;
+          stripe(m.metal,x,oz,2.13,.11);
+          for (const side of [-1,1]) box(m.dark,x+side*.77,1.12,oz,.075,2.24,.55);
+          for (const y of [.2,.69,1.19,1.69,2.12]) box(m.metal,x,y,oz,1.55,.06,.53);
+          box(m.navy,x,1.14,oz-.19,1.42,1.84,.1,true);
+          for (let j=0;j<6;j++) {
+            const dx=x-.62+j*.245, y=.94+.5*((i+j)%2);
+            box((i+j)%3 ? m.wood:m.navy,dx,y,oz,.22,.4,.41);
+            box(m.white,dx,y+.05,oz+.212,.15,.052,.008);
+          }
+          box(m.dark,inner,1.05,oz,.12,2.1,.61,true);
+          round(m.metal,inner,1.14,oz,.15,.16,'x');
+          round(m.hazard,inner-Math.sign(x)*.09,1.14,oz,.064,.08,'x');
+          continue;
+        }
         ctx.addBox(m.metal, 1.55, 2.2, .5, cx+x, 1.1, cz+oz, 0, true, cell);
         for (const y of [1.6,2]) ctx.addBox(m.wood,1.45,.12,.45,cx+x,y,cz+oz,0,false,cell);
         for (const dx of [-.4,0,.4])
@@ -77,14 +115,41 @@ window.SCP = window.SCP || {};
 
   R.surveillance = function (cell, cx, cz, ctx) {
     const m = ctx.mats, T = ctx.T;
-    ctx.addBox(m.metal, 4.6, 1.0, 1.0, cx, 0.5, cz - 2.6, 0, true, cell);
-    for (let i = 0; i < 4; i++) {
-      screen(ctx, cx - 1.6 + i * 1.1, 1.9, cz - 2.95, 0, 0.95, 0.7);
-      ctx.addBox(m.dark, 0.9, 0.7, 0.12, cx - 1.6 + i * 1.1, 1.9, cz - 3.0, 0, false, cell);
+    if (rebuilt(ctx)) {
+      const {box,stripe}=workshop(cell,cx,cz,ctx);
+      // Recessed monitor wall, side consoles, cable bridges to the lockdown station.
+      box(m.trim,0,1.79,-3.21,5.84,2.28,.48,true);
+      box(m.dark,0,.48,-2.68,5.82,.96,1.15,true);
+      box(m.metal,0,.975,-2.61,5.94,.05,1.22);
+      for(const side of [-1,1]){
+        const x=side*2.78;
+        box(m.server,x,1.54,-2.7,.38,1.04,.48);
+        box(m.metal,x,3.1,-.16,.45,.19,6.29);
+        for (const z of [-2,0,2]) box(m.trim,x,3.5,z,.08,.97,.1);
+        stripe(m.hazard,side*2.13,-1.78,1.48,.072);
+      }
+      for(let i=-2;i<=2;i++){
+        const x=i*1.03;
+        box(m.trim,x,1.04,-2.37,.88,.08,.43);
+        for(let j=0;j<3;j++)box(m.metal,x,1.088,-2.48+j*.104,.7,.016,.073);
+        screen(ctx,cx+x,1.59,cz-2.952,0,.96,.68);
+        if(i!==-1) screen(ctx,cx+x,2.36,cz-2.952,0,.96,.68);
+        box(i===-1?m.orange:m.screen,x+.38,1.19,-2.95,.12,.04,.02);
+      }
+      box(m.trim,2.8,1.51,3.32,1.1,3.02,.5,true);
+      box(m.hazard,2.8,2.6,3.03,.89,.065,.05);
+      stripe(m.hazard,2.8,2.12,1.4,.08);
+    } else {
+      ctx.addBox(m.metal, 4.6, 1.0, 1.0, cx, 0.5, cz - 2.6, 0, true, cell);
+      for (let i = 0; i < 4; i++) {
+        screen(ctx, cx - 1.6 + i * 1.1, 1.9, cz - 2.95, 0, 0.95, 0.7);
+        ctx.addBox(m.dark, 0.9, 0.7, 0.12, cx - 1.6 + i * 1.1, 1.9, cz - 3.0, 0, false, cell);
+      }
+      ctx.addBox(m.white, 1.0, 0.5, 1.0, cx - 2.2, 0.25, cz - 1.6, 0, true, cell);
     }
-    ctx.addBox(m.white, 1.0, 0.5, 1.0, cx - 2.2, 0.25, cz - 1.6, 0, true, cell);
-    ctx.addPickup('dmtf', cx - 2.6, 1.0, cz - 2.6);
-    ctx.addPickup('battery', cx + 2.6, 1.0, cz - 2.6);
+    const itemY=rebuilt(ctx)?1.16:1, itemZ=cz-(rebuilt(ctx)?2.18:2.6);
+    ctx.addPickup('dmtf', cx - 2.6, itemY, itemZ);
+    ctx.addPickup('battery', cx + 2.6, itemY, itemZ);
     if(ctx.game.layout.version===6){
       // room2sl has a checkpoint-lock lever, not auxiliary power breakers.
       const x=cx+2.8,z=cz+3.0;
@@ -116,6 +181,26 @@ window.SCP = window.SCP || {};
 
   R.testroom = function (cell, cx, cz, ctx) {
     const m = ctx.mats, T = ctx.T;
+    if (rebuilt(ctx)) {
+      const {box,stripe}=workshop(cell,cx,cz,ctx);
+      // A narrow observation pen with a lit back wall and an instrument rail.
+      box(m.trim,3.63,1.75,0,.23,3.5,5.6,true);
+      for(let i=-2;i<=2;i++){
+        box(m.lczWall,3.46,1.57,i,.15,3.14,.96);
+        box(m.lightPanel,3.358,2.64,i,.06,.073,.87);
+        box(m.dark,3.36,.38,i,.07,.54,.91);
+      }
+      for(const z of [-2.4,2.4]){
+        box(m.metal,2.77,1.36,z,1.28,2.72,.16,true);
+        box(m.hazard,2.77,2.31,z,1.29,.09,.19);
+      }
+      stripe(m.hazard,1.25,0,.08,4.76);
+      box(m.dark,1.92,1.067,0,.68,.075,4.97);
+      for(const z of [-2,2]) box(m.orange,1.556,1.07,z,.052,.106,.42);
+      box(m.server,-3.26,1.25,-.55,.79,2.5,1.25,true);
+      box(m.dark,-2.22,1.48,-3.28,2.74,1.02,.21);
+      screen(ctx,cx-2.22,1.48,cz-3.16,0,2.36,.79);
+    }
     ctx.addBox(m.metal,.28,1.03,5,cx+2,.515,cz,0,true,cell);
     ctx.addBox(m.metal,.28,.25,5,cx+2,2.74,cz,0,false,cell);
     for(const dz of [-2.45,2.45])ctx.addBox(m.metal,.28,2.75,.16,cx+2,1.375,cz+dz,0,true,cell);
@@ -140,9 +225,33 @@ window.SCP = window.SCP || {};
   R.room012 = function (cell, cx, cz, ctx) {
     const m = ctx.mats, T = ctx.T;
     ctx.addBox(m.dark, 2.0, 0.9, 1.2, cx, 0.45, cz - 2.4, 0, true, cell);
-    ctx.addBox(m.white, 1.2, 0.06, 0.9, cx, 0.93, cz - 2.4, 0.1, false, cell);
-    for (let i = 0; i < 6; i++) {
-      ctx.addBox(m.white, 0.02, 0.5, 0.8, cx - 2.4 + i * 0.9, 1.35, cz - 2.4, 0, false, cell);
+    if (rebuilt(ctx)) {
+      const {box,round,stripe}=workshop(cell,cx,cz,ctx);
+      // Hoist and folded acoustic baffles around a single illuminated page.
+      for(const side of [-1,1]){
+        box(m.dark,side*1.74,1.77,-2.39,.29,3.54,1.7,true);
+        box(m.redDark,side*1.74,1.75,-1.513,.19,3.4,.065);
+        round(m.metal,side*.56,2.48,-2.33,.021,1.74);
+        for(let i=0;i<6;i++) box(m.trim,side*3.36,1.75,-2.8+i*.86,.53,3.5,.68,true);
+        stripe(m.hazard,side*1.34,-.77,.064,1.21);
+      }
+      box(m.metal,0,3.43,-2.39,3.49,.29,.83);
+      box(m.lightPanel,0,3.27,-2.32,1.26,.048,.36);
+      box(m.dark,0,1.33,-2.33,1.42,.82,.11);
+      box(m.white,0,1.34,-2.26,1.17,.71,.044);
+      for(const y of [1.15,1.36,1.57]) {
+        for(let i=0;i<5;i++) box(m.wood,0,y-i*.024,-2.234,1,.007,.004);
+        for(let j=0;j<(y===1.15?3:7);j++){
+          const x=-.45+j*.141;
+          box(m.redDark,x,y-.04+.019*((j*7)%4),-2.228,.03,.071,.009);
+        }
+      }
+      ctx.addDecal(T.blood,cx,cz-1.35,1.5);
+    } else {
+      ctx.addBox(m.white, 1.2, 0.06, 0.9, cx, 0.93, cz - 2.4, 0.1, false, cell);
+      for (let i = 0; i < 6; i++) {
+        ctx.addBox(m.white, 0.02, 0.5, 0.8, cx - 2.4 + i * 0.9, 1.35, cz - 2.4, 0, false, cell);
+      }
     }
     ctx.addDecal(ctx.T.blood, cx, cz + 1.0, 3.2);
     ctx.addDecal(ctx.T.blood, cx - 2.0, cz + 2.2, 2.0);
@@ -157,21 +266,51 @@ window.SCP = window.SCP || {};
   R.room205 = function (cell, cx, cz, ctx) {
     const m = ctx.mats, T = ctx.T;
     const shadows=[];
+    if(rebuilt(ctx)){
+      const {box,round}=workshop(cell,cx,cz,ctx);
+      // The projected figures appear on a single roll-down cyclorama.
+      box(m.dark,0,1.65,-2.35,6.83,3.3,.25,true);
+      box(m.white,0,1.65,-2.19,6.53,2.81,.086);
+      round(m.metal,0,3.12,-2.15,.119,6.77,'x');
+      for(const side of [-1,1]){
+        box(m.navy,side*3.13,1.55,-2, .56,3.1,.24);
+        const x=side*2.2;
+        box(m.trim,x,.12,.08,.68,.24,.62,true);
+        round(m.metal,x,1.04,.08,.054,1.68);
+        round(m.dark,x,1.95,.08,.32,.58,'z');
+        round(m.metal,x,1.95,-.32,.43,.26,'z',.31);
+        round(m.lightPanel,x,1.95,-.46,.38,.04,'z');
+        box(m.hazard,x,1.21,.08,.14,.19,.14);
+      }
+      const boundary=new THREE.RingGeometry(1.96,2,48).rotateX(-Math.PI/2);
+      ctx.bucket(m.hazard).push({geo:boundary,matrix:S.boxAt(cx,.012,cz)});
+    }
     for (const ox of [-2.2, 2.2]) {
-      ctx.addBox(m.dark, 0.5, 0.5, 0.5, cx + ox, 0.25, cz, 0, true, cell);
-      ctx.addBox(m.metal, 0.15, 2.4, 0.15, cx + ox, 1.2, cz, 0, false, cell);
-      const lamp = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.6, 12),
-        new THREE.MeshBasicMaterial({ color: 0xfff0c0 }));
-      lamp.position.set(cx + ox, 2.4, cz);
-      ctx.scene.add(lamp);
-      ctx.addBox(m.white, 0.7, 1.2, 0.1, cx + ox, 1.6, cz + 0.6, 0, false, cell);
+      if (!rebuilt(ctx)) {
+        ctx.addBox(m.dark, 0.5, 0.5, 0.5, cx + ox, 0.25, cz, 0, true, cell);
+        ctx.addBox(m.metal, 0.15, 2.4, 0.15, cx + ox, 1.2, cz, 0, false, cell);
+        const lamp = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.6, 12),
+          new THREE.MeshBasicMaterial({ color: 0xfff0c0 }));
+        lamp.position.set(cx + ox, 2.4, cz);
+        ctx.scene.add(lamp);
+        ctx.addBox(m.white, 0.7, 1.2, 0.1, cx + ox, 1.6, cz + 0.6, 0, false, cell);
+      }
       const shadow=new THREE.Group();
       const ink=new THREE.MeshBasicMaterial({color:0x1b1420,side:THREE.DoubleSide});
       const torso=new THREE.Mesh(new THREE.PlaneGeometry(.24,.6),ink);
       const head=new THREE.Mesh(new THREE.CircleGeometry(.11,10),ink);
       head.position.y=.39;torso.rotation.z=.11;
       shadow.add(torso,head);
-      shadow.position.set(cx+ox,1.53,cz+.662);
+      if(rebuilt(ctx)){
+        shadow.scale.set(1.6,1.86,1);
+        shadow.position.set(cx+.46*ox,1.52,cz-2.12);
+        for(const side of [-1,1]){
+          const arm=new THREE.Mesh(new THREE.PlaneGeometry(.071,.43),ink);
+          arm.position.set(side*.16,.052,.002);
+          arm.rotation.z=side*.44;
+          shadow.add(arm);
+        }
+      }else shadow.position.set(cx+ox,1.53,cz+.662);
       shadow.visible=false;
       shadows.push(shadow);ctx.scene.add(shadow);
     }
@@ -363,11 +502,32 @@ window.SCP = window.SCP || {};
 
   R.room008 = function (cell, cx, cz, ctx) {
     const m = ctx.mats;
-    ctx.addBox(m.dark, 2.6, 2.4, 2.6, cx, 1.2, cz - 2.0, 0.6, true, cell);
-    for (let i = 0; i < 3; i++)
-      ctx.addBox(m.white, 0.2, 2.0, 0.2, cx - 1.0 + i, 1.0, cz - 2.0 + (i % 2) * 1.2, 0, false, cell);
-    ctx.addBox(m.metal, 2.0, 1.8, 0.6, cx + 2.8, 0.9, cz + 2.6, 0, true, cell);
-    ctx.addPickup('hazmat', cx + 2.8, 2.0, cz + 2.6);
+    if (rebuilt(ctx)) {
+      const {box,round,stripe}=workshop(cell,cx,cz,ctx);
+      // Tank and air shower. Keep the approach to the shutoff unobstructed.
+      box(m.trim,0,.21,-1.95,2.4,.42,2.39,true);
+      round(m.metal,0,1.27,-1.95,1.07,1.75);
+      for(const y of [.51,1.92,2.23]) round(m.trim,0,y,-1.95,1.13,.12);
+      round(m.hazard,0,2.32,-1.95,1.01,.13,'y',.7);
+      round(m.redDark,0,2.39,-1.95,.61,.04);
+      box(m.dark,0,1.22,-.86,.72,.58,.29);
+      box(m.hazard,0,1.23,-.68,.53,.16,.11);
+      for(const side of [-1,1]){
+        round(m.metal,side*.88,1.35,-1.34,.089,1.88);
+        box(m.dark,side*1.44,1.55,1.79,.26,3.1,.54,true);
+        box(m.lightPanel,side*1.29,1.78,1.79,.05,1.57,.09);
+        stripe(m.hazard,side*1.07,1.36,.089,2.24);
+      }
+      box(m.metal,0,3.06,1.79,3.16,.25,.54);
+      for(let i=-3;i<=3;i++) round(m.trim,i*.33,2.91,1.79,.052,.09);
+    } else {
+      ctx.addBox(m.dark, 2.6, 2.4, 2.6, cx, 1.2, cz - 2.0, 0.6, true, cell);
+      for (let i = 0; i < 3; i++)
+        ctx.addBox(m.white, 0.2, 2.0, 0.2, cx - 1.0 + i, 1.0, cz - 2.0 + (i % 2) * 1.2, 0, false, cell);
+    }
+    const lockerZ = cz + (rebuilt(ctx) ? 2.8 : 2.6);
+    ctx.addBox(m.metal, 2.0, 1.8, 0.6, cx + 2.8, 0.9, lockerZ, 0, true, cell);
+    ctx.addPickup('hazmat', cx + 2.8, 2.0, lockerZ);
     ctx.addPickup('d008', cx - 2.8, 0.5, cz + 2.6);
     ctx.addPickup('syringe', cx - 2.8, 0.5, cz + 1.4);
     ctx.addDecal(ctx.T.blood, cx + 1.0, cz + 0.5, 2.6);
@@ -420,7 +580,27 @@ window.SCP = window.SCP || {};
 
   R.room049 = function (cell, cx, cz, ctx) {
     const m = ctx.mats;
-    ctx.addBox(m.metal, 3.4, 0.9, 2.0, cx, 0.45, cz - 1.6, 0, true, cell);
+    if (rebuilt(ctx)) {
+      const {box,round,stripe}=workshop(cell,cx,cz,ctx);
+      // Suspended operating light, instrument bays and examination table.
+      box(m.trim,0,.2,-1.6,2.15,.4,1.08,true);
+      box(m.metal,0,.74,-1.6,3.4,.31,2,true);
+      round(m.metal,0,3.39,-1.6,.079,1.22);
+      round(m.dark,0,2.72,-1.6,.76,.29,'y',.34);
+      for(let i=0;i<7;i++){
+        const a=i*Math.PI*2/7;
+        round(m.lightPanel,.5*Math.sin(a),2.564,-1.6+.5*Math.cos(a),.145,.048);
+      }
+      for(const side of [-1,1]){
+        box(m.navy,side*3.52,1.58,-1.74,.48,3.16,3.54,true);
+        box(m.dark,side*2.85,2.68,.15,.58,2.06,.85);
+        for(const y of [1.95,2.27,2.59,2.91])box(m.metal,side*2.54,y,.15,.08,.082,.76);
+        stripe(m.hazard,side*2.82,.89,.96,.067);
+        box(m.metal,side*1.37,1.04,-1.6,.08,.29,1.61);
+      }
+    } else {
+      ctx.addBox(m.metal, 3.4, 0.9, 2.0, cx, 0.45, cz - 1.6, 0, true, cell);
+    }
     ctx.addBox(m.white, 2.0, 0.08, 1.0, cx, 0.95, cz - 1.6, 0, false, cell);
     ctx.addBox(m.dark, 0.6, 2.4, 0.6, cx - 2.4, 1.2, cz - 2.8, 0, true, cell);
     ctx.addBox(m.dark, 0.6, 2.4, 0.6, cx + 2.4, 1.2, cz - 2.8, 0, true, cell);
@@ -517,18 +697,38 @@ window.SCP = window.SCP || {};
 
   R.nuke = function (cell, cx, cz, ctx) {
     const m = ctx.mats;
-    ctx.addBox(m.dark, 6.0, 0.3, 6.0, cx, 0.15, cz, 0, false, cell);
-    for (const oz of [-2.0, 2.0]) {
-      ctx.addBox(m.dark, 2.2, 2.6, 2.2, cx - 2.4, 1.3, cz + oz, 0, true, cell);
-      ctx.addBox(m.dark, 2.2, 2.6, 2.2, cx + 2.4, 1.3, cz + oz, 0, true, cell);
-      const term = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6),
-        new THREE.MeshBasicMaterial({ map: ctx.T.warhead }));
-      term.position.set(cx - 2.4, 1.1, cz + oz - 1.11);
-      term.rotation.y = Math.PI;
-      ctx.scene.add(term);
-      const term2 = term.clone(); term2.position.x = cx + 2.4; ctx.scene.add(term2);
-      ctx.addBox(m.orange, 1.0, 0.2, 1.0, cx - 2.4, 2.7, cz + oz, 0, false, cell);
-      ctx.addBox(m.orange, 1.0, 0.2, 1.0, cx + 2.4, 2.7, cz + oz, 0, false, cell);
+    if (rebuilt(ctx)) {
+      const {box,round,stripe}=workshop(cell,cx,cz,ctx);
+      // Four recessed wells; the crossed aisles and both controls remain free.
+      for(const side of [-1,1]){
+        const x=side*2.4;
+        stripe(m.hazard,side*1.16,0,.076,6.91);
+        for(const z of [-2,2]){
+          box(m.trim,x,.19,z,2.18,.38,2.18,true);
+          round(m.metal,x,1.49,z,.91,2.26);
+          round(m.orange,x,2.92,z,.92,.62,'y',.33);
+          round(m.trim,x,3.31,z,.35,.21);
+          for(const y of [.52,2.14,2.54])round(m.dark,x,y,z,.975,.115);
+          for(const u of [-1,1]) box(m.metal,x+u*.97,1.73,z,.14,2.96,.27);
+          box(m.dark,x,1.41,z-Math.sign(z)*.91,1.07,1.09,.067);
+          ctx.addSign(ctx.T.warhead,cx+x,1.41,cz+z-Math.sign(z)*.952,z<0?0:Math.PI,1,1);
+        }
+        box(m.metal,x,3.53,0,.34,.19,7.35);
+      }
+    } else {
+      ctx.addBox(m.dark, 6.0, 0.3, 6.0, cx, 0.15, cz, 0, false, cell);
+      for (const oz of [-2.0, 2.0]) {
+        ctx.addBox(m.dark, 2.2, 2.6, 2.2, cx - 2.4, 1.3, cz + oz, 0, true, cell);
+        ctx.addBox(m.dark, 2.2, 2.6, 2.2, cx + 2.4, 1.3, cz + oz, 0, true, cell);
+        const term = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6),
+          new THREE.MeshBasicMaterial({ map: ctx.T.warhead }));
+        term.position.set(cx - 2.4, 1.1, cz + oz - 1.11);
+        term.rotation.y = Math.PI;
+        ctx.scene.add(term);
+        const term2 = term.clone(); term2.position.x = cx + 2.4; ctx.scene.add(term2);
+        ctx.addBox(m.orange, 1.0, 0.2, 1.0, cx - 2.4, 2.7, cz + oz, 0, false, cell);
+        ctx.addBox(m.orange, 1.0, 0.2, 1.0, cx + 2.4, 2.7, cz + oz, 0, false, cell);
+      }
     }
     // The south wall is the entrance. Keep the whole door free of visual
     // geometry too; both switches are on the far wall, facing the player.
@@ -551,9 +751,25 @@ window.SCP = window.SCP || {};
 
   R.pipes = function (cell, cx, cz, ctx) {
     const m = ctx.mats;
-    for (let i = 0; i < 5; i++) {
-      ctx.addBox(m.copper, 0.3, 0.3, 7.4, cx - 2.8 + i * 1.4, 3.4, cz, 0, false, cell);
-      ctx.addBox(m.copper, 0.3, 0.3, 7.4, cx - 2.8 + i * 1.4, 0.35, cz, 0, false, cell);
+    if (rebuilt(ctx)) {
+      const {box,round,stripe}=workshop(cell,cx,cz,ctx);
+      // Full-height risers on the side walls, flush drains under the scripted crossing.
+      for(const side of [-1,1]){
+        const x=side*3.34;
+        box(m.trim,x,1.65,0,.79,3.3,4.42,true);
+        for(const y of [.57,1.38,2.19,3]){
+          round(m.copper,x-side*.33,y,0,.24,4.42,'z');
+          for(const z of [-1.52,1.52])round(m.metal,x-side*.33,y,z,.274,.12,'z');
+        }
+        round(m.metal,side*1.54,3.52,0,.16,7.42,'z');
+        stripe(m.dark,side*1.36,0,.33,6.17);
+        for(let j=-10;j<=10;j++)box(m.metal,side*1.36,.017,j*.29,.32,.009,.041);
+      }
+    } else {
+      for (let i = 0; i < 5; i++) {
+        ctx.addBox(m.copper, 0.3, 0.3, 7.4, cx - 2.8 + i * 1.4, 3.4, cz, 0, false, cell);
+        ctx.addBox(m.copper, 0.3, 0.3, 7.4, cx - 2.8 + i * 1.4, 0.35, cz, 0, false, cell);
+      }
     }
     ctx.addDecal(ctx.T.corrosion, cx + 1.0, cz - 1.0, 2.8);
     ctx.addDecal(ctx.T.corrosion, cx - 1.6, cz + 1.6, 2.0);
@@ -590,12 +806,37 @@ window.SCP = window.SCP || {};
 
   R.room079 = function (cell, cx, cz, ctx) {
     const m = ctx.mats;
-    for (let i = 0; i < 4; i++)
-      ctx.addBox(m.server, 1.2, 2.4, 0.9, cx - 2.6 + i * 1.7, 1.2, cz - 3.0, 0, true, cell);
-    ctx.addBox(m.dark, 2.2, 1.4, 1.2, cx, 0.7, cz - 1.35, 0, true, cell);
-    const scr = screen(ctx, cx, 1.55, cz - 0.72, 0, 1.8, 1.1,
-      S.makeSignTex('SCP-079', 'OLD AI', { border: '#7fbf6a', fg2: '#7fbf6a' }));
-    scr.material = new THREE.MeshBasicMaterial({ color: 0x9fe0b2 });
+    if (rebuilt(ctx)) {
+      const {box,round,stripe}=workshop(cell,cx,cz,ctx);
+      // Enclosed mainframe aisle converging on a recessed monochrome CRT.
+      for(const side of [-1,1]){
+        const x=side*2.76;
+        for(let j=0;j<4;j++){
+          const z=-2.97+j*1.24;
+          box(m.server,x,1.56,z,1.18,3.12,1.1,true);
+          box(m.metal,x-side*.61,1.51,z-.51,.077,3,.082);
+          box(m.screen,x-side*.61,2.54,z,.034,.046,.27);
+        }
+        round(m.dark,x,3.38,-.83,.128,5.95,'z');
+        stripe(m.metal,side*1.66,-.66,.08,5.32);
+      }
+      box(m.trim,0,1.64,-3.38,4.28,3.28,.69,true);
+      for(let i=-4;i<=4;i++)round(m.copper,i*.4,1.37,-2.97,.07,2.74);
+      box(m.dark,0,.5,-1.46,2.22,1,1.42,true);
+      box(m.metal,0,1.54,-1.41,1.78,1.09,1.28);
+      box(m.trim,-.13,1.54,-.761,1.31,.96,.08);
+      screen(ctx,cx-.13,1.55,cz-.709,0,1.22,.82,
+        S.makeSignTex('SCP-079','OLD AI',{bg:'#07120e',fg:'#9fe0b2',border:'#548763',fg2:'#7fbf6a'}));
+      for(let i=0;i<6;i++)box(m.trim,.71,1.71-i*.064,-.764,.16,.024,.02);
+      round(m.dark,.71,1.2,-.745,.078,.09,'z');
+    } else {
+      for (let i = 0; i < 4; i++)
+        ctx.addBox(m.server, 1.2, 2.4, 0.9, cx - 2.6 + i * 1.7, 1.2, cz - 3.0, 0, true, cell);
+      ctx.addBox(m.dark, 2.2, 1.4, 1.2, cx, 0.7, cz - 1.35, 0, true, cell);
+      const scr = screen(ctx, cx, 1.55, cz - 0.72, 0, 1.8, 1.1,
+        S.makeSignTex('SCP-079', 'OLD AI', { border: '#7fbf6a', fg2: '#7fbf6a' }));
+      scr.material = new THREE.MeshBasicMaterial({ color: 0x9fe0b2 });
+    }
     ctx.addPickup('d079', cx - 2.6, 0.5, cz + 2.8);
     ctx.addPickup('battery18', cx + 2.6, 0.5, cz + 2.8);
     lit(ctx, 0x80ffa0, 0.5, 10, cx, H - 0.7, cz);
@@ -607,6 +848,22 @@ window.SCP = window.SCP || {};
 
   R.cafeteria = function (cell, cx, cz, ctx) {
     const m = ctx.mats;
+    if(rebuilt(ctx)){
+      const {box,round,stripe}=workshop(cell,cx,cz,ctx);
+      // Service window, warming lamps, tray rails and fixed bench seating.
+      box(m.wood,0,.5,-3.03,3.29,1,.93,true);
+      box(m.metal,0,1.03,-2.83,3.33,.08,1.13);
+      box(m.trim,0,1.74,-3.62,3.59,1.48,.22);
+      box(m.ezWall,0,2.71,-3.07,3.5,.59,1.24);
+      for(const side of [-1,1]){
+        round(m.metal,side*1.48,1.73,-2.65,.04,1.38);
+        round(m.copper,side*.82,2.16,-2.93,.28,.47,'y',.094);
+        round(m.lightPanel,side*.82,1.92,-2.93,.21,.028);
+        box(m.wood,side*2.45,.42,2.32,1.97,.17,.46,true);
+        for(const leg of [-.73,.73])box(m.dark,side*2.45+leg,.18,2.32,.12,.36,.38);
+        stripe(m.metal,side*2.45,2.32,2.23,.31);
+      }
+    }
     // Two banks leave a 2.1m aisle from the door to the dispenser.
     for (const side of [-1,1]) {
       const x=cx+side*2.26;
@@ -628,6 +885,25 @@ window.SCP = window.SCP || {};
 
   R.eleccenter = function (cell, cx, cz, ctx) {
     const m = ctx.mats;
+    if(rebuilt(ctx)){
+      const {box,round,stripe}=workshop(cell,cx,cz,ctx);
+      for(const side of [-1,1]){
+        const x=side*3.34;
+        box(m.trim,x,1.66,-.83,.65,3.32,4.55,true);
+        for(let j=-2;j<=2;j++){
+          round(m.copper,x-side*.36,1.68,-.74+j*.74,.133,3.24);
+          for(const y of [.54,1.17,2.67]) round(m.metal,x-side*.36,y,-.74+j*.74,.173,.124);
+        }
+        round(m.copper,side*2.27,3.39,-.92,.112,4.96,'z');
+        stripe(m.hazard,side*2.52,-.39,.058,2.1);
+      }
+      stripe(m.hazard,0,-1.47,5.1,.077);
+      for(let i=0;i<4;i++){
+        const x=-2.1+i*1.4;
+        box(m.metal,x,2.43,-2.78,1.25,.22,.23);
+        for(const dx of [-.26,0,.26])round(m.copper,x+dx,2.97,-2.8,.061,.89);
+      }
+    }
     ctx.addBox(m.dark, 5.6, 2.8, 0.6, cx, 1.4, cz - 3.2, 0, true, cell);
     for (let i = 0; i < 4; i++) {
       const box = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.2, 0.5),
@@ -638,7 +914,11 @@ window.SCP = window.SCP || {};
     }
     ctx.addBox(m.server, 1.4, 2.2, 0.8, cx + 3.0, 1.1, cz + 2.6, 0, true, cell);
     ctx.addPickup('battery18', cx + 3.0, 2.4, cz + 2.6);
-    ctx.addPickup('dl2', cx - 3.2, 0.5, cz + 2.8);
+    if(rebuilt(ctx)){
+      // Mount the log on the conduit bank, clear of the Euclid terminal.
+      ctx.addBox(m.dark,.08,.50,.37,cx-2.79,1.29,cz+.77,0,false,cell);
+      ctx.addPickup('dl2',cx-2.69,1.29,cz+.77);
+    }else ctx.addPickup('dl2', cx - 3.2, 0.5, cz + 2.8);
     lit(ctx, 0xffd080, 0.6, 11, cx, H - 0.6, cz - 1);
     for (let i = 0; i < 4; i++) {
       (function (idx) {
@@ -658,6 +938,22 @@ window.SCP = window.SCP || {};
 
   R.gateaentrance = function (cell, cx, cz, ctx) {
     const m = ctx.mats;
+    if(rebuilt(ctx)){
+      const {box,round,stripe}=workshop(cell,cx,cz,ctx);
+      for(const side of [-1,1]){
+        box(m.dark,side*1.76,1.52,-.67,.52,3.04,.54,true);
+        box(m.lightPanel,side*1.76,1.73,-.38,.067,1.86,.046);
+        box(m.trim,side*1.87,1.52,-1.81,.12,3.04,1.71);
+        round(m.metal,side*1.69,1.02,-1.86,.047,1.53,'z');
+        box(m.trim,side*1.59,1.43,-2.925,.58,2.86,.043);
+        for(let j=0;j<5;j++)box(m.metal,side*1.59,.59+j*.39,-2.891,.53,.28,.049);
+      }
+      box(m.metal,0,2.97,-.67,3.47,.23,.54);
+      box(m.trim,0,2.91,-.38,1.26,.39,.06);
+      box(m.screen,0,2.91,-.34,.63,.064,.025);
+      stripe(m.hazard,0,-.22,3.28,.095);
+      for(let i=0;i<5;i++)stripe(m.metal,0,-.43-i*.078,2.97,.036);
+    }
     ctx.addBox(m.metal, 4.4, H, 0.5, cx, H / 2, cz - 3.2, 0, true, cell);
     sgn(ctx, 'A 大门', 'GATE A — 电梯', { border: '#7fbf6a' }, cx, 3.3, cz - 2.9, 0, 2.6, 0.62);
     ctx.addBox(m.metal, 0.5, H, 2.6, cx - 2.2, H / 2, cz - 1.9, 0, true, cell);

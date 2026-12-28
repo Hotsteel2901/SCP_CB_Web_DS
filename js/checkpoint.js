@@ -43,7 +43,7 @@ window.SCP = window.SCP || {};
        (!['stamEffect','blinkEffect'].includes(k) || finite(v.mult))));
   }
   function supported(s) {
-    return s?.v === 1 && (s.layoutVersion === undefined || [5,6].includes(s.layoutVersion));
+    return s?.v === 1 && (s.layoutVersion === undefined || [5,6,9].includes(s.layoutVersion));
   }
   const pick = (o, fields) => Object.fromEntries(fields.filter(k => ['number','string','boolean'].includes(typeof o[k]) && (typeof o[k] !== 'number' || Number.isFinite(o[k]))).map(k => [k,o[k]]));
   const keyItem = id => id === null || typeof id === 'string' && Object.hasOwn(S.ITEMS,id);
@@ -242,7 +242,7 @@ window.SCP = window.SCP || {};
       const snap=e=>Object.assign(pick(e,npcFields),{target:e.target&&pick(e.target,['x','z'])});
       extra[k]=Array.isArray(n)?n.map(snap):snap(n);
     }
-    const s = {v:1,layoutVersion:g.layout.version,seed:g.seed,diff:g.difficulty,rng:g.rng.getState(),player:pick(g.player,['x','z','yaw','pitch']),
+    const s = {v:1,layoutVersion:g.layout.revision||g.layout.version,seed:g.seed,diff:g.difficulty,rng:g.rng.getState(),player:pick(g.player,['x','z','yaw','pitch']),
       slots:g.inv.slots, equipped:g.inv.equipped, worn:g.worn, fields:pick(g,[...nums,...flags]),
       s914:{setting:g.s914.setting,item:g.s914.item,pending:g.s914.pending || null,busy:g.s914.busy},
       elec:g.elec, infect:g.infect, effects:pick(g,['gasExposure']), tesla:g.world.tesla ? pick(g.world.tesla,['state','t','cool']) : null,

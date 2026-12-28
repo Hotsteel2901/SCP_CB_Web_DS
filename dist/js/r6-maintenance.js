@@ -47,6 +47,7 @@ window.SCP = window.SCP || {};
     return '';
   }
   S.r6MaintenanceGate=gate;
+  S.maintenanceLobbyPanel=room=>room.toWorld(2.95,-.4);
   S.buildR6Maintenance=function(ctx){
     const {W,mats,scene,game:g}=ctx;
     if(g.layout.version!==6||!W.rooms.tunnelgate||!W.rooms.lobby)return;
@@ -93,7 +94,7 @@ window.SCP = window.SCP || {};
     };
     const from=W.rooms.tunnelgate,to=W.rooms.lobby,sourceControl=from.toWorld(2.6,2.6);
     const exact=W.interact.find(p=>(p.area||'facility')==='facility'&&Math.hypot(p.x-sourceControl.x,p.z-sourceControl.z)<.03);
-    const lobbyControl=to.toWorld(2.95,-.4);
+    const lobbyControl=S.maintenanceLobbyPanel(to);
     ctx.addSign(S.makeSignTex('维护层电梯','MAINTENANCE / EZ',{border:'#c9a05b'}),
       lobbyControl.x,2,lobbyControl.z,0,1.8,.50);
     const exitReason=()=>g.maintenancePowered?gate(g,'E'):'出口侧电梯断电：寻找维护层发电机';

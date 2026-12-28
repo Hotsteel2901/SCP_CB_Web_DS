@@ -2,6 +2,12 @@
 
 这是独立的浏览器同人重制版，以 Regalis 的 PC 原作 **1.3.11** 为对照。游戏本体不联网，不下载外部素材。
 
+## R9 · 设施地图与耳熊
+
+新游戏使用分区环路地图，重建了三区的交通空间和 13 个特殊房间。旧存档保留原图。1048-A 尖叫时请原路后退，冲过它身边会触发致命增生。[地图、操作与验证记录](docs/R9-wings.md)
+
+Start a new game to explore the new wings. Older saves retain their routes. Retreat when 1048-A screams. Running past it is fatal.
+
 ## 房间通路和追击更新
 
 餐厅、办公室和核弹井已调整通道。核弹井的 ALPHA 和 REMOTE 开关位于入口对面。Euclid 可以对准保存终端互动。病区追击增加室内绕行，门框和房间事件补充视线检查。详见[变更和测试范围](docs/R8-access.md)。

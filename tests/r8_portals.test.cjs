@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const observed=[], legacy=[];
 const legacyProgress=[];
 let totals=0, readers=0;
-for(const [seed,version] of [['DEAD-CIRCUIT-06',6],['DOOR-173-R6',5],...Array.from({length:5},(_,i)=>['R5/return/'+i,5]),...Array.from({length:+process.env.SEEDS||32},(_,i)=>['实几何/R8/'+i,6])]){
+for(const [seed,version] of [['DEAD-CIRCUIT-06',6],['DOOR-173-R6',5],...Array.from({length:5},(_,i)=>['R5/return/'+i,5]),...[6,9].flatMap(v=>Array.from({length:+process.env.SEEDS||32},(_,i)=>['实几何/R8/'+i,v]))]){
  const [layout,w]=world(seed,version);
  for(const d of layout.doors)d.amount=1;
 
@@ -13,10 +13,10 @@ for(const [seed,version] of [['DEAD-CIRCUIT-06',6],['DOOR-173-R6',5],...Array.fr
   const eq=(u,v)=>[mx+u*dc+v*dr,mz-u*dr+v*dc];
   const standing=(...a)=>w.isWalkable(...eq(...a),.362);
   const lanes=[-.75,-.5,-.25,0,.25,.5,.75].filter(v=>Array.from({length:13},(_,i)=>i/4-1.5).every(u=>standing(u,v)));
-  if(version===6)totals++;
-  if(!lanes.length)(version===6?observed:legacy).push([seed,cell.special?.type||cell.hallType||cell.sideType||'',layout.get(cell.c+dc,cell.r+dr).special?.type||'',side,mx,mz]);
+  if(version>=6)totals++;
+  if(!lanes.length)(version>=6?observed:legacy).push([seed,cell.special?.type||cell.hallType||cell.sideType||'',layout.get(cell.c+dc,cell.r+dr).special?.type||'',side,mx,mz]);
   const door=cell.doors[side];
-  if(!door||version!==6)continue;
+  if(!door||version<6)continue;
   const it=w.interact.find(i=>i.door===door);
   assert.ok(it?.readers?.length===2, 'door lacks two readers');
   door.amount=0;
@@ -53,7 +53,7 @@ for(const [seed,version] of [['DEAD-CIRCUIT-06',6],['DOOR-173-R6',5],...Array.fr
  }
 }
 assert.deepEqual(observed,[]);
-console.log(`PASS ${totals} R6 facility portals: player-radius clearance through both mouths; ${readers} reader approaches, closed intact panels block traversal`);
+console.log(`PASS ${totals} R6/R9 facility portals: player-radius clearance through both mouths; ${readers} reader approaches, closed intact panels block traversal`);
 console.log(`Legacy v5: ${legacy.length} portals have less than 3m of straight clear approach, not counted as validated R6 geometry`);
 
 console.log('Legacy v5 quarter-metre flood:',JSON.stringify(legacyProgress));

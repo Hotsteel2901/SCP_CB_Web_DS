@@ -150,3 +150,84 @@ test('1000 R6 seeds offer a connected 1048-A corridor after hall decoration',()=
   assert.ok(noPlain>0,'fallback coverage');
   console.log('Seeds requiring a decorated corridor:',noPlain);
 });
+
+test('1048-A does not react through obstructions or a doorway, but warns on hall entry',()=>{
+  const {g,E,origin}=fixture(),a=E.bearA;
+  origin.open.e=true;g.blinking=true;
+  a.update(.01);g.blinking=false;
+  g.player.x=3.99;
+  a.update(1);
+  assert.equal(a.state,'idle');
+  g.player.x=4.1;
+  g.canSeePoint=()=>false;
+  a.update(1);
+  assert.equal(a.state,'idle');
+  g.canSeePoint=()=>true;
+  a.update(.01);a.update(.25);
+  assert.equal(a.state,'shriek');
+  a.update(.1);
+  assert.ok(Math.abs(E.roomMotion(.01).shake)>.01);
+  g.player.x=3.8;
+  a.update(.01);
+  assert.equal(a.state,'gone');
+  assert.equal(E.roomMotion(.01).shake,0);
+});
+
+test('1048-A crossing on foot or sprinting commits the shriek and delayed death across doors',()=>{
+  for(const fps of [30,60,120])for(const speed of [3.5,6.6])for(const axis of ['x','z']){
+    const {g,E,hall}=fixture(),a=E.bearA;
+    if(axis==='z')hall.open={n:true,s:true};
+    Object.assign(a,{x:8,z:0,placed:true,t:0});
+    Object.assign(g.player,{x:8,z:0});
+    const dt=1/fps;
+    let peak=0,death,cries=0;
+    g.subtitle=()=>{cries++;};
+    g.die=id=>{death=id;g.dead=true;};
+    for(let offset=-4.1;offset<4.4;offset+=speed*dt){
+      g.player[axis]=a[axis]+offset;
+      a.update(dt);
+      peak=Math.max(peak,Math.abs(E.roomMotion(dt).shake));
+    }
+    assert.equal(cries,1);
+    assert.ok(peak>.04);
+    assert.equal(a.state,'exposed');
+    assert.equal(a.mesh.visible,true);
+    g.steadyView=true;
+    assert.equal(E.roomMotion(dt).shake,0);
+    for(let i=0;i<fps*3;i++)a.update(dt);
+    assert.equal(a.state,'growth');
+    assert.equal(death,undefined);
+    for(let i=0;i<fps*15;i++)a.update(dt);
+    assert.equal(death,'d1048');
+  }
+});
+
+test('R9 assigns 1048-A only to corridors that can be bypassed',()=>{
+  require('../js/r6-side-rooms.js');
+  require('../js/r6-hall-rooms.js');
+  for(let seed=0;seed<1000;seed++){
+    const L=S.genLayout('bear-'+seed,9),cells=[...L.cells.values()];
+    const detours=cells.filter(c=>c.bypass);
+    assert.equal(detours.length,2);
+    const {g}=fixture();
+    g.layout=L;g.blinking=true;
+    S.attachScps(g);
+    const a=g.npcs.extra.bearA;
+    for(const c of detours){
+      const dir=c.open.n?S.DIRS.n:S.DIRS.e;
+      const entry=L.get(c.c+dir.dc,c.r+dir.dr),exit=L.get(c.c-dir.dc,c.r-dir.dr);
+      const reachable=new Set([entry]);
+      for(const tile of reachable)for(const [side,d] of Object.entries(S.DIRS)){
+        if(!tile.open[side])continue;
+        const next=L.get(tile.c+d.dc,tile.r+d.dr);
+        if(!next.bypass&&next.zone==='LCZ'&&!next.special)reachable.add(next);
+      }
+      assert.ok(reachable.has(exit),'detour blocked at seed '+seed);
+      g.player.x=S.worldX(entry.c);g.player.z=S.worldZ(entry.r);
+      Object.assign(a,{placed:false,cool:0,x:undefined,z:undefined});
+      a.update(.01);
+      assert.ok(a.placed);
+      assert.ok(L.get(S.colOf(a.x),S.rowOf(a.z)).bypass);
+    }
+  }
+});

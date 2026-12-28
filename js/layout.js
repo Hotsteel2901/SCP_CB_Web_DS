@@ -33,7 +33,71 @@ window.SCP = window.SCP || {};
     };
   }
 
-  function genOnce(seedStr, version) {
+  // Each wing has its own junction graph. Subdivide links into real, playable
+  // corridor cells, then attach labs only where a single doorway is possible.
+  function buildWing(z, rng, get, cells, link) {
+    const light=z.name==='LCZ', heavy=z.name==='HCZ';
+    const width=light?6:heavy?5:4;
+    const left=4-2*rng.int(1,width-2);
+    const make=(x,y)=>{
+      const c=makeCell(x,y);
+      cells.set(S.key(x,y),c);
+      return c;
+    };
+    const nodes=[],edges=[],groups=new Map();
+    for(let y=z.r0+1;y<z.r1;y+=2)for(let i=0;i<width;i++){
+      const x=left+i*2,c=make(x,y);
+      nodes.push(c);groups.set(c,c);
+      if(i)edges.push([get(x-2,y),c]);
+      if(y>z.r0+1)edges.push([get(x,y-2),c]);
+    }
+    const root=c=>groups.get(c)===c?c:root(groups.get(c));
+    const extras=[];
+    function join([a,b]){
+      const mid=make((a.c+b.c)/2,(a.r+b.r)/2);
+      link(a,mid);link(mid,b);
+      return mid;
+    }
+    // Random spanning tree, then independent circuits. Each extra link
+    // can be taken out of service without cutting the route to any lab.
+    for(const edge of rng.shuffle(edges)){
+      const [a,b]=edge.map(root);
+      if(a===b)extras.push(edge);
+      else {groups.set(a,b);join(edge);}
+    }
+    const loops=rng.int(light||heavy?3:2,light?5:4);
+    rng.shuffle(extras).slice(0,loops).forEach((edge,i)=>{
+      const mid=join(edge);
+      if(light&&i<2)mid.bypass=true;
+      if((light&&i===2)||(heavy&&i===0))mid.hazardRoute=true;
+    });
+    for(const [y,dy] of [[z.r0,1],[z.r1,-1]]){
+      const port=make(4,y);
+      link(port,get(4,y+dy));
+    }
+    const degree=c=>Object.values(c.open).filter(Boolean).length;
+    let need=(light?18:heavy?14:11)-nodes.filter(c=>degree(c)===1).length;
+    // Prefer junctions over splitting a straight hall. Preserve unbroken
+    // stretches for the side suites, encounter halls and industrial pits.
+    const trunk=[...cells.values()].filter(c=>c.zone===z.name && c.r>z.r0 && c.r<z.r1 && !c.bypass && !c.hazardRoute);
+    const sites=[];
+    for(const c of trunk)for(const {dc,dr} of Object.values(S.DIRS)){
+      const x=c.c+dc,y=c.r+dr;
+      if(!get(x,y))sites.push({c,x,y,score:rng.next()+(degree(c)===3?.42:0)});
+    }
+    sites.sort((a,b)=>b.score-a.score);
+    for(const {c,x,y} of sites){
+      if(!need)break;
+      if(get(x,y)||degree(c)<2)continue;
+      link(c,make(x,y));need--;
+    }
+    if(need)return false;
+    const straights=trunk.filter(c=>degree(c)===2&&(c.open.n&&c.open.s||c.open.e&&c.open.w));
+    return straights.length>=(light?4:heavy?2:3);
+  }
+
+  function genOnce(seedStr, revision) {
+    const version=revision===9?6:revision;
     const rng = S.makeRng(seedStr);
     const cells = new Map();
     const get = (c, r) => cells.get(S.key(c, r));
@@ -69,7 +133,9 @@ window.SCP = window.SCP || {};
       }
     }
 
-    if(version===6) {
+    if(revision===9){
+      for(const z of zones)if(!buildWing(z,rng,get,cells,link))return null;
+    } else if(version===6) {
       // Alternate long halls and side rooms. Main routes never pass through a locked laboratory.
       const ensure=(x,r)=>{let c=get(x,r);if(!c){c=makeCell(x,r);cells.set(S.key(x,r),c);}return c;};
       for(const z of zones){
@@ -180,7 +246,7 @@ window.SCP = window.SCP || {};
     function corridorsOf(zone) {
       const out = [];
       for (const cell of cells.values()) {
-        if (cell.zone !== zone || cell.special) continue;
+        if (cell.zone !== zone || cell.special || cell.bypass) continue;
         if (cell.open.n && cell.open.s && !cell.open.e && !cell.open.w) out.push(cell);
         else if (cell.open.e && cell.open.w && !cell.open.n && !cell.open.s) out.push(cell);
       }
@@ -192,9 +258,35 @@ window.SCP = window.SCP || {};
         if (cell.zone === zone && !cell.special) out.push(cell);
       return rng.shuffle(out);
     }
+    // Route distance is measured along passages, including bends. Rank
+    // each objective relative to its wing entrance, before random labs.
+    const depths=new Map();
+    if(revision===9)for(const z of zones){
+      const first=get(4,z.r0),q=[first];
+      depths.set(first,0);
+      for(const c of q)for(const [side,{dc,dr}] of Object.entries(S.DIRS)){
+        if(!c.open[side])continue;
+        const next=get(c.c+dc,c.r+dr);
+        if(next.zone!==z.name||depths.has(next))continue;
+        depths.set(next,depths.get(c)+1);q.push(next);
+      }
+    }
+    const ranks={storage:0,testroom:.17,room914:.46,surveillance:.85,room049:.14,
+      room008:.85,room079:.32,eleccenter:.1,sroom:.53,gateaentrance:.92};
     function place(zone, type, doorLevel, fromEnd, minDist) {
       let pool = fromEnd ? endroomsOf(zone) : corridorsOf(zone);
-      if (minDist) {
+      if(revision===9){
+        if(!fromEnd){
+          pool=pool.filter(c=>c.hazardRoute);
+        }else if(type in ranks){
+          pool.sort((a,b)=>depths.get(a)-depths.get(b));
+          const at=Math.round((pool.length-1)*ranks[type]);
+          pool=[pool[at]];
+        }else if(minDist){
+          const far=pool.filter(c=>depths.get(c)>=minDist);
+          if(far.length)pool=far;
+        }
+      }else if (minDist) {
         const far = pool.filter((c) => Math.abs(c.c - 4) + Math.abs(c.r - 0) >= minDist);
         if (far.length) pool = far;
         else {
@@ -217,51 +309,57 @@ window.SCP = window.SCP || {};
       return cell;
     }
 
-    place('LCZ', 'storage', 0, true, 2);
-    place('LCZ', 'room914', version===6?2:1, true, 2);
-    place('LCZ', 'office2', 1, true, 2);
-    place('LCZ', 'medbay', 0, true, 2);
-    place('LCZ', 'gasCorridor', null, false, 3);
-    place('LCZ', 'archive', 0, true, 2);
-    place('LCZ', 'dcell', 0, true, 3);
-    place('LCZ', 'surveillance', version===6?3:1, true, 3);
-    place('LCZ', 'testroom', 1, true, 3);
-    place('LCZ', 'room012', 1, true, 4);
-    place('LCZ', 'room205', 0, true, 4);
-    place('LCZ', 'roompj', 1, true, 3);
-    place('LCZ', 'room1123', 0, true, 4);
-    place('LCZ', 'room1162', 0, true, 4);
-    place('LCZ', 'roomscps2', 1, true, 4);
-    place('LCZ', 'storage939', 2, true, 5);
-    place('LCZ', 'recursive', 0, true, 5);
-    place('LCZ', 'closets', 0, true, 3);
-    place('LCZ', 'room055', 0, true, 4);
-    place('HCZ', 'server', 2, true);
-    place('HCZ', 'chamber106', version===6?4:2, true);
-    place('HCZ', 'armory', 2, true);
-    place('HCZ', 'corridor096', null, false);
-    place('HCZ', 'room008', version===6?4:2, true);
-    place('HCZ', 'room035', 2, true);
-    place('HCZ', 'room049', 2, true);
-    place('HCZ', 'room513', 2, true);
-    place('HCZ', 'coffin', 2, true);
-    place('HCZ', 'room966', 2, true);
-    place('HCZ', 'testroom682', 2, true);
-    place('HCZ', 'nuke', version===6?5:3, true);
-    place('HCZ', 'pipes', 0, true);
-    place('HCZ', 'tunnelgate', 2, true);
-    place('EZ', 'office4', 3, true);
-    place('EZ', 'medbay2', 0, true);
-    place('EZ', 'lobby', 0, true);
-    place(version===6?'HCZ':'EZ', 'room079', version===6?4:3, true);
-    place('EZ', 'cafeteria', 0, true);
-    place('EZ', 'eleccenter', 3, true);
-    place('EZ', 'gateaentrance', 5, true);
-    place('EZ', 'offices', 3, true);
-    place('EZ', 'sroom', 4, true);
-    place('EZ', 'toilets', 0, true);
-    place('EZ', 'offices2', 0, true);
-    place('EZ', 'servers3', 0, true);
+    const plan=[
+      ['LCZ', 'storage', 0, true, 2],
+      ['LCZ', 'room914', version===6?2:1, true, 2],
+      ['LCZ', 'office2', 1, true, 2],
+      ['LCZ', 'medbay', 0, true, 2],
+      ['LCZ', 'gasCorridor', null, false, 3],
+      ['LCZ', 'archive', 0, true, 2],
+      ['LCZ', 'dcell', 0, true, 3],
+      ['LCZ', 'surveillance', version===6?3:1, true, 3],
+      ['LCZ', 'testroom', 1, true, 3],
+      ['LCZ', 'room012', 1, true, 4],
+      ['LCZ', 'room205', 0, true, 4],
+      ['LCZ', 'roompj', 1, true, 3],
+      ['LCZ', 'room1123', 0, true, 4],
+      ['LCZ', 'room1162', 0, true, 4],
+      ['LCZ', 'roomscps2', 1, true, 4],
+      ['LCZ', 'storage939', 2, true, 5],
+      ['LCZ', 'recursive', 0, true, 5],
+      ['LCZ', 'closets', 0, true, 3],
+      ['LCZ', 'room055', 0, true, 4],
+      ['HCZ', 'server', 2, true],
+      ['HCZ', 'chamber106', version===6?4:2, true],
+      ['HCZ', 'armory', 2, true],
+      ['HCZ', 'corridor096', null, false],
+      ['HCZ', 'room008', version===6?4:2, true],
+      ['HCZ', 'room035', 2, true],
+      ['HCZ', 'room049', 2, true],
+      ['HCZ', 'room513', 2, true],
+      ['HCZ', 'coffin', 2, true],
+      ['HCZ', 'room966', 2, true],
+      ['HCZ', 'testroom682', 2, true],
+      ['HCZ', 'nuke', version===6?5:3, true],
+      ['HCZ', 'pipes', 0, true],
+      ['HCZ', 'tunnelgate', 2, true],
+      ['EZ', 'office4', 3, true],
+      ['EZ', 'medbay2', 0, true],
+      ['EZ', 'lobby', 0, true],
+      [version===6?'HCZ':'EZ', 'room079', version===6?4:3, true],
+      ['EZ', 'cafeteria', 0, true],
+      ['EZ', 'eleccenter', 3, true],
+      ['EZ', 'gateaentrance', 5, true],
+      ['EZ', 'offices', 3, true],
+      ['EZ', 'sroom', 4, true],
+      ['EZ', 'toilets', 0, true],
+      ['EZ', 'offices2', 0, true],
+      ['EZ', 'servers3', 0, true],
+    ];
+    // Stable order preserves R5/R6 door IDs. New runs reserve the critical
+    // path first, so a low-priority room cannot take the early card slot.
+    if(revision===9)plan.sort((a,b)=>Number(b[1] in ranks)-Number(a[1] in ranks));
+    for(const args of plan)place(...args);
 
     for (const cell of cells.values()) {
       if (cell.special || cell.zone === 'CPA' || cell.zone === 'CPB' || cell.zone === 'GATE') continue;
@@ -294,7 +392,7 @@ window.SCP = window.SCP || {};
       }
     }
 
-    return { version, seed: seedStr, cells, doors, get, start: { c: 4, r: 0 } };
+    return { version, revision, seed: seedStr, cells, doors, get, start: { c: 4, r: 0 } };
   }
 
   // These stages are backed by actual guaranteed pickups and both exit rooms.
@@ -367,13 +465,13 @@ window.SCP = window.SCP || {};
     if(L.version===6){S.assignR6Side?.(L);S.assignR6Halls?.(L);}
     return L;
   }
-  S.genLayout=function(seed,version=6){
+  S.genLayout=function(seed,version=9){
     for(let i=0;i<30;i++){
       const L=genOnce(seed+(i?'#'+i:''),version);
-      if(S.checkSolvable(L)) return finishLayout(L,seed);
+      if(L&&S.checkSolvable(L)) return finishLayout(L,seed);
     }
     // R6 retries never weaken door tiers. Preserve legacy R5 seed repair.
-    if (version === 6) throw new Error('地图校验失败：检查点或必经房间不可达');
+    if (version >= 6) throw new Error('地图校验失败：检查点或必经房间不可达');
     // Repair only non-checkpoint route blockers; never reduce the zone or B-gate tier.
     const L=genOnce(seed+'#fallback',version);
     const rooms=new Map(Array.from(L.cells.values()).filter(c=>c.special).map(c=>[c.special.type,c]));

@@ -120,7 +120,7 @@ window.SCP = window.SCP || {};
   }
   G.setFog = setFog;
 
-  G.init = function (seed,skipIntake,mapVersion=6) {
+  G.init = function (seed,skipIntake,mapVersion=9) {
     G.seed = seed;
     G.rng = S.makeRng(seed + ':run');
     const canvas = $('c');
@@ -1083,38 +1083,48 @@ window.SCP = window.SCP || {};
     if($('hpBox').textContent!==health)$('hpBox').textContent=health;
   }
 
-  const ZONE_COLORS = { LCZ: '#7d7660', HCZ: '#3d444d', EZ: '#4d5a68', CPA: '#666', CPB: '#666', GATE: '#3f7d4a' };
+  const ZONE_COLORS = { LCZ:'#638d82', HCZ:'#ad7044', EZ:'#6389aa', CPA:'#ba9c58', CPB:'#ba9c58', GATE:'#6db77c' };
+  const navLabels = {
+    chamber173:'173',room914:'914',storage:'S',testroom:'T',medbay:'+',gasCorridor:'!',
+    surveillance:'CCTV',storage939:'B1',server:'SV',chamber106:'106',armory:'A',
+    corridor096:'096',room049:'049',room008:'008',room079:'079',tunnelgate:'MT',
+    nuke:'☢',office4:'O4',medbay2:'+',lobby:'L',eleccenter:'PWR',sroom:'SEC',
+    checkpoint:'CP',gateB:'B',gateaentrance:'A'
+  };
   function drawMinimap() {
-    if (!G.inv.equipped.snav || G.area !== 'facility') return;
-    const cv = $('minimap');
-    const x = cv.getContext('2d');
-    x.fillStyle = 'rgba(4,8,5,.95)';
-    x.fillRect(0, 0, 168, 168);
-    const pc = S.colOf(G.player.x), pr = S.rowOf(G.player.z);
-    const sz = 13;
-    for (const cell of G.layout.cells.values()) {
-      if (!cell.visited) continue;
-      const dx = cell.c - pc, dr = cell.r - pr;
-      const mx = 84 + dx * sz - sz / 2;
-      const my = 84 + dr * sz - sz / 2;
-      if (mx < -sz || my < -sz || mx > 168 || my > 168) continue;
-      x.fillStyle = ZONE_COLORS[cell.zone] || '#555';
-      x.fillRect(mx + 1, my + 1, sz - 2, sz - 2);
-      for (const d in S.DIRS) {
-        if (!cell.open[d]) continue;
-        x.fillStyle = '#2a2f28';
-        if (d === 'n') x.fillRect(mx + 4, my - 1, sz - 8, 2);
-        if (d === 's') x.fillRect(mx + 4, my + sz - 1, sz - 8, 2);
-        if (d === 'e') x.fillRect(mx + sz - 1, my + 4, 2, sz - 8);
-        if (d === 'w') x.fillRect(mx - 1, my + 4, 2, sz - 8);
+    const cv=$('minimap');
+    const visible=G.inv.equipped.snav && G.area==='facility';
+    cv.classList.toggle('hidden',!visible);
+    if(!visible)return;
+    const x=cv.getContext('2d'), sz=19;
+    x.fillStyle='#081311';
+    x.fillRect(0,0,168,168);
+    // North is increasing row number and decreasing world Z. Keep the
+    // player centred as they move between rooms, including through doors.
+    const mx=wx=>84+(wx-G.player.x)*sz/S.CELL;
+    const my=wz=>84+(wz-G.player.z)*sz/S.CELL;
+    x.save();
+    x.textAlign='center';
+    x.font='bold 9px monospace';
+    for(const cell of G.layout.cells.values()){
+      if(!cell.visited)continue;
+      const u=Math.round(mx(S.worldX(cell.c))),v=Math.round(my(S.worldZ(cell.r)));
+      if(u<-sz||v<-sz||u>168+sz||v>168+sz)continue;
+      for(const [key,{dc,dr}] of Object.entries(S.DIRS)){
+        if(!cell.open[key])continue;
+        const d=cell.doors[key];
+        x.fillStyle=d&&!d.broken&&d.amount<.7?'#df9864':'#98c7bc';
+        x.fillRect(u+dc*9-2,v-dr*9-2,5,5);
       }
-      if (cell.special) {
-        x.fillStyle = '#c9de9a';
-        x.font = '9px monospace';
-        const mark = { chamber173: '173', room914: '914', storage: 'S', office2: 'O', medbay: '+', gasCorridor: '☣', server: 'SV', chamber106: '106', armory: 'A', corridor096: '!', office4: 'O4', medbay2: '+', lobby: 'L', checkpoint: 'CP', gateB: 'B' }[cell.special.type] || '';
-        x.fillText(mark, mx + 2, my + 9);
+      x.fillStyle=ZONE_COLORS[cell.zone];
+      x.fillRect(u-7,v-7,15,15);
+      const type=cell.special?.type;
+      if(type){
+        x.fillStyle='#fff';
+        x.fillText(navLabels[type]||type.match(/\d+/)?.[0]||'·',u,v+3,14);
       }
     }
+    x.restore();
     x.save();
     x.translate(84, 84);
     x.rotate(-G.player.yaw);
@@ -1134,18 +1144,18 @@ window.SCP = window.SCP || {};
         for (const e of (G.npcs.extra.p966 || [])) marks.push(['#7ad0e0', e.x, e.z]);
       }
       for (const mk of marks) {
-        const mx = 84 + (S.colOf(mk[1]) - pc) * sz;
-        const my = 84 + (S.rowOf(mk[2]) - pr) * sz;
-        if (mx < 2 || my < 2 || mx > 166 || my > 166) continue;
+        const px=mx(mk[1]),py=my(mk[2]);
+        if (px < 2 || py < 2 || px > 166 || py > 166) continue;
         x.fillStyle = mk[0];
-        x.fillRect(mx - 2, my - 2, 4, 4);
+        x.fillRect(px - 2, py - 2, 4, 4);
       }
     }
     x.strokeStyle = '#333';
     x.strokeRect(0, 0, 168, 168);
     x.fillStyle = '#7f8a95';
     x.font = '10px monospace';
-    x.fillText('S-NAV', 6, 160);
+    x.fillStyle='#081311';x.fillRect(0,151,41,17);x.fillStyle='#9bc6b9';
+    x.fillText('S-NAV', 6, 163);
   }
 
   const pad=S.gamepad(G);
@@ -1838,7 +1848,7 @@ window.SCP = window.SCP || {};
       lockPointer();
       setTimeout(() => {
         try {
-          G.init(seed,!!snapshot,snapshot?(snapshot.layoutVersion||5):6);
+          G.init(seed,!!snapshot,snapshot?(snapshot.layoutVersion||5):9);
           if (snapshot) S.checkpoint.restore(G,snapshot);
           if (S.mobile) S.mobile.init(G);
           $('loading').classList.add('hidden');

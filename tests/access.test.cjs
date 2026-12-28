@@ -3,9 +3,16 @@ const {S,world}=require('./world-fixture.cjs');
 const assert=require('node:assert/strict');
 const issues=[];
 let count=0,ports=0;
-for(const seed of ['DEAD-CIRCUIT-06','R8-ENCOUNTERS','R8-EVENTS',...Array.from({length:+process.env.EXTRA||0},(_,i)=>'room-access-'+i)]){
- const [L,w,g]=world(seed,6,'euclid');
+for(const revision of [6,9])for(const seed of ['DEAD-CIRCUIT-06','R8-ENCOUNTERS','R8-EVENTS',...Array.from({length:+process.env.EXTRA||0},(_,i)=>'room-access-'+i)]){
+ const [L,w,g]=world(seed,revision,'euclid');
  assert.equal(w.saveStations.length,9,seed);
+ for(const station of w.saveStations){
+   const panel=w.interact.find(it=>it.station===station);
+   assert.ok(panel,seed);
+   g.player={...station,yaw:Math.atan2(station.x-panel.x,station.z-panel.z),pitch:0};
+   const selected=S.selectInteraction(g);
+   if(selected?.it!==panel)issues.push([seed,revision,station,selected?.pk?.id||'terminal lost priority']);
+ }
  for(const d of L.doors)d.amount=1;
  // A geometry fixture after unlocking each unlockable side room.
  for(const d of w.r6SideDoors||[])if(d.flag){g[d.flag]=true;d.sync();}

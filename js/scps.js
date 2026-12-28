@@ -351,9 +351,11 @@ window.SCP = window.SCP || {};
     const straight=[...L.cells.values()].filter(c=>c.zone==='LCZ'&&!c.special&&!c.sideType&&
       Object.values(c.open).filter(Boolean).length===2&&((c.open.n&&c.open.s)||(c.open.e&&c.open.w))&&
       W.isWalkable(S.worldX(c.c),S.worldZ(c.r),.4));
-    const hallRooms=straight.filter(c=>!c.hallType);
-    if(hallRooms.length<2)hallRooms.push(...straight.filter(c=>c.hallType==='room2elevator'&&!c.hallNarrative));
-    if(!hallRooms.length)hallRooms.push(...straight.filter(c=>c.hallType==='room2elevator'));
+    // New layouts mark guaranteed detours. Never force an encounter
+    // on a mandatory route. Older seeds retain their original locations.
+    const hallRooms=straight.filter(c=>L.revision===9?c.bypass:!c.hallType);
+    if(L.revision!==9&&hallRooms.length<2)hallRooms.push(...straight.filter(c=>c.hallType==='room2elevator'&&!c.hallNarrative));
+    if(L.revision!==9&&!hallRooms.length)hallRooms.push(...straight.filter(c=>c.hallType==='room2elevator'));
     function connectedHall(here,c){
       if(!here)return false;
       return Object.keys(S.DIRS).some(side=>{
@@ -361,12 +363,26 @@ window.SCP = window.SCP || {};
         return here.open[side]&&c.open[dir.opp]&&here.c+dir.dc===c.c&&here.r+dir.dr===c.r;
       });
     }
+    // In an 8 m tile a sprint crosses the whole hall in 1.21 s. The
+    // procedural rig has no idle clip to finish before it can cry out.
+    const windup=.24, shriek=247/70;
+    function startGrowth(){
+      if(G.god){bearA.state='gone';bearA.mesh.visible=false;return;}
+      bearA.state='growth';bearA.t=0;
+      G.msg(tr('有什么东西在你皮肤上生长。','Something is growing on your skin.'),'#c33');
+    }
     sceneAdd(bearA);EXTRA.bearA=bearA;
     bearA.update=function(dt){
-      if(bearA.state==='growth'){
+      // 'exposed' persists in the saved NPC state. Crossing the sound
+      // source commits the attack even if the next step leaves the hall.
+      if(bearA.state==='growth'||bearA.state==='exposed'){
         bearA.mesh.visible=activeFacility();
         if(G.state!=='play'||G.dead||G.notarget)return;
         bearA.t+=dt;
+        if(bearA.state==='exposed'){
+          if(bearA.t>=shriek)startGrowth();
+          return;
+        }
         if(bearA.t-dt<250/70&&bearA.t>=250/70)G.msg(tr('耳朵在你的皮肤上生长。','Ears are growing all over your body.'),'#c33');
         if(bearA.t-dt<600/70&&bearA.t>=600/70)G.msg(tr('你快喘不过气了。','It is becoming difficult to breathe.'),'#c33');
         if(bearA.t>=15&&!G.god){bearA.state='gone';bearA.mesh.visible=false;G.die('d1048');}
@@ -391,7 +407,7 @@ window.SCP = window.SCP || {};
         bearA.reloc=sequence+1;
         bearA.x=S.worldX(hall.c);bearA.z=S.worldZ(hall.r);bearA.placed=true;bearA.t=0;bearA.cool=0;
       }
-      const d=dist2(bearA.x,bearA.z,G.player.x,G.player.z),same=cellOf(bearA.x,bearA.z)===here;
+      const same=cellOf(bearA.x,bearA.z)===here;
       bearA.mesh.position.set(bearA.x,0,bearA.z);
       bearA.mesh.visible=true;
       bearA.mesh.rotation.y=Math.atan2(G.player.x-bearA.x,G.player.z-bearA.z);
@@ -401,19 +417,23 @@ window.SCP = window.SCP || {};
         if(bearA.cool>=25){
           bearA.placed=false;bearA.mesh.visible=false;bearA.cool=5;return;
         }
-        if(same&&d<2.5&&G.canSeePoint(bearA.x,bearA.z,.48)){
-          const frame=2+(bearA.t*70)%393;
-          bearA.seenT=(400-frame)/70;bearA.state='windup';bearA.t=0;
-          G.msg(tr('小熊抬起了头。','The bear raises its head.'),'#c9a13b');
+        if(same&&G.canSeePoint(bearA.x,bearA.z,.48)){
+          bearA.state='windup';bearA.t=0;
+          G.msg(tr('小熊抬起了头。快退回门外！','The bear raises its head. Back out now!'),'#c9a13b');
         }
-      }else if(bearA.state==='windup'&&bearA.t>=bearA.seenT){
+      }else if(bearA.state==='windup'&&bearA.t>=windup){
         bearA.state='shriek';bearA.t=0;
-        if(same){A.scream1048();G.subtitle(tr('尖啸回荡在这段走廊里。','A shriek echoes down the hallway.'));}
-      }else if(bearA.state==='shriek'&&bearA.t>=247/70){
-        if(same&&!G.god){
-          bearA.state='growth';bearA.t=0;
-          G.msg(tr('有什么东西在你皮肤上生长。','Something is growing on your skin.'),'#c33');
-        }else{bearA.state='gone';bearA.mesh.visible=false;}
+        A.scream1048();G.subtitle(tr('尖啸回荡在这段走廊里。','A shriek echoes down the hallway.'));
+      }
+      if(bearA.state==='shriek'){
+        // The danger strip spans the corridor. Sidestepping along a wall
+        // still crosses it, whereas retreating out of the entry door is safe.
+        const axis=here?.open?.n?'z':'x';
+        if(bearA.t>=shriek)startGrowth();
+        else if(Math.abs(G.player[axis]-bearA[axis])<=.8&&G.canSeePoint(bearA.x,bearA.z,.48)){
+          bearA.state='exposed';
+          G.msg(tr('耳道深处传来撕裂般的疼痛。','A tearing pain shoots through your ears.'),'#c33');
+        }
       }
     };
 
@@ -519,9 +539,10 @@ window.SCP = window.SCP || {};
           x=(pull.target.x-p.x)/pull.distance*step;z=(pull.target.z-p.z)/pull.distance*step;
         }
       }
-      if(activeFacility()&&!G.notarget&&!G.steadyView&&bearA.state==='shriek'&&cellOf(bearA.x,bearA.z)===cellOf(p.x,p.z)){
-        const intensity=Math.min(1,bearA.t/.65,(247/70-bearA.t)/.2);
-        shake=Math.max(0,intensity)*.04*Math.sin(G.time*37);
+      const inCry=bearA.state==='exposed'||(bearA.state==='shriek'&&cellOf(bearA.x,bearA.z)===cellOf(p.x,p.z));
+      if(activeFacility()&&!G.notarget&&!G.steadyView&&inCry){
+        const t=bearA.t,intensity=Math.min(1,(t+.02)/.12,(shriek-t)/.2);
+        shake=Math.max(0,intensity)*(.044*Math.sin(t*37+.5)+.015*Math.sin(t*59));
       }
       return {x,z,shake};
     };

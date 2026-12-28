@@ -12,7 +12,7 @@ S.assignR6Halls=function(L){
   if(L.version!==6)return;
   for(const c of L.cells.values()){delete c.hallType;delete c.hallDuck;delete c.hallNarrative;}
   const rng=S.makeRng(L.seed+':R6-hall-forms');
-  const list=[...L.cells.values()].filter(c=>!c.special&&!c.sideType&&['LCZ','HCZ','EZ'].includes(c.zone));
+  const list=[...L.cells.values()].filter(c=>!c.bypass&&!c.special&&!c.sideType&&['LCZ','HCZ','EZ'].includes(c.zone));
   for(const c of list){
     const ds=openDirs(c),n=ds.length,t=straight(ds);
     let pool=[];
