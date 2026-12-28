@@ -53,7 +53,9 @@
     function box(mat,w,h,d,x,y,z,solid=true,ang=0){const p=xy(x,z);ctx.addBox(mat,w,h,d,p.x,y,p.z,ang+ry,solid,c);}
     function sign(a,b,x,y,z,ang=0){const p=xy(x,z);ctx.addSign(S.makeSignTex(a,b,{border:'#8ebca5'}),p.x,y,p.z,ang+ry,1.60,.38);}
     function item(id,x,y,z){const p=xy(x,z);ctx.addPickup(id,p.x,y,p.z);return {...p,id};}
-    function use(x,z,fn,hint,r=1.55){ctx.W.interact.push({...xy(x,z),y:1.3,r,hint,action:fn});}
+    function use(x,z,fn,hint,r=1.55,disabled){
+      ctx.W.interact.push({...xy(x,z),y:1.3,r,hint,action:fn,disabled});
+    }
     function light(color,int,x,z){const p=xy(x,z);ctx.addLight(color,int,6,p.x,3.55,p.z);}
     return {c,m,xy,box,sign,item,use,light,ry};
   }
@@ -62,6 +64,13 @@
     const g=ctx.game,p=k.xy(x,z),w=1.4,half=.10;
     const mesh=new THREE.Mesh(new THREE.BoxGeometry(.20,2.64,w),k.m.metal);
     mesh.position.set(p.x,1.32,p.z);mesh.rotation.y=k.ry;ctx.scene.add(mesh);
+    // Mount a reader on the sliding panel. It retracts with the door.
+    if(rec.flag&&!rec.remote){
+      const reader=new THREE.Mesh(new THREE.BoxGeometry(.085,.36,.24),k.m.dark);
+      reader.position.set(-Math.sign(x)*.142,.03,0);mesh.add(reader);
+      const strip=new THREE.Mesh(new THREE.BoxGeometry(.015,.045,.16),new THREE.MeshBasicMaterial({color:0xffbc4b}));
+      strip.position.set(-Math.sign(x)*.048,.095,0);reader.add(strip);
+    }
     const b=S.aabb(p.x,p.z,k.ry?w/2:half,k.ry?half:w/2,0,2.64);
     const list=ctx.W.colliders.get(S.key(k.c.c,k.c.r))||[];
     if(!ctx.W.colliders.has(S.key(k.c.c,k.c.r)))ctx.W.colliders.set(S.key(k.c.c,k.c.r),list);
@@ -77,7 +86,7 @@
       if(rec.code){keypad(g,rec.label,rec.code,unlock);return;}
       if(!rec.flag||g.inv.maxKeyLevel()<rec.level){S.audio.beepDeny();g.msg(rec.flag?'需要三级或更高级钥匙卡。':'此办公室由管理端封闭。');return;}
       unlock();
-    },()=>g[rec.flag]?'舱门已开启':rec.remote?'远控门 · 无本地权限':'[E] '+rec.label+(rec.level?' · 三级权限':''));
+    },()=>g[rec.flag]?'舱门已开启':rec.remote?'远控门 · 无本地权限':'[E] '+rec.label+(rec.level?' · 三级权限':''),1.55,()=>!!g[rec.flag]);
     const d={sync,unlock,p,...rec};doors(ctx).push(d);return d;
   }
   function partition(k,side,centers){

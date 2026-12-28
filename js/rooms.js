@@ -245,14 +245,14 @@ window.SCP = window.SCP || {};
       ctx.addBox(m.white, 1.6, 0.1, 1.6, cx + ox, 1.65, cz - 2.2, 0, false, cell);
       ctx.addBox(m.metal, 2.0, 1.2, 0.2, cx + ox, 2.2, cz - 3.1, 0, false, cell);
     }
-    ctx.addPickup('key860', cx+2.6,1.9,cz-2.2);
+    ctx.addPickup('key860', cx+2.12,1.9,cz-1.68);
     ctx.addBox(S.fx.std({color:0x244762,roughness:.65,metalness:.22}),1.65,2.66,.16,cx,1.33,cz-3.15,0,false,cell);
     sgn(ctx,'SCP-860','蓝色门 / 指定配对',{border:'#65aed4'},cx,2.9,cz-3.04,0,1.75,.39);
     it(ctx,cx,cz-2.75,1.3,1.65,()=>ctx.game.inv.has('key860')?'[E] 用蓝钥匙打开门':'蓝色门：需要 SCP-860',()=>{
       if(ctx.game.inv.has('key860')) ctx.game.enterForest(); else ctx.game.msg('需要 SCP-860。');
     });
     ctx.addPickup('mask1499', cx - 2.6, 1.9, cz - 2.2);
-    ctx.addPickup('scp500', cx + 2.6, 1.9, cz - 2.2);
+    ctx.addPickup('scp500', cx+3.08,1.9,cz-1.68);
     ctx.addPickup('d1499', cx - 2.6, 0.5, cz + 2.6);
     ctx.addPickup('d500', cx + 2.6, 0.5, cz + 2.6);
     lit(ctx, 0xbcd8e8, 0.6, 10, cx, H - 0.7, cz);
@@ -429,6 +429,7 @@ window.SCP = window.SCP || {};
       ctx.addPickup('keycard4',cx+1.15,1.05,cz-1.55);
       for(const [dx,dz,flag,title] of [[-2.85,.15,'generator049','启动病区发电机'],[2.85,.15,'feed049','接通病区升降机电源']]){
         ctx.addBox(m.server,.55,1.65,.85,cx+dx,.825,cz+dz,0,true,cell);
+        ctx.control(cx+dx-Math.sign(dx)*.29,1.16,cz+dz,-Math.sign(dx)*Math.PI/2,flag==='feed049'?'LIFT':'GEN',()=>ctx.game[flag]);
         it(ctx,cx+dx,cz+dz,1.2,1.7,()=>ctx.game[flag]?'控制开关已接通':'[E] '+title,()=>{
           if(flag==='feed049'&&!ctx.game.generator049)return ctx.game.msg('备用发电机离线。');
           ctx.game[flag]=true;S.audio.beepOk();ctx.game.msg(flag==='generator049'?'病区照明恢复；储物柜已解锁。':'病区电梯恢复；井道内传来脚步声。');
@@ -491,7 +492,7 @@ window.SCP = window.SCP || {};
     ctx.addDecal(ctx.T.blood, cx + 0.6, cz + 0.6, 2.2);
     lit(ctx, 0x8090a8, 0.4, 9, cx, H - 0.8, cz);
     ctx.W.spawn.p966 = [
-      { x: cx - 2.0, z: cz - 2.0 }, { x: cx + 2.0, z: cz + 2.0 }
+      { x: cx - 1.35, z: cz - 1.35 }, { x: cx + 1.35, z: cz + 1.35 }
     ];
     sgn(ctx, 'SCP-966', '睡眠杀手 · 需夜视设备', { border: '#c33', fg2: '#c33' }, cx, 3.2, cz - 4 + 0.28, 0, 3.2, 0.62);
   };
@@ -529,17 +530,20 @@ window.SCP = window.SCP || {};
       ctx.addBox(m.orange, 1.0, 0.2, 1.0, cx - 2.4, 2.7, cz + oz, 0, false, cell);
       ctx.addBox(m.orange, 1.0, 0.2, 1.0, cx + 2.4, 2.7, cz + oz, 0, false, cell);
     }
-    const box = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.8, 0.7),
-      new THREE.MeshLambertMaterial({ map: ctx.T.powerbox }));
-    box.position.set(cx, 1.0, cz + 3.4);
-    ctx.scene.add(box);
+    // The south wall is the entrance. Keep the whole door free of visual
+    // geometry too; both switches are on the far wall, facing the player.
+    for(const side of [-1,1]){
+      ctx.addBox(m.dark,.82,1.84,.34,cx+side*.64,.92,cz-3.48,0,true,cell);
+      ctx.control(cx+side*.64,1.28,cz-3.29,0,side<0?'ALPHA':'REMOTE',
+        ()=>side<0?ctx.game.warheadsOn:ctx.game.remoteDet);
+    }
     ctx.addPickup('dndp', cx, 0.5, cz - 3.2);
     ctx.addPickup('keycard5', cx, 0.5, cz + 3.0);
     lit(ctx, 0xff9060, 0.5, 10, cx, H - 0.6, cz);
-    it(ctx, cx - 1.0, cz + 3.2, 1.3, 2.0,
+    it(ctx, cx - .64, cz - 3.14, 1.3, 2.0,
       function () { return ctx.game.warheadsOn ? '[E] 拉下闸门：关闭阿尔法核弹头' : '[E] 推上闸门：武装阿尔法核弹头'; },
       function () { ctx.game.toggleWarheads(); });
-    it(ctx, cx + 1.0, cz + 3.2, 1.3, 2.0,
+    it(ctx, cx + .64, cz - 3.14, 1.3, 2.0,
       function () { return ctx.game.remoteDet ? '[E] 取消远程引爆' : '[E] 启动远程引爆'; },
       function () { ctx.game.toggleRemoteDet(); });
     sgn(ctx, '核弹头井', 'WARHEAD SILO — 5 级权限', { border: '#c33', fg2: '#c33' }, cx, 3.3, cz - 4 + 0.28, 0, 3.0, 0.62);
@@ -603,21 +607,20 @@ window.SCP = window.SCP || {};
 
   R.cafeteria = function (cell, cx, cz, ctx) {
     const m = ctx.mats;
-    for (let i = 0; i < 3; i++) {
-      ctx.addBox(m.wood, 2.4, 0.1, 1.0, cx - 2.4 + i * 2.4, 0.8, cz + 1.4, 0, true, cell);
-      ctx.addBox(m.metal, 0.12, 0.8, 0.9, cx - 3.2 + i * 2.4, 0.4, cz + 1.4, 0, false, cell);
-      ctx.addBox(m.metal, 0.12, 0.8, 0.9, cx - 1.6 + i * 2.4, 0.4, cz + 1.4, 0, false, cell);
+    // Two banks leave a 2.1m aisle from the door to the dispenser.
+    for (const side of [-1,1]) {
+      const x=cx+side*2.26;
+      ctx.addBox(m.wood,2.42,.12,1,x,.8,cz+1.4,0,true,cell);
+      for(const dx of [-.9,.9])ctx.addBox(m.metal,.12,.8,.9,x+dx,.4,cz+1.4,0,false,cell);
     }
     ctx.addBox(m.dark, 2.0, 2.6, 1.0, cx + 2.8, 1.3, cz - 3.0, 0, true, cell);
-    const vm = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.4, 0.8),
-      new THREE.MeshLambertMaterial({ map: ctx.T.vending294 }));
-    vm.position.set(cx - 2.6, 1.2, cz - 3.0);
-    ctx.scene.add(vm);
+    ctx.addBox(m.metal,1.6,2.4,.8,cx-2.6,1.2,cz-3,0,true,cell);
+    ctx.addSign(ctx.T.vending294,cx-2.6,1.2,cz-2.59,0,1.6,2.4);
     ctx.addPickup('cup', cx - 2.6, 0.5, cz - 1.6);
-    ctx.addPickup('doc_ez', cx + 1.0, 1.0, cz + 1.4);
-    ctx.addPickup('drand1', cx - 1.0, 1.0, cz + 1.4);
+    ctx.addPickup('doc_ez', cx + 1.8, 1.0, cz + 1.4);
+    ctx.addPickup('drand1', cx - 1.8, 1.0, cz + 1.4);
     lit(ctx, 0xffe8c0, 0.7, 11, cx, H - 0.6, cz);
-    it(ctx, cx - 2.6, cz - 3.0, 1.4, 2.2,
+    it(ctx, cx - 2.6, cz - 2.54, 1.4, 2.2,
       function () { return '[E] 使用 SCP-294（输入饮料名称）'; },
       function () { ctx.game.open294(); });
     sgn(ctx, '员工餐厅', 'CAFETERIA — SCP-294', { border: '#7fbf6a' }, cx, 3.2, cz - 4 + 0.28, 0, 3.0, 0.6);
@@ -631,7 +634,7 @@ window.SCP = window.SCP || {};
         new THREE.MeshLambertMaterial({ map: ctx.T.powerbox }));
       box.position.set(cx - 2.1 + i * 1.4, 1.6, cz - 3.2 + 0.45);
       ctx.scene.add(box);
-      ctx.addBox(m.metal, 0.12, 0.7, 0.12, cx - 2.1 + i * 1.4, 1.1, cz - 3.2 + 0.7, 0, false, cell);
+      ctx.control(cx-2.1+i*1.4,1.28,cz-2.48,0,'PWR 0'+(i+1),()=>ctx.game.elec.up[i]);
     }
     ctx.addBox(m.server, 1.4, 2.2, 0.8, cx + 3.0, 1.1, cz + 2.6, 0, true, cell);
     ctx.addPickup('battery18', cx + 3.0, 2.4, cz + 2.6);
@@ -644,6 +647,7 @@ window.SCP = window.SCP || {};
           function () { ctx.game.useElec(idx); });
       })(i);
     }
+    ctx.control(cx,.84,cz+1.10,Math.PI,'REMOTE',()=>ctx.game.remoteDoors);
     it(ctx,cx,cz+1.1,1.35,1.65,
       () => '[E] 远程门控：'+(ctx.game.remoteDoors?'在线 → 离线':'离线 → 在线'),
       () => ctx.game.toggleRemoteDoors());
@@ -662,6 +666,7 @@ window.SCP = window.SCP || {};
     ctx.addPickup('dmtf', cx + 3.0, 1.35, cz + 2.6);
     ctx.addPickup('firstaid', cx - 3.0, 0.5, cz + 2.8);
     lit(ctx, 0xcfe8d0, 0.7, 11, cx, H - 0.6, cz - 1);
+    ctx.control(cx,1.4,cz-2.93,0,'GATE A',()=>ctx.game.gateUnlocked);
     it(ctx, cx, cz - 2.0, 1.4, 2.2,
       function () { return S.progress.exitReason(ctx.game) || '[E] 启动电梯 — A 大门地表'; },
       function () { ctx.game.gateA(); });
@@ -673,7 +678,7 @@ window.SCP = window.SCP || {};
       const ox = -2.6 + i * 2.6;
       ctx.addBox(m.ezWall, 0.3, H, 3.0, cx + ox - 1.2, H / 2, cz - 1.6, 0, true, cell);
       ctx.addBox(m.wood, 1.4, 0.1, 0.8, cx + ox, 0.8, cz - 2.4, 0, true, cell);
-      ctx.addBox(m.white, 0.6, 0.7, 0.5, cx + ox, 0.35, cz - 1.0, 0.4, true, cell);
+      ctx.addBox(m.white, 0.6, 0.7, 0.5, cx + ox + (i===2?.55:-.52), 0.35, cz - 1.38, 0, true, cell);
       const nm = ['哈普 HARP', '梅纳德 MAYNARD', '吉尔斯 GEARS'][i];
       ctx.addSign(S.makeSignTex(nm, '办公室', { border: '#7fbf6a' }), cx + ox - 0.6, 2.4, cz - 3.02, 0, 1.2, 0.4);
     }

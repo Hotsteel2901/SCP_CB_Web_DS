@@ -323,8 +323,11 @@ window.SCP = window.SCP || {};
         bear.state='greeting';bear.t=0;
       }
       const belongs=here===cellOf(bear.x,bear.z);
-      bear.on=belongs;bear.mesh.visible=belongs;
-      if(!belongs)return;
+      // Backing through the door while still watching is not a look-away.
+      // Keep the wave running across the boundary until actual sight loss.
+      const watchingExit=!belongs&&bear.state==='wave'&&(G.blinking||seenByPlayer(bear.x,bear.z,.48));
+      bear.on=belongs||watchingExit;bear.mesh.visible=bear.on;
+      if(!belongs&&bear.state!=='wave')return;
       bear.mesh.position.set(bear.x,0,bear.z);
       bear.mesh.rotation.y=Math.atan2(G.player.x-bear.x,G.player.z-bear.z);
       const yaw=Math.abs(angleDelta(angleTo(G.player.x,G.player.z,bear.x,bear.z),G.player.yaw));
@@ -335,17 +338,29 @@ window.SCP = window.SCP || {};
         bear.t+=dt;
         const arm=bear.mesh.userData.waveArm;
         if(arm)arm.rotation.z=(1.05+.43*Math.sin(bear.t*13))*Math.max(0,Math.min(1,bear.t*9,(.75-bear.t)*7));
-        if(bear.t>.7&&yaw>Math.PI/2&&!G.blinking){
+        if(bear.t>.7&&!G.blinking&&!watchingExit&&
+            (!belongs||yaw>Math.PI/2||!seenByPlayer(bear.x,bear.z,.48))){
           bear.state='gone';bear.on=false;bear.mesh.visible=false;G.achv('a1048');
         }
       }
     };
 
     const bearA={mesh:buildBear(T,true),placed:false,state:'idle',t:0,cool:0};
-    const hallRooms=[...L.cells.values()].filter(c=>c.zone==='LCZ'&&!c.special&&!c.sideType&&!c.hallType&&
+    // Decoration can consume every plain straight tile. Only use the
+    // unobstructed centre of a lift corridor as fallback, never an airlock.
+    const straight=[...L.cells.values()].filter(c=>c.zone==='LCZ'&&!c.special&&!c.sideType&&
       Object.values(c.open).filter(Boolean).length===2&&((c.open.n&&c.open.s)||(c.open.e&&c.open.w))&&
       W.isWalkable(S.worldX(c.c),S.worldZ(c.r),.4));
-    const bearRng=S.makeRng(L.seed+':1048-a');
+    const hallRooms=straight.filter(c=>!c.hallType);
+    if(hallRooms.length<2)hallRooms.push(...straight.filter(c=>c.hallType==='room2elevator'&&!c.hallNarrative));
+    if(!hallRooms.length)hallRooms.push(...straight.filter(c=>c.hallType==='room2elevator'));
+    function connectedHall(here,c){
+      if(!here)return false;
+      return Object.keys(S.DIRS).some(side=>{
+        const dir=S.DIRS[side];
+        return here.open[side]&&c.open[dir.opp]&&here.c+dir.dc===c.c&&here.r+dir.dr===c.r;
+      });
+    }
     sceneAdd(bearA);EXTRA.bearA=bearA;
     bearA.update=function(dt){
       if(bearA.state==='growth'){
@@ -357,15 +372,23 @@ window.SCP = window.SCP || {};
         if(bearA.t>=15&&!G.god){bearA.state='gone';bearA.mesh.visible=false;G.die('d1048');}
         return;
       }
-      if(!activeFacility()||G.notarget||bearA.state==='gone'){bearA.mesh.visible=false;return;}
       const here=cellOf(G.player.x,G.player.z);
+      // Once safely out of the corridor the alarm must not resume silently
+      // when the player returns, even if the exit used a lift or the mask.
+      if((bearA.state==='windup'||bearA.state==='shriek')&&
+          (G.area!=='facility'||here!==cellOf(bearA.x,bearA.z)))bearA.state='gone';
+      if(!activeFacility()||G.notarget||bearA.state==='gone'){bearA.mesh.visible=false;return;}
       if(!bearA.placed){
         bearA.cool=Math.max(0,bearA.cool-dt);
         if(!G.blinking||bearA.cool>0)return;
-        const candidates=hallRooms.filter(c=>c!==here&&c!==cellOf(bearA.x,bearA.z)&&
-          dist2(S.worldX(c.c),S.worldZ(c.r),G.player.x,G.player.z)<16);
+        const previous=cellOf(bearA.x,bearA.z);
+        const candidates=hallRooms.filter(c=>(hallRooms.length===1||c!==previous)&&connectedHall(here,c));
         if(!candidates.length)return;
-        const hall=bearRng.pick(candidates);
+        // Persist the placement sequence in the existing per-NPC relocation
+        // counter. Reloading a save must not start the sequence over.
+        const sequence=bearA.reloc||0;
+        const hall=S.makeRng(L.seed+':1048-a:'+sequence).pick(candidates);
+        bearA.reloc=sequence+1;
         bearA.x=S.worldX(hall.c);bearA.z=S.worldZ(hall.r);bearA.placed=true;bearA.t=0;bearA.cool=0;
       }
       const d=dist2(bearA.x,bearA.z,G.player.x,G.player.z),same=cellOf(bearA.x,bearA.z)===here;
@@ -496,15 +519,37 @@ window.SCP = window.SCP || {};
           x=(pull.target.x-p.x)/pull.distance*step;z=(pull.target.z-p.z)/pull.distance*step;
         }
       }
-      if(!G.steadyView&&bearA.state==='shriek'&&cellOf(bearA.x,bearA.z)===cellOf(p.x,p.z)){
+      if(activeFacility()&&!G.notarget&&!G.steadyView&&bearA.state==='shriek'&&cellOf(bearA.x,bearA.z)===cellOf(p.x,p.z)){
         const intensity=Math.min(1,bearA.t/.65,(247/70-bearA.t)/.2);
         shake=Math.max(0,intensity)*.04*Math.sin(G.time*37);
       }
       return {x,z,shake};
     };
 
+    const event205=EV.find(ev=>ev.type==='lamps205');
+    function clearLamps(ev){
+      ev.timer=0;ev.count=0;
+      for(const shadow of ev.shadows)shadow.visible=false;
+    }
+    // Scripted placements share the visibility constraints of the roaming
+    // actor. Do not pull it out of view or pop it into an observed spot.
+    function canStageStatue(point){
+      if(!activeFacility()||G.notarget)return false;
+      if(dist2(G.player.x,G.player.z,point.x,point.z)<1.25||!W.isWalkable(point.x,point.z,.32))return false;
+      return G.blinking||(!G.canSee173()&&!G.canSeeStatueBody(point.x,point.z,true));
+    }
+    function stageStatue(point){
+      const statue=N.p173;
+      Object.assign(statue,{x:point.x,z:point.z,hasLastSeen:false,path:null});
+      statue.mesh.position.set(point.x,0,point.z);
+    }
     EXTRA.roomEvents = function (dt) {
-      if (game.state !== 'play' || game.area !== 'facility') return;
+      if(game.state!=='play')return;
+      if(game.area!=='facility'){
+        if(event012)event012.timer=0;
+        if(event205&&event205.timer)clearLamps(event205);
+        return;
+      }
       for (const ev of EV) {
         if (ev.type === 'testroom173') {
           const room=W.rooms.testroom,wnd=W.testWindow;
@@ -512,25 +557,30 @@ window.SCP = window.SCP || {};
           if(!S.roomSafety.inRoom(G,room)||!N.p173.active)continue;
           const statue=N.p173,behind=room.toWorld(2.92,0),outside=room.toWorld(1.23,0);
           if(!ev.phase){
-            if(!W.isWalkable(behind.x,behind.z,.32)||dist2(G.player.x,G.player.z,behind.x,behind.z)<1.25)continue;
-            Object.assign(statue,behind,{hasLastSeen:false,path:null});statue.mesh.position.set(statue.x,0,statue.z);
+            if(!canStageStatue(behind))continue;
+            stageStatue(behind);
             ev.phase=1;ev.timer=0;continue;
           }
-          if(dist2(statue.x,statue.z,behind.x,behind.z)>5){ev.done=true;continue;}
+          // If it walked off while the player was away, the window no longer owns it.
+          if(dist2(statue.x,statue.z,behind.x,behind.z)>=.65){ev.done=true;continue;}
           const d=dist2(G.player.x,G.player.z,outside.x,outside.z);
           ev.timer=d<1?Math.max(ev.timer||0,12):(ev.timer||0)+dt;
-          if(d<=1.4||ev.timer<=12||!G.blinking||!W.isWalkable(outside.x,outside.z,.32))continue;
+          if(d<=1.4||ev.timer<=12||!G.blinking||!canStageStatue(outside))continue;
           ev.done=true;ev.phase=2;wnd.glass.visible=false;
           A.doorBreak();G.subtitle('观察窗的玻璃碎了。');
-          Object.assign(statue,outside,{hasLastSeen:false,path:null});statue.mesh.position.set(statue.x,0,statue.z);
+          stageStatue(outside);
         } else if (ev.type === 'closet173') {
           if (ev.done) continue;
           if (inRoom(ev.cx, ev.cz, 3.6) && N.p173.active) {
-            ev.done = true;
+            const room=W.rooms.closets;
+            if(!S.roomSafety.inRoom(G,room)||G.canSee173())continue;
+            const position=[[-2.85,0],[2.85,0],[-1.38,-2.8],[1.38,-2.8]]
+              .map(([x,z])=>room.toWorld(x,z)).find(canStageStatue);
+            if(!position)continue;
+            ev.done=true;
+            stageStatue(position);
             A.neckSnap();
-            G.subtitle('（两声颈椎断裂的脆响，从你身后的房间里传来）');
-            const sc = spot(ev.cx, ev.cz, 3, 4);
-            if (sc) { N.p173.x = sc.x; N.p173.z = sc.z; N.p173.path = null; N.p173.hasLastSeen = false; }
+            G.subtitle('（两声颈椎断裂的脆响，从储藏室里传来）');
           }
         } else if (ev.type === 'compulsion012') {
           const pull=compulsion012();
@@ -544,10 +594,9 @@ window.SCP = window.SCP || {};
             if(ev.timer>=2&&Math.floor(previous)<Math.floor(ev.timer))G.damage(5,'d012');
           }else ev.timer=0;
         } else if (ev.type === 'lamps205') {
-          const close=cellOf(G.player.x,G.player.z)===ev.cell&&inRoom(ev.x,ev.z,2)&&G.canSeePoint(ev.x,ev.z,1.4);
+          const close=activeFacility()&&!G.notarget&&cellOf(G.player.x,G.player.z)===ev.cell&&inRoom(ev.x,ev.z,2)&&G.canSeePoint(ev.x,ev.z,1.4);
           if(!close){
-            ev.timer=0;ev.count=0;
-            for(const shadow of ev.shadows)shadow.visible=false;
+            clearLamps(ev);
             continue;
           }
           if(!ev.done){ev.done=true;G.achv('a205');}

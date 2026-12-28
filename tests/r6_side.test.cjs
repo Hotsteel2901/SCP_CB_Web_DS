@@ -2,10 +2,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const S={audio:{beepOk(){},beepDeny(){},sting372(){},crack106(){},heartbeat(){}}};
-const mock=vm.createContext({window:{SCP:S},THREE:{
-  Mesh:class{constructor(){this.position={set(){}};this.rotation={};this.visible=true;}},
-  BoxGeometry:class{}
-}});
+const mock=vm.createContext({window:{SCP:S},THREE:require('../lib/three.min.js')});
 for(const f of ['util','layout','r6-side-rooms'])vm.runInContext(fs.readFileSync('js/'+f+'.js','utf8'),mock);
 S.makeSignTex=()=>null;
 const kinds=['room2scps','room2poffices','room2poffices2'];

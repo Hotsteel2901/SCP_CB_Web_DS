@@ -87,13 +87,16 @@ window.SCP = window.SCP || {};
       const waitingAtGlass=event?.phase===1&&!event.done&&S.roomSafety.inRoom(g,room)&&
         Math.hypot(p.x-room.toWorld(2.92,0).x,p.z-room.toWorld(2.92,0).z)<.65;
       if (!p.active || g.area !== 'facility' || waitingAtGlass) {
+        p.moving = false;
         p.mesh.position.set(p.x, 0, p.z);
         if (p.scrape) p.scrape.set(0, 0.1);
         return;
       }
       const px = g.player.x, pz = g.player.z;
-      let d = S.dist2d(p.x, p.z, px, pz);
-      const observed = d<15 && g.canSee173();
+      const d = S.dist2d(p.x, p.z, px, pz);
+      // Use the same frustum and range as the player camera, including a
+      // remembered destination in the 15–24 m band.
+      let observed = g.canSee173();
       const playing = !g.dead && g.state === 'play' && !g.notarget;
       let moved = false;
 
@@ -113,12 +116,15 @@ window.SCP = window.SCP || {};
               const hit=S.resolveCircle(tx,tz,.32,W.collidersNear(tx,tz,'facility'));
               if(Math.hypot(hit.x-tx,hit.z-tz)>.045){p.hasLastSeen=false;break;}
               p.x=hit.x;p.z=hit.z;moved=true;
+              // A step can uncover the statue at a doorway or at the edge
+              // of the camera. Stop before the rest of this tick or an attack.
+              if(!g.blinking && g.canSee173()){observed=true;break;}
             }
           }else p.hasLastSeen=false;
         }
         // The original can operate a nearby ordinary button. Never break a keyed door or checkpoint.
-        p.buttonTimer=(p.buttonTimer??1.8)-dt;
-        if(p.buttonTimer<=0){
+        if(!observed) p.buttonTimer=(p.buttonTimer??1.8)-dt;
+        if(!observed && p.buttonTimer<=0){
           p.buttonTimer=g.rng.range(1.2,3.6);
           const it=W.nearby('interact',p.x,p.z,'facility').find(({door,readers})=>{
             if(!door||!readers||door.open||door.broken||door.locked||door.big||door.checkpoint||door.level!==0)return false;
@@ -129,7 +135,10 @@ window.SCP = window.SCP || {};
           });
           if(it)g.setDoor(it.door,true);
         }
-        if(Math.hypot(px-p.x,pz-p.z)<.65&&!g.introLock173&&g.canSeeStatueBody(p.x,p.z))g.kill173();
+        // A shoulder visible past a jamb can freeze the statue but is
+        // insufficient for a strike through a solid partition.
+        if(!observed && !g.introLock173 && Math.hypot(px-p.x,pz-p.z)<.65 &&
+           g.canSeePoint(p.x,p.z,1.45)) g.kill173();
       }else if(playing&&!observed&&d>50&&pc&&nc&&pc.zone===nc.zone&&!['gateB','gateaentrance'].includes(pc.special?.type)){
         p.reloc=(p.reloc??7)-dt;
         if(p.reloc<=0){
@@ -137,7 +146,10 @@ window.SCP = window.SCP || {};
           const choices=[];
           for(const c of L.cells.values()){
             const x=S.worldX(c.c),z=S.worldZ(c.r),ax=Math.abs(x-px),az=Math.abs(z-pz);
-            if(c.zone===pc.zone&&!c.special&&ax>15&&ax<25&&az>15&&az<25&&!g.canSeePoint(x,z)&&W.isWalkable(x,z,.36))choices.push({x,z});
+            if(c.zone!==pc.zone || c.special || ax<=15 || ax>=25 || az<=15 || az>=25) continue;
+            if(!W.isWalkable(x,z,.36) || g.canSeePoint(x,z)) continue;
+            // A covered centre does not guarantee the entire silhouette is hidden.
+            if(!g.canSeeStatueBody(x,z,true)) choices.push({x,z});
           }
           if(choices.length){const spot=g.rng.pick(choices);p.x=spot.x;p.z=spot.z;p.hasLastSeen=false;}
         }
@@ -155,14 +167,13 @@ window.SCP = window.SCP || {};
 
     N.spawnPuddle106 = function (force) {
       const p = N.p106, g = game;
-      if (p.puddle) N.removePuddle106();
       const {x:px,z:pz}=g.player, pc=cellOf(px,pz);
       // No spawn beneath existing feet, in solid geometry or beyond a closed door.
       // World coordinates can be (0,0); null alone denotes a failed search.
       let spot=null;
       if(force){
         const x=px+g.lookDir.x*4.5,z=pz+g.lookDir.z*4.5;
-        if(W.isWalkable(x,z,1.22) && Math.hypot(x-px,z-pz)>2.5)spot={x,z};
+        if(W.isWalkable(x,z,1.22) && Math.hypot(x-px,z-pz)>2.5 && g.canSeePoint(x,z,.13))spot={x,z};
       }
       const offset=g.rng.range(0,2*Math.PI);
       for(let i=0;!spot&&i<32;i++){
@@ -173,6 +184,9 @@ window.SCP = window.SCP || {};
       }
       if(!spot)return false;
       const {x,z}=spot;
+      // Do not erase an existing trap if no new visible surface was found.
+      N.removePuddle106();
+      p.mesh.visible=false;
       p.puddle = W.addPuddle(x, z, g.rng.range(1.8, 2.5));
       p.x = x; p.z = z;
       p.state = 'puddle';
@@ -230,20 +244,18 @@ window.SCP = window.SCP || {};
         if (!inPlay || !inFacility || !g.breach || p.disabled) { N.reset106(); return; }
         p.t += dt;
         const pu = p.puddle;
-        if (pu) {
-          pu.t += dt;
-          const s = 1 + Math.sin(pu.t * 1.8) * 0.05;
-          pu.mesh.scale.set(s, s, 1);
-          pu.mesh.rotation.z += dt * 0.05;
-        }
+        if (!pu?.mesh) { N.reset106(); return; }
+        pu.t += dt;
+        const s = 1 + Math.sin(pu.t * 1.8) * 0.05;
+        pu.mesh.scale.set(s, s, 1);
+        pu.mesh.rotation.z += dt * 0.05;
         const dp = S.dist2d(g.player.x, g.player.z, p.x, p.z);
         if (dp < 6 && g.rng.chance(dt * 0.6)) A.drip106();
-        if (dp < (pu ? pu.size / 2 + 0.16 : 1.15) && g.canSeePoint(p.x,p.z,.13)) {
+        if (dp < pu.size / 2 + 0.16 && g.canSeePoint(p.x,p.z,.13)) {
           p.y = -2.6;
           p.state = 'rising';
           p.t = 0;
           A.crack106();
-          setTimeout(() => { if (p.state === 'rising') A.laugh106(); }, 700);
           g.subtitle('（脚下的地面渗出一滩黑色黏液…有什么东西正在爬出来）');
           W.addDecal(T.corrosion, p.x + g.rng.range(-0.9, 0.9), p.z + g.rng.range(-0.9, 0.9), g.rng.range(1.2, 2.2));
           if (!p.announced) {
@@ -258,7 +270,11 @@ window.SCP = window.SCP || {};
 
       if (p.state === 'rising') {
         if (!inFacility) { N.reset106(); return; }
+        const previousTime = p.t;
         p.t += dt;
+        // Keep the cue on simulation time so pause, interruption and reload
+        // cannot play a stale callback during another encounter.
+        if (previousTime < .7 && p.t >= .7) A.laugh106();
         p.y += dt * 1.25;
         const u = p.mesh.userData;
         const sw = Math.sin(p.t * 2.6) * 0.2;
@@ -298,13 +314,14 @@ window.SCP = window.SCP || {};
           g.subtitle('（电弧击中了它。它沉入了地面。）');
           return;
         }
-        if(d<9&&g.canSee106())g.achv('a106');
         const contact=g.canSeePoint(p.x,p.z,1.32);
+        const seen=contact && g.canSee106();
+        if(d<9&&seen)g.achv('a106');
         // Occlusion only earns a break if the player also put space between them.
         // Blinking or turning around while standing next to him does not despawn him.
         if (d>9&&!contact) p.unseen += dt;
         else p.unseen = Math.max(0,p.unseen-dt*1.5);
-        if ((p.unseen>8 && d>12) || (p.t>(p.chaseLimit||38) && d>8 && !g.canSee106())) {
+        if ((p.unseen>8 && d>12) || (p.t>(p.chaseLimit||38) && d>8 && !seen)) {
           p.state = 'sinking';
           p.t = 0;
           return;

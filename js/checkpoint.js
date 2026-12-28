@@ -298,7 +298,15 @@ window.SCP = window.SCP || {};
     }
     for (const p of g.world.pickups) { g.scene.remove(p.sprite); p.sprite.material.dispose(); }
     g.world.pickups.length=0;
-    for (const rec of (S.migrateStorage939Pickups?.(g,s.pickups) || s.pickups)) { const p=g.world.addPickup(rec.id,rec.x,rec.y0,rec.z,rec.area||'facility'); p.taken=rec.taken; p.sprite.visible=!p.taken; }
+    for (const rec of (S.migrateStorage939Pickups?.(g,s.pickups) || s.pickups)) {
+      let pos=rec;
+      const room=g.world.rooms?.roomscps2;
+      if(room && (rec.id==='key860'||rec.id==='scp500') && rec.y0===1.9){
+        const old=room.toWorld(2.6,-2.2);
+        if(Math.hypot(old.x-rec.x,old.z-rec.z)<.01)
+          pos=room.toWorld(rec.id==='key860'?2.12:3.08,-1.68);
+      }
+      const p=g.world.addPickup(rec.id,pos.x,rec.y0,pos.z,rec.area||'facility'); p.taken=rec.taken; p.sprite.visible=!p.taken; }
     for (const k of npcKeys) {
       const np=g.npcs[k], src=s.npcs[k]; if (!np||!src) continue;
       function apply(n,r) {
@@ -320,6 +328,14 @@ window.SCP = window.SCP || {};
           if(e.mesh&&coord(e.x)&&coord(e.z)){e.mesh.position.set(e.x,0,e.z); if(e.on!==undefined)e.mesh.visible=e.on;}
         };
         if(Array.isArray(n)&&Array.isArray(r))n.forEach((e,i)=>apply(e,r[i]));else apply(n,r);
+      }
+    }
+    // Correct only legacy placements embedded in beds. Stay inside the
+    // same room, keeping pursuit and fatigue counters from the snapshot.
+    for(const e of g.npcs.extra?.p966||[]){
+      if(!g.world.isWalkable(e.x,e.z,.32)){
+        const pos=g.world.nearestSafeFacilityPosition?.(e.x,e.z);
+        if(pos){Object.assign(e,pos);e.mesh?.position.set(e.x,0,e.z);}
       }
     }
     S.syncStorage939NPCs?.(g);

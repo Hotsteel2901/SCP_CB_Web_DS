@@ -196,6 +196,32 @@ window.SCP = window.SCP || {};
       return p;
     }
     W.addSign = addSign;
+    // Batch the backplates with each room. Handles reflect game and save state.
+    const switches=[];
+    const onLamp=new THREE.MeshBasicMaterial({color:0x66f7ac});
+    const offLamp=new THREE.MeshBasicMaterial({color:0xff983c});
+    const gripGeo=new THREE.BoxGeometry(.22,.078,.12);
+    function control(x,y,z,angle,label,state){
+      const sx=Math.sin(angle),sz=Math.cos(angle);
+      const plate=(mat,w,h,d,v,depth)=>addBox(mat,w,h,d,x+sx*depth,y+v,z+sz*depth,angle);
+      plate(mats.metal,.46,.56,.05,0,.03);
+      plate(mats.trim,.27,.34,.04,-.04,.07);
+      plate(mats.hazard,.33,.028,.02,-.24,.065);
+      addSign(S.makeSignTex(label,'',{border:'#dfae5d'}),x+sx*.085,y+.19,z+sz*.085,angle,.42,.14);
+      const mount=new THREE.Group(),grip=new THREE.Mesh(gripGeo,offLamp);
+      mount.position.set(x+sx*.12,y-.04,z+sz*.12);mount.rotation.y=angle;
+      mount.add(grip);scene.add(mount);
+      switches.push({grip,state,last:null});
+    }
+    W.updateControls=()=>{
+      for(const sw of switches){
+        const on=!!sw.state();
+        if(sw.last===on)continue;
+        sw.last=on;sw.grip.material=on?onLamp:offLamp;
+        sw.grip.position.y=on?.105:-.105;
+      }
+      if(W.dial914)W.dial914.rotation.z=(2-game.s914.setting)*Math.PI/5;
+    };
 
     function addPickup(id, x, y, z, area = game.area) {
       const mat = new THREE.SpriteMaterial({ map: game.ICONS[id + '_tex'] || game.ICONS['doc_tex'], transparent: true });
@@ -674,6 +700,17 @@ window.SCP = window.SCP || {};
       addBox(mats.dark, 1.2, 1.0, 0.7, cx, 0.5, cz - 1.4, 0, true, cell);
       addSign(S.makeSignTex('SCP-914', '发条装置 · SAFE', { border: '#7fbf6a' }), cx, 3.2, cz - CELL / 2 + 0.28, 0, 2.2, 0.55);
       addLight(0xffe8c8, 0.8, 10, cx, H - 0.8, cz);
+      addSign(S.makeSignTex('输入','INPUT'),cx-2.6,2.46,cz-1.88,0,1.5,.34);
+      addSign(S.makeSignTex('输出','OUTPUT'),cx+2.6,2.46,cz-1.88,0,1.5,.34);
+      addSign(S.makeSignTex('加工档位','R    C    1:1    F    VF'),cx-.42,1.87,cz-1.65,0,.98,.35);
+      const dial=new THREE.Group();
+      dial.position.set(cx-.40,1.32,cz-1.58);scene.add(dial);
+      const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.238,.238,.16,20),mats.trim);
+      wheel.rotation.x=Math.PI/2;dial.add(wheel);
+      const pointer=new THREE.Mesh(new THREE.BoxGeometry(.039,.21,.028),offLamp);
+      pointer.position.set(0,.105,.092);dial.add(pointer);
+      W.dial914=dial;
+      control(cx+.4,1.33,cz-1.68,0,'RUN',()=>game.s914.busy>0);
       W.spawn.m914 = {
         intake: { x: cx - 2.6, z: cz - 2.3 },
         output: { x: cx + 2.6, z: cz - 2.3 },
@@ -682,12 +719,12 @@ window.SCP = window.SCP || {};
       };
       W.interact.push({
         x: cx - 2.6, z: cz - 2.3, y: 1.2, r: 1.6,
-        hint: () => game.s914.item ? ('输入舱：' + S.ITEMS[game.s914.item].name) : '[E] 放入物品',
+        hint: () => game.s914.busy ? 'SCP-914 运转中……' : game.s914.item ? ('输入舱：' + S.ITEMS[game.s914.item].name) : '[E] 放入物品',
         action: () => game.use914('intake')
       });
       W.interact.push({
         x: cx - 0.4, z: cz - 1.4, y: 1.1, r: 1.4,
-        hint: () => '[E] 旋钮：< ' + S.SETTING_NAMES[game.s914.setting] + ' >',
+        hint: () => game.s914.busy ? 'SCP-914 运转中……' : '[E] 旋钮：< ' + S.SETTING_NAMES[game.s914.setting] + ' >',
         action: () => game.use914('knob')
       });
       W.interact.push({
@@ -846,11 +883,12 @@ window.SCP = window.SCP || {};
         hint: () => '[E] 启动电梯 — 顶层平台',
         action: () => game.startEndingB()
       });
+      control(cx,1.4,cz-2.78,0,"GATE B",()=>game.gateUnlocked);
       W.spawn.gate = { x: cx, z: cz - 1.5 };
     };
 
     const RCTX = {
-      W, mats, bucket, addBox, addPickup, addSign, addDecal, addLight, corpse,
+      W, mats, bucket, addBox, addPickup, addSign, addDecal, addLight, corpse, control,
       scene, game: game, rng, T
     };
     const EXTRA_ROOMS = S.ROOMS || {};
@@ -903,11 +941,37 @@ window.SCP = window.SCP || {};
     W.saveStations=[];
     for(const type of ['storage','testroom','server','office4','offices','room079','eleccenter','surveillance','lobby']){
       const r=W.rooms[type];if(!r)continue;
-      const away=Object.keys(r.cell.open).find(d=>!r.cell.open[d])||'s',d=S.DIRS[away];
-      const x=r.cx+d.dc*3.69,z=r.cz-d.dr*3.69;
-      const rot={n:0,s:Math.PI,e:-Math.PI/2,w:Math.PI/2}[away];
+      // Prefer a free wall with a clear standing position, away from
+      // machines, monitors and collectibles competing for the same input.
+      let terminal=null;
+      const solids=colList(r.cell.c,r.cell.r).filter(b=>b.y0<1.8&&b.y1>.08);
+      for(const [side,{dc,dr}] of Object.entries(S.DIRS)){
+        if(r.cell.open[side])continue;
+        for(const offset of [0,-1.25,1.25,-2.45,2.45]){
+          const at=depth=>({x:r.cx+dc*depth+dr*offset,z:r.cz-dr*depth+dc*offset});
+          const panel=at(3.65),station=at(2.60);
+          if(solids.some(b=>S.circleVsAabb(station.x,station.z,.41,b)||
+            S.rayBox3(station.x,1.62,station.z,panel.x,1.74,panel.z,b)))continue;
+          let score=3;
+          for(const item of [...W.interact,...W.pickups]){
+            score=Math.min(score,Math.hypot(item.x-panel.x,item.z-panel.z));
+          }
+          if(!terminal||score>terminal.score)terminal={...panel,station,side,score};
+        }
+      }
+      if(!terminal)continue;
+      const {x,z,side,station}=terminal;
+      const rot={n:0,s:Math.PI,e:-Math.PI/2,w:Math.PI/2}[side];
+      const {dc,dr}=S.DIRS[side];
+      addBox(mats.trim,1.42,.74,.12,x+dc*.075,1.64,z-dr*.075,rot);
+      addBox(mats.screen,.52,.056,.03,x,1.36,z,rot);
       addSign(S.makeSignTex('保存终端','EUCLID / F5',{border:'#6fdfad'}),x,1.74,z,rot,1.3,.43);
-      W.saveStations.push({x:r.cx+d.dc*2.75,z:r.cz-d.dr*2.75});
+      W.saveStations.push(station);
+      if(game.difficulty==='euclid'){
+        W.interact.push({x,z,y:1.74,r:2.2,
+          hint:()=>S.i18n.t('[E] 在终端保存游戏','[E] Save at terminal'),
+          action:()=>game.saveCheckpoint(false)});
+      }
     }
 
     for (const cell of L.cells.values()) {

@@ -363,6 +363,8 @@ window.SCP = window.SCP || {};
 
   G.use914 = function (part) {
     const s = G.s914;
+    // A second item during a live transaction makes the snapshot invalid.
+    if(s.busy>0||s.pending)return G.msg(S.i18n.t('加工中，请等待输出。','Processing. Wait for the output.'));
     if (part === 'knob') {
       s.setting = (s.setting + 1) % 5;
       A.uiClick();
@@ -379,7 +381,6 @@ window.SCP = window.SCP || {};
       return;
     }
     if (part === 'lever') {
-      if (s.busy > 0) return;
       if (!s.item) { A.doorThud(); G.msg('输入舱是空的'); return; }
       s.busy = 3.5;
       A.rumble(3.2, 0.3);
@@ -402,6 +403,7 @@ window.SCP = window.SCP || {};
       b.onclick = () => {
         G.inv.remove(idx);
         G.s914.item = id;
+        G.refreshEquipment();
         closeOverlay('pick');
         G.msg('已放入：' + S.ITEMS[id].name);
         A.pickup();
@@ -529,8 +531,7 @@ window.SCP = window.SCP || {};
     const id = G.inv.remove(idx);
     if (!id) return;
     const p = G.player;
-    let x = p.x + G.lookDir.x * 1.1, z = p.z + G.lookDir.z * 1.1;
-    if (G.world.collidersNear(x,z,G.area).some(b => S.circleVsAabb(x,z,0.17,b))) { x=p.x; z=p.z; }
+    const {x,z}=S.dropPosition(G);
     G.world.addPickup(id,x,0.5,z); G.refreshEquipment();
     A.doorThud();
     renderInv();
@@ -839,43 +840,7 @@ window.SCP = window.SCP || {};
   let hintTarget = null;
   function updateInteract() {
     hintTarget = null;
-    let best = null, bestD = 99;
-    const p = G.player;
-    // Keyboard, pointer and touch can arrive after a look event but before the next
-    // simulation tick. Use the current view and never gate interaction on stale HUD state.
-    const lx=-Math.sin(p.yaw),lz=-Math.cos(p.yaw);
-    function aim(x,z,r,threshold) {
-      const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz);
-      const dot=d>1e-6?(dx*lx+dz*lz)/d:1;
-      return d>r||(d>.6&&dot<threshold)?Infinity:d+(1-dot)*.82;
-    }
-    for (const it of G.world.nearby('interact',p.x,p.z,G.area)) {
-      if ((it.area||'facility')!==G.area) continue;
-      let score=Infinity;
-      if(it.readers){
-        const door=it.door, signed=door.horiz?p.z-door.z:p.x-door.x;
-        const lateral=door.horiz?p.x-door.x:p.z-door.z;
-        // The two physical panels share the same lock. Only the approached face
-        // is selectable; the aperture remains a forgiving target on touch.
-        const reader=it.readers[signed<0?0:1];
-        const normalLook=door.horiz?lz:lx;
-        if(Math.abs(lateral)<1.76&&normalLook*signed<0)
-          score=aim(it.x,it.z,it.r,.55);
-        if (S.losClear(G.layout,p.x,p.z,reader.x,reader.z,.7))
-          score=Math.min(score,aim(reader.x,reader.z,2.35,.62));
-      }else{
-        if(G.area==='facility'&&!S.losClear(G.layout,p.x,p.z,it.x,it.z,.7))continue;
-        score=aim(it.x,it.z,it.r||2,.55);
-      }
-      if(score<bestD){bestD=score;best={type:'obj',it};}
-    }
-    for (const pk of G.world.nearby('pickups',p.x,p.z,G.area)) {
-      if (pk.taken || pk.area !== G.area || S.r6SidePickupBlocked?.(G,pk)) continue;
-      const score=aim(pk.x,pk.z,2,.5);
-      if(score>=bestD)continue;
-      if(G.area==='facility'&&!S.losClear(G.layout,p.x,p.z,pk.x,pk.z,.7))continue;
-      bestD=score;best={type:'pickup',pk};
-    }
+    const best=S.selectInteraction(G);
     if (best) {
       hintTarget = best;
       $('hint').classList.remove('hidden');
@@ -1201,6 +1166,7 @@ window.SCP = window.SCP || {};
       updatePlayer(dt);
       if(G.world.lid008)G.world.lid008.rotation.x=G.sealed008?0:1.18;
       updateInteract();
+      G.world.updateControls();
       updateDoors(dt);
       if(G.area==='intake' && G.world.intake.open) G.world.intake.panel.position.y=Math.min(4.8,G.world.intake.panel.position.y+dt*3.1);
       updateEvents(dt);
