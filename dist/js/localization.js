@@ -75,7 +75,7 @@
   function apply() {
     picker.value = t('zh', 'en');
     document.documentElement.lang = picker.value;
-    document.title = t('SCP：收容失效 — Web 同人重制 R9', 'SCP: Containment Breach — Dead Circuit R9');
+    document.title = t('SCP：收容失效 — Web 同人重制 R10', 'SCP: Containment Breach — Dead Circuit R10');
     $('seedInput').placeholder = t('留空 = 随机', 'Blank for random');
     $('conInput').setAttribute('aria-label', t('控制台命令', 'Console command'));
     for (const node of document.querySelectorAll('#menu .help, #menu .credit')) {

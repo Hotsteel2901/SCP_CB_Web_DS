@@ -106,9 +106,9 @@ window.SCP = window.SCP || {};
       G.hemi.color.setHex(0x223048); G.hemi.groundColor.setHex(0x0a0c10);
       G.hemi.intensity = 0.55;
     } else {
-      G.scene.fog.color.setHex(0x000000);
-      G.scene.fog.near = 2; G.scene.fog.far = 27;
-      G.renderer.setClearColor(0x000000);
+      G.scene.fog.color.setHex(0x090e13);
+      G.scene.fog.near = 3; G.scene.fog.far = S.fx.economy()?27:34;
+      G.renderer.setClearColor(0x090e13);
       G.hemi.color.setHex(0x9aa5b5); G.hemi.groundColor.setHex(0x20232a);
       G.hemi.intensity = G.lightsOut > 0 ? 0.07 : 0.28;
     }
@@ -120,7 +120,7 @@ window.SCP = window.SCP || {};
   }
   G.setFog = setFog;
 
-  G.init = function (seed,skipIntake,mapVersion=9) {
+  G.init = function (seed,skipIntake,mapVersion=10) {
     G.seed = seed;
     G.rng = S.makeRng(seed + ':run');
     const canvas = $('c');
@@ -161,8 +161,21 @@ window.SCP = window.SCP || {};
     G.scene.add(G.plight);
     // 停电时的手电筒（挂在相机上，只在黑暗中开启）
     G.flash = new THREE.SpotLight(0xfff0d6, 0, 26, 0.46, 0.55, 1.2);
-    G.flash.position.set(0, 0, 0.1);
-    G.flash.target.position.set(0, 0, -1);
+    const shadows=['high','ultra'].includes(S.fx.quality)&&G.renderer.capabilities.maxTextures>=8;
+    if(shadows){
+      G.renderer.shadowMap.enabled=true;
+      G.renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+      G.renderer.shadowMap.autoUpdate=false;
+      G.flash.castShadow=true;
+      const size=S.fx.quality==='ultra'?1024:512;
+      G.flash.shadow.mapSize.set(size,size);
+      G.flash.shadow.camera.near=.09;
+      G.flash.shadow.bias=-.00018;
+      G.flash.shadow.normalBias=.025;
+      G.renderer.shadowMap.needsUpdate=true;
+    }
+    G.flash.position.set(.13,-.12,-.035);
+    G.flash.target.position.set(0, 0, -5);
     G.camera.add(G.flash);
     G.camera.add(G.flash.target);
     G.scene.add(G.camera);
@@ -564,6 +577,7 @@ window.SCP = window.SCP || {};
       G.msg('S-NAV 已关闭');
       return;
     }
+    if (G.inv.has('snav_ult')) { useItem(G.inv.slots.indexOf('snav_ult')); return; }
     const has = G.inv.slots.indexOf('snav') >= 0;
     if (!has) { G.msg('没有 S-NAV 导航仪'); return; }
     G.inv.equipped.snav = !G.inv.equipped.snav;
@@ -1173,10 +1187,12 @@ window.SCP = window.SCP || {};
     G.time += dt;
     updateBlink(dt);
     if (G.state === 'play' && !G.transition) {
+      G.updateInput(dt);
       updatePlayer(dt);
       if(G.world.lid008)G.world.lid008.rotation.x=G.sealed008?0:1.18;
       updateInteract();
-      G.world.updateControls();
+      S.mobile?.syncGear?.();
+      G.world.updateControls(dt);
       updateDoors(dt);
       if(G.area==='intake' && G.world.intake.open) G.world.intake.panel.position.y=Math.min(4.8,G.world.intake.panel.position.y+dt*3.1);
       updateEvents(dt);
@@ -1230,6 +1246,7 @@ window.SCP = window.SCP || {};
     if (G.renderer && !document.hidden && (!inactive || now-lastRender>240)) {
       S.characters.updateDetail(G.camera,S.fx.quality);
       G.world?.cullTiles();
+      if(G.flash.castShadow&&G.flash.intensity>.012)G.renderer.shadowMap.needsUpdate=true;
       G.renderer.render(G.scene,G.camera);
       lastRender=now;
     }
@@ -1299,6 +1316,9 @@ window.SCP = window.SCP || {};
       }
       if(code==='Escape'&&!$('inv').classList.contains('hidden')){closeOverlay('inv');return;}
       if(code==='Escape'&&!$('reader').classList.contains('hidden')){closeOverlay('reader');return;}
+      if(!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&controls.shortcut(code,useItem)){
+        e.preventDefault();return;
+      }
       if (!G.uiOpen && !e.repeat) controls.down(code);
       if (e.repeat && ['Tab','Space','KeyE','Escape'].includes(code)) return;
       if (code === 'Tab') {
@@ -1329,10 +1349,11 @@ window.SCP = window.SCP || {};
     addEventListener('mousemove', (e) => {
       if (!G.pointerLocked || G.state !== 'play' || G.uiOpen > 0) return;
       G.player.yaw -= e.movementX * G.sens;
-      G.player.pitch = S.clamp(G.player.pitch - e.movementY * G.sens, -1.45, 1.45);
+      G.player.pitch = S.clamp(G.player.pitch - e.movementY * G.sens * (G.invertMouse?-1:1), -1.45, 1.45);
     });
     document.addEventListener('pointerlockchange', () => {
       G.pointerLocked = (document.pointerLockElement === $('c'));
+      if (!G.pointerLocked) clearInput();
       if (!G.pointerLocked && G.state === 'play' && G.uiOpen === 0 && !G.dead && !G.consoleOpen && G.time > 1 && !S.fx.isTouch) {
         $('pauseSeed').textContent = '种子：' + G.seed + (G.keter ? ' · KETER' : '') + ' · 已存活 ' + fmtTime(G.time);
         $('pause').classList.remove('hidden');
@@ -1848,7 +1869,7 @@ window.SCP = window.SCP || {};
       lockPointer();
       setTimeout(() => {
         try {
-          G.init(seed,!!snapshot,snapshot?(snapshot.layoutVersion||5):9);
+          G.init(seed,!!snapshot,snapshot?(snapshot.layoutVersion||5):10);
           if (snapshot) S.checkpoint.restore(G,snapshot);
           if (S.mobile) S.mobile.init(G);
           $('loading').classList.add('hidden');

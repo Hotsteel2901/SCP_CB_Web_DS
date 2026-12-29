@@ -39,7 +39,7 @@ test('R9 corner cores have collision and the clear cross leads to every portal',
   assert.equal(zones.size,3);
 });
 
-test('R9 still connects all objectives when both bear halls, gas and 096 are avoided',()=>{
+test('R10 still connects all objectives when both bear halls, gas and 096 are avoided',()=>{
   for(let i=0;i<1000;i++){
     const L=S.genLayout('detours-'+i),cells=[...L.cells.values()];
     const hazards=cells.filter(c=>c.hazardRoute);

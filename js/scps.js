@@ -353,9 +353,9 @@ window.SCP = window.SCP || {};
       W.isWalkable(S.worldX(c.c),S.worldZ(c.r),.4));
     // New layouts mark guaranteed detours. Never force an encounter
     // on a mandatory route. Older seeds retain their original locations.
-    const hallRooms=straight.filter(c=>L.revision===9?c.bypass:!c.hallType);
-    if(L.revision!==9&&hallRooms.length<2)hallRooms.push(...straight.filter(c=>c.hallType==='room2elevator'&&!c.hallNarrative));
-    if(L.revision!==9&&!hallRooms.length)hallRooms.push(...straight.filter(c=>c.hallType==='room2elevator'));
+    const hallRooms=straight.filter(c=>L.revision>=9?c.bypass:!c.hallType);
+    if(!(L.revision>=9)&&hallRooms.length<2)hallRooms.push(...straight.filter(c=>c.hallType==='room2elevator'&&!c.hallNarrative));
+    if(!(L.revision>=9)&&!hallRooms.length)hallRooms.push(...straight.filter(c=>c.hallType==='room2elevator'));
     function connectedHall(here,c){
       if(!here)return false;
       return Object.keys(S.DIRS).some(side=>{

@@ -85,7 +85,7 @@ with sync_playwright() as pw:
         g.blinking=false;bear.update(.1);
         R['1048 exits on observed look-away']=bear.state==='gone'&&!bear.mesh.visible&&!!g.achvUnlocked.a1048;
 
-        console.log("QA: 1048-A start");const a=E.bearA, hall=[...L.cells.values()].find(c=>(L.revision!==9||c.bypass)&&c.zone==='LCZ'&&!c.special&&!c.sideType&&!c.hallType&&
+        console.log("QA: 1048-A start");const a=E.bearA, hall=[...L.cells.values()].find(c=>(!(L.revision>=9)||c.bypass)&&c.zone==='LCZ'&&!c.special&&!c.sideType&&!c.hallType&&
              Object.values(c.open).filter(Boolean).length===2&&((c.open.n&&c.open.s)||(c.open.e&&c.open.w)));
         const hx=C.worldX(hall.c),hz=C.worldZ(hall.r);
         const offset=hall.open.n?{x:0,z:1}:{x:1,z:0};

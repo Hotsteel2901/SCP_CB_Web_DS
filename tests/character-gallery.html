@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><meta charset="utf-8">
-<title>R5 / Actor Atelier</title>
+<title>R10 / Actor Atelier</title>
 <style>
 html,body{margin:0;background:#101920;color:#d9e6dd;font:15px monospace}canvas{display:block;margin:0 auto}#log{position:fixed;top:3px;left:6px;color:#badaae}body.done #log{display:none}
 </style>
@@ -33,7 +33,7 @@ sheet.width=1094;sheet.height=header+(h+32)*ids.length+8;
 const ctx=sheet.getContext('2d');
 ctx.fillStyle='#101920';ctx.fillRect(0,0,sheet.width,sheet.height);
 ctx.fillStyle='#dce7df';ctx.font='bold 26px monospace';ctx.fillText('DEAD CIRCUIT / ACTOR ATELIER',24,32);
-ctx.fillStyle='#92b2ae';ctx.font='15px monospace';ctx.fillText(section+'   |   R5 PRODUCTION GEOMETRY + UV MATERIALS',25,56);
+ctx.fillStyle='#92b2ae';ctx.font='15px monospace';ctx.fillText(section+'   |   R10 PRODUCTION GEOMETRY + UV MATERIALS',25,56);
 const r=new THREE.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:true});
 r.setPixelRatio(1);r.setSize(w,h);r.outputEncoding=THREE.sRGBEncoding;
 r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=.96;

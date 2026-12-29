@@ -51,7 +51,7 @@ window.SCP = window.SCP || {};
     }
     return {box, round, stripe};
   }
-  const rebuilt = ctx => ctx.game.layout.revision === 9;
+  const rebuilt = ctx => ctx.game.layout.revision >= 9;
 
   /* ==================================================================== LCZ */
 

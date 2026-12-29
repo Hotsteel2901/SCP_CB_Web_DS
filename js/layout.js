@@ -460,14 +460,64 @@ window.SCP = window.SCP || {};
     if (L.version === 6) return validateR6(L, rooms);
     return PROGRESSION_ROOMS.every(([name,key])=>S.findPath(L,L.get(4,0),rooms.get(name),d=>d.level<=key));
   };
+  // Stretch a cut across each wing after its rooms and readers have been
+  // assigned. Shift the outer half only, so the two checkpoints stay aligned.
+  function extendWing(L,zone) {
+    const wing=[...L.cells.values()].filter(c=>c.zone===zone);
+    const cuts=new Map();
+    for(const c of wing)if(c.open.e){
+      if(!cuts.has(c.c))cuts.set(c.c,[]);
+      cuts.get(c.c).push([c,L.get(c.c+1,c.r)]);
+    }
+    const candidates=[...cuts].filter(([,links])=>links.some(pair=>pair.every(c=>!c.special)));
+    const score=links=>links.reduce((s,[a,b])=>s+(
+      a.special||b.special ? -1 : a.bypass||b.bypass||a.sideType||b.sideType ? 1 : 3
+    ),0);
+    const [seam,links]=S.makeRng(L.seed+':span:'+zone).shuffle(candidates)
+      .sort((a,b)=>score(b[1])-score(a[1]))[0];
+    const width=links.length<=4?3:2;
+    const east=seam>=4;
+    const moved=wing.filter(c=>east?c.c>seam:c.c<=seam);
+    for(const c of moved)L.cells.delete(S.key(c.c,c.r));
+    for(const c of moved){
+      c.c+=east?width:-width;
+      L.cells.set(S.key(c.c,c.r),c);
+      for(const d of Object.values(c.doors))if(d&&c.doors[d.side]===d)d.c=c.c;
+    }
+    for(const [a,b] of links){
+      const door=a.doors.e;
+      const span=[];
+      for(let i=1;i<=width;i++){
+        const c=makeCell(a.c+i,a.r);
+        c.open.e=c.open.w=true;
+        c.span={index:i,length:width};
+        L.cells.set(S.key(c.c,c.r),c);
+        span.push(c);
+      }
+      if(door?.side==='e'){
+        b.doors.w=null;
+        span[0].doors.w=door;
+      }else if(door){
+        a.doors.e=null;
+        span.at(-1).doors.e=door;
+      }
+    }
+  }
   function finishLayout(L,seed){
     L.originalSeed=seed;
     if(L.version===6){S.assignR6Side?.(L);S.assignR6Halls?.(L);}
     return L;
   }
-  S.genLayout=function(seed,version=9){
+  S.genLayout=function(seed,version=10){
     for(let i=0;i<30;i++){
-      const L=genOnce(seed+(i?'#'+i:''),version);
+      const L=genOnce(seed+(i?'#'+i:''),version===10?9:version);
+      if(L&&version===10){
+        finishLayout(L,seed);
+        for(const zone of ['LCZ','HCZ','EZ'])extendWing(L,zone);
+        L.revision=10;
+        if(S.checkSolvable(L))return L;
+        continue;
+      }
       if(L&&S.checkSolvable(L)) return finishLayout(L,seed);
     }
     // R6 retries never weaken door tiers. Preserve legacy R5 seed repair.
@@ -539,6 +589,8 @@ window.SCP = window.SCP || {};
     return Math.abs(lateral + slide * lo) < radius && Math.abs(lateral + slide * hi) < radius;
   }
   function wallClear(cell, side, offset, travel, lateral, slide, doorMin) {
+    if(cell.span&&((side==='e'&&cell.span.index<cell.span.length)||
+      (side==='w'&&cell.span.index>1)))return fitsOpening(offset,travel,lateral,slide,wallHalf,1.78);
     if (!cell.open[side] || !fitsOpening(offset, travel, lateral, slide, wallHalf, gapHalf)) return false;
     const door = cell.doors[side];
     if (!door || door.broken) return true;

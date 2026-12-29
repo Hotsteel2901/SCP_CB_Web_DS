@@ -39,7 +39,8 @@ window.SCP=window.SCP||{};
     if(g.transition||g.dead||g.state!=='play'||!g.breach)return;
     g.transition='cold-storage-lift';
     g.world.storage939.ride={dest,p,aim,t:1.15};
-    S.audio.elevator();document.getElementById('fade').style.opacity='1';
+    S.audio.elevator();
+    g.subtitle(dest===area?'▼ LCZ → B1':'▲ B1 → LCZ');
   }
   S.buildStorage939=function(ctx){
     const {W,scene,mats,game:g}=ctx,room=W.rooms.storage939;
@@ -67,8 +68,86 @@ window.SCP=window.SCP||{};
     }
     function panel(parent,p,material){
       box(parent,mats.dark,p.x,1.18,p.z,.29,.37,.14);
-      box(parent,material,p.x,1.20,p.z+.085,.13,.11,.04);
+      box(parent,mats.metal,p.x,1.20,p.z+.083,.19,.18,.04);
+      box(parent,material,p.x,1.20,p.z+.115,.13,.11,.05);
+      box(parent,material,p.x,1.45,p.z+.08,.20,.045,.035);
     }
+    function batch(parent){
+      // Merge once per metal finish. The only moving parts are the two
+      // car leaves, which remain independent of the fixed shaft lining.
+      const groups=new Map();
+      for(const child of parent.children.slice()){
+        if(!child.isMesh||child.material.map)continue;
+        if(!groups.has(child.material))groups.set(child.material,[]);
+        child.updateMatrix();
+        groups.get(child.material).push({geo:child.geometry,matrix:child.matrix});
+        parent.remove(child);
+      }
+      for(const [material,list] of groups)parent.add(new THREE.Mesh(S.mergeGeos(list),material));
+    }
+    // Actual short trip in a separate shaft. No simulation or player
+    // coordinates are moved until arrival. Both landings share this car.
+    const car=new THREE.Group(),shaft=new THREE.Group();
+    scene.add(car,shaft);
+    car.visible=shaft.visible=false;
+    const spanY=6;
+    const inner=new THREE.Group();
+    car.add(inner);
+    for(const s of [-1,1]){
+      box(inner,mats.metal,s*1.32,1.53,-.52,.14,3.06,2.45);
+      box(inner,mats.dark,s*1.228,1.04,-.47,.08,.15,2.31);
+      for(const y of [1.22,2.46])box(inner,mats.hazard,s*1.231,y,-.47,.06,.044,2.31);
+      box(inner,mats.trim,s*1.02,1.5,-1.56,.22,3.0,.32);
+      box(inner,mats.lightPanel,s*.929,1.62,-1.38,.038,1.92,.058);
+    }
+    box(inner,mats.metal,0,-.11,-.47,2.6,.22,2.5);
+    box(inner,mats.dark,0,2.9,-.47,2.6,.22,2.5);
+    box(inner,mats.trim,0,2.57,-1.55,1.9,.51,.35);
+    box(inner,mats.lightPanel,0,2.77,-.76,1.6,.035,.14);
+    batch(inner);
+    const shutters=[];
+    for(const s of [-1,1]){
+      const leaf=new THREE.Group();car.add(leaf);
+      // A barred slit reveals shaft lights passing behind both leaves.
+      box(leaf,mats.metal,0,.69,0,.93,1.38,.09);
+      box(leaf,mats.metal,0,2.13,0,.93,.46,.09);
+      for(const dx of [-.38,.38])box(leaf,mats.metal,dx,1.64,0,.17,.52,.09);
+      for(let i=-2;i<=2;i++)box(leaf,mats.trim,i*.111,1.64,0,.027,.54,.078);
+      box(leaf,mats.trim,-s*.431,1.19,.058,.057,2.34,.04);
+      box(leaf,mats.hazard,0,1.25,.053,.8,.058,.036);
+      for(const y of [.25,.34,.43])box(leaf,mats.dark,0,y,.052,.55,.031,.014);
+      batch(leaf);shutters.push({leaf,s});
+    }
+    box(shaft,mats.trim,0,4,-2.26,4,13,.15);
+    for(let i=-1;i<=8;i++){
+      box(shaft,mats.dark,0,i*1.25,-2.14,3.76,.18,.11);
+      box(shaft,i%2===0?amber:mats.lightPanel,0,i*1.25,-2.05,1.72,.068,.06);
+    }
+    batch(shaft);
+    const progress=[];
+    for(let i=0;i<7;i++)progress.push(box(car,mats.dark,(i-3)*.132,2.535,-1.35,.096,.063,.032));
+    const transfer=(p,aim)=>{
+      car.position.set(p.x,0,p.z);car.rotation.y=face(p,aim);
+    };
+    system.travel=(r,u)=>{
+      const smooth=t=>t*t*(3-2*t);
+      const coords=g.camera.position;
+      const goingDown=r.dest===area;
+      const phase=smooth(Math.min(1,u/.77));
+      const height=goingDown?1-phase:phase;
+      const landing=u>=.77;
+      car.visible=true;shaft.visible=!landing;
+      if(!landing){
+        shaft.position.set(-356,0,-652);
+        car.position.set(-356,spanY*height,-652);car.rotation.y=0;
+      }else transfer(r.p,r.aim);
+      for(let i=0;i<progress.length;i++)progress[i].material=i<=height*6+.01?amber:mats.trim;
+      const separation=smooth(Math.max(0,Math.min(1,(u-.77)/.23)));
+      for(const {leaf,s} of shutters)leaf.position.set(s*(.462+separation*.94),0,-1.52);
+      coords.copy(car.position);coords.y+=1.62;
+      g.camera.rotation.set(0,car.rotation.y,0,'YXZ');
+    };
+    system.finish=()=>{car.visible=shaft.visible=false;};
     for(let r=0;r<rows.length;r++)for(let c=0;c<rows[r].length;c++){
       if(!open(c,r))continue;
       const p=at(c,r), cab=marker(c,r)==='1'||marker(c,r)==='2';
@@ -88,15 +167,44 @@ window.SCP=window.SCP||{};
       const topSpawn=room.toWorld(i?2.08:-2.08,-2.08),topAim=room.toWorld(0,.65);
       const angle=face(room.toWorld(0,1),room.toWorld(0,0));
       const cab=new THREE.Group();cab.position.set(topCenter.x,0,topCenter.z);cab.rotation.y=angle;scene.add(cab);
-      box(cab,mats.dark,0,1.4,0,1.85,2.8,.12);
-      box(cab,mats.metal,0,1.37,.074,1.55,2.50,.04);
-      box(cab,mats.dark,0,1.37,.104,.045,2.49,.026);
-      box(cab,green,0,2.33,.117,.26,.12,.026);
-      sign(scene,'电梯 '+lab+' · B1','COLD STORAGE',room.toWorld(i?2.08:-2.08,-3.43),2.95,angle,1.7);
+      // LCZ loading bays. Rails, segmented steel cladding, floor sill and
+      // counterweight covers are grouped by material rather than per bolt.
+      box(cab,mats.dark,0,1.41,0,2.17,2.82,.14);
+      for(const s of [-1,1]){
+        box(cab,mats.metal,s*.48,1.29,.106,.94,2.51,.042);
+        box(cab,mats.trim,s*.87,1.29,.15,.063,2.51,.06);
+        box(cab,mats.hazard,s*.48,1.0,.153,.78,.067,.048);
+        box(cab,mats.dark,s*1.045,1.41,.95,.15,2.82,1.92);
+        box(cab,mats.metal,s*.96,1.38,.96,.044,2.53,1.64);
+        box(cab,mats.hazard,s*.918,1.05,1,.056,.093,1.62);
+        box(cab,mats.trim,s*1.02,1.4,1.89,.258,2.8,.23);
+        box(cab,green,s*1.02,1.79,2.014,.061,1.34,.03);
+        const a=room.toWorld((i?2.08:-2.08)+s*1.045,-2.73);
+        const across=!!Math.round(Math.sin(angle));
+        W.colliders.get(S.key(room.cell.c,room.cell.r)).push(
+          S.aabb(a.x,a.z,across?1.065:.15,across?.15:1.065,0,2.82));
+      }
+      box(cab,mats.metal,0,2.723,1.0,2.27,.25,2.02);
+      box(cab,mats.lightPanel,0,2.58,1.14,1.33,.041,.33);
+      box(cab,mats.trim,0,2.86,1.894,2.31,.65,.25);
+      box(cab,mats.metal,0,.017,1.01,1.98,.035,1.94);
+      for(const z of [1.68,1.80,1.92])box(cab,mats.hazard,0,.045,z,1.82,.014,.047);
+      batch(cab);
+      sign(cab,'电梯 '+lab+' · B1','COLD STORAGE',{x:0,z:2.03},2.86,0,1.79);
       const tp=new THREE.Group();tp.position.set(topPanel.x,0,topPanel.z);tp.rotation.y=angle;scene.add(tp);
       panel(tp,{x:0,z:0},amber);
       const lp={x:lower.x-.72,z:lower.z-1.42};
       panel(view,lp,green);
+      const lowerFrame=new THREE.Group();lowerFrame.position.set(lower.x,0,lower.z);
+      lowerFrame.rotation.y=face(lower,i?at(4,4):at(1,0));view.add(lowerFrame);
+      for(const s of [-1,1]){
+        box(lowerFrame,mats.trim,s*1.80,1.55,-1.87,.173,3.10,.13);
+        box(lowerFrame,green,s*1.80,1.71,-1.78,.057,1.45,.047);
+        box(lowerFrame,mats.hazard,0,.018,-1.73+s*.075,3.40,.024,.06);
+      }
+      box(lowerFrame,mats.dark,0,2.99,-1.85,3.65,.22,.2);
+      box(lowerFrame,mats.lightPanel,0,2.85,-1.84,1.78,.06,.07);
+      batch(lowerFrame);
       sign(view,'电梯 '+lab+' · 返回','RETURN / LCZ',{x:lower.x,z:lower.z-1.78},2.4,0,2.1);
       control('facility',topPanel,'电梯 '+lab+' → 负一层冷藏储库',()=>ride(g,area,lower,i?at(4,4):at(1,0)));
       control(area,lp,'电梯 '+lab+' → 返回轻收容区',()=>ride(g,'facility',topSpawn,topAim));
@@ -129,13 +237,16 @@ window.SCP=window.SCP||{};
       w.gateOpen=true;w.gate.visible=false;w.solids.splice(w.solids.indexOf(w.gateBox),1);
     }
     const r=w.ride;
-    if(!r||g.dead){w.view.visible=g.area===area;return;}
+    if(!r||g.dead){w.finish();w.view.visible=g.area===area;return;}
     r.t-=dt;
+    w.view.visible=(r.t<=1.15*.23?r.dest:g.area)===area;
+    w.travel(r,1-Math.max(0,r.t)/1.15);
     if(r.t>0)return;
+    w.finish();
     w.ride=null;g.transition=null;g.area=r.dest;g.lastCellKey='';
     Object.assign(g.player,r.p,{yaw:face(r.p,r.aim),pitch:0});
     w.view.visible=g.area===area;
-    g.setFog(g.area);document.getElementById('fade').style.opacity='0';
+    g.setFog(g.area);
     if(g.area===area){g.achv('a939');g.subtitle('负一层。蹲下减小脚步声，另一部电梯也可以返回。');}
   };
   function visible(boxes,a,b){return !boxes.some(q=>S.segmentHitsBox(a.x,a.z,b.x,b.z,q));}

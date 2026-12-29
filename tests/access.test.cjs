@@ -3,7 +3,7 @@ const {S,world}=require('./world-fixture.cjs');
 const assert=require('node:assert/strict');
 const issues=[];
 let count=0,ports=0;
-for(const revision of [6,9])for(const seed of ['DEAD-CIRCUIT-06','R8-ENCOUNTERS','R8-EVENTS',...Array.from({length:+process.env.EXTRA||0},(_,i)=>'room-access-'+i)]){
+for(const revision of [6,9,10])for(const seed of ['DEAD-CIRCUIT-06','R8-ENCOUNTERS','R8-EVENTS',...Array.from({length:+process.env.EXTRA||0},(_,i)=>'room-access-'+i)]){
  const [L,w,g]=world(seed,revision,'euclid');
  assert.equal(w.saveStations.length,9,seed);
  for(const station of w.saveStations){

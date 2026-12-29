@@ -2,6 +2,14 @@
 
 这是独立的浏览器同人重制版，以 Regalis 的 PC 原作 **1.3.11** 为对照。游戏本体不联网，不下载外部素材。
 
+## R10 · 长廊与机械更新
+
+[在线游戏](https://hotsteel2901.github.io/SCP_CB_Web_DS/) · [中英文操作与测试说明](docs/R10-release.md) · [23 项模型与 LOD 统计](docs/R10-models.md)
+
+开始新游戏可进入三区长廊。旧档保留原地图。触屏改为扇形动作键，支持摇杆前推冲刺。键鼠可用滚轮或数字键预选、F 确认。914 的旋钮和闸板、门禁面板、B1 电梯与手电光影均已更新。
+
+Start a new game for the longer R10 halls. Earlier saves retain their layouts. Use the wheel or number keys to select an item and F to confirm.
+
 ## R9 · 设施地图与耳熊
 
 新游戏使用分区环路地图，重建了三区的交通空间和 13 个特殊房间。旧存档保留原图。1048-A 尖叫时请原路后退，冲过它身边会触发致命增生。[地图、操作与验证记录](docs/R9-wings.md)

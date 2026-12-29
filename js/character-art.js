@@ -20,10 +20,38 @@ function atLevel(geo,level){
  if(!set)return geo;
  return set.levels[level]||(set.levels[level]=set.build(level));
 }
+// Preserve vertex sharing inside each tessellated component. The scenery
+// merger expands indices for arbitrary source meshes, but every actor part
+// here has UVs and normals and can be kept indexed through the batch.
 function merge(parts,level){
  const pieces=parts.map(p=>({geo:atLevel(p.geo,level),matrix:p.matrix}));
- const result=S.mergeGeos(pieces);
-
+ let vertices=0,count=0;
+ for(const {geo} of pieces){
+   vertices+=geo.attributes.position.count;
+   count+=(geo.index||geo.attributes.position).count;
+ }
+ if(vertices>65535)return S.mergeGeos(pieces);
+ const index=new Uint16Array(count),positions=new Float32Array(vertices*3);
+ const normals=new Float32Array(vertices*3),uvs=new Float32Array(vertices*2);
+ const v=V(0,0,0), normal=new THREE.Matrix3();
+ let start=0,cursor=0;
+ for(const {geo,matrix} of pieces){
+   const {position,normal:n,uv}=geo.attributes;
+   normal.getNormalMatrix(matrix);
+   for(let i=0;i<position.count;i++){
+     v.fromBufferAttribute(position,i).applyMatrix4(matrix).toArray(positions,(start+i)*3);
+     v.fromBufferAttribute(n,i).applyNormalMatrix(normal).toArray(normals,(start+i)*3);
+   }
+   if(uv)uvs.set(uv.array,start*2);
+   const N=(geo.index||position).count;
+   for(let i=0;i<N;i++)index[cursor++]=start+(geo.index?geo.index.getX(i):i);
+   start+=position.count;
+ }
+ const result=new THREE.BufferGeometry();
+ result.setIndex(new THREE.BufferAttribute(index,1));
+ result.setAttribute('position',new THREE.BufferAttribute(positions,3));
+ result.setAttribute('normal',new THREE.BufferAttribute(normals,3));
+ result.setAttribute('uv',new THREE.BufferAttribute(uvs,2));
  result.computeBoundingSphere();
  return result;
 }
@@ -58,6 +86,7 @@ function map(name,kind){
  return t;
 }
 const config={
+ quarantine:[0xb8a358,'cloth',.82,.03], qTape:[0xd6bf82,'gear',.61,.09], respirator:[0x344347,'gear',.49,.19],
  steel:[0x637b80,'gear',.48,.52], liner:[0x26373c,'cloth',.91,.02], sole:[0x201f24,'gear',.77,.08], glove:[0x2c3438,'cloth',.85,.03],
  sec:[0x15283d,'cloth',.89,.035], secPanel:[0x284057,'gear',.64,.19], secVest:[0x17242e,'gear',.78,.12], secSign:[0x4fbbde,'gear',.75,.08],
  mtf:[0x394732,'cloth',.93,.03], mtfPanel:[0x556148,'gear',.69,.12], mtfVest:[0x292e26,'gear',.71,.14], mtfSign:[0xb9cb87,'gear',.76,.04],
@@ -103,8 +132,69 @@ function rod(g,m,a,b,r0,r1=r0,depth=1){
  const o=mesh(g,geometry('rod'+q,i=>new THREE.CylinderGeometry(q,1,1,[10,8,5][i],i?1:2)),m,p.x,p.y,p.z,r0,v.length(),r0*depth);
  o.quaternion.setFromUnitVectors(V(0,1,0),v.normalize());return o;
 }
+// A series of local-space centres and radii defines a continuous tapered
+// sweep. Sampling the same path sparsely preserves the silhouette at distance.
+function sweep(g,m,points){
+ const geo=geometry('sweep'+JSON.stringify(points),level=>{
+   const rings=Math.max(2,Math.ceil((points.length-1)*[3,1,.6][level]));
+   const sides=[8,5,3][level];
+   const path=new THREE.CatmullRomCurve3(points.map(([x,y,z])=>V(x,y,z)));
+   const tube=new THREE.TubeGeometry(path,rings,1,sides,false);
+   const p=tube.attributes.position,n=tube.attributes.normal;
+   const v=V(0,0,0),normal=V(0,0,0);
+   for(let j=0;j<=rings;j++){
+     // TubeGeometry uses equal arc lengths, not uniform curve parameters.
+     const t=path.getUtoTmapping(j/rings)*(points.length-1);
+     const k=Math.min(points.length-2,Math.floor(t));
+     const radius=THREE.MathUtils.lerp(points[k][3],points[k+1][3],t-k);
+     for(let i=0;i<=sides;i++){
+       const idx=j*(sides+1)+i;
+       v.fromBufferAttribute(p,idx).addScaledVector(normal.fromBufferAttribute(n,idx),radius-1);
+       p.setXYZ(idx,v.x,v.y,v.z);
+     }
+   }
+   tube.computeVertexNormals();
+   return tube;
+ });
+ return mesh(g,geo,m,0,0,0);
+}
+// Replace a round limb with a tailored envelope. The pleats sit on the
+// actual garment surface and turn into tight compression folds near cuffs.
+function pleated(tag,points){
+ return geometry('pleat:'+tag,level=>{
+   if(level===2)return new THREE.LatheGeometry(points.map(p=>new THREE.Vector2(...p)),7);
+   const hem=tag==='coat049',torso=tag==='torso', count=level?14:32;
+   const rings=[];
+   for(let i=0;i<points.length;i++){
+     const [r,h]=points[i];
+     rings.push(new THREE.Vector2(r,h));
+     if(!level&&i+1<points.length&&r>0&&points[i+1][0]>0&&!hem){
+       const [r1,h1]=points[i+1];
+       rings.push(new THREE.Vector2((r+r1)*.5,(h+h1)*.5));
+     }
+   }
+   const geo=new THREE.LatheGeometry(rings,count),p=geo.attributes.position;
+   for(let i=0;i<=count;i++)for(let j=0;j<rings.length;j++){
+     const k=i*rings.length+j, a=i*tau/count,h=p.getY(k);
+     const pleat=hem?.085*Math.cos(10*a+.9*h)*(1-h):
+       (torso?.024:.047)*Math.sin(5*a+6*h)+.036*Math.cos(20*h+3*Math.sin(a));
+     const sag=hem?.016*Math.cos(5*a)*(1-h):Math.sin(2*a+17*h)*(torso?.008:.018);
+     p.setXYZ(k,p.getX(k)*(1+pleat),h+(rings[j].x?sag:0),p.getZ(k)*(1+pleat));
+   }
+   geo.computeVertexNormals();
+   return geo;
+ });
+}
+function ring(g,m,x,y,z,r,thickness,tilt=0){
+ const t=thickness/r;
+ const geo=geometry('edging'+t,level=>new THREE.TorusGeometry(1,t,[6,4,3][level],[24,12,7][level]));
+ const piece=mesh(g,geo,m,x,y,z,r,r,r);
+ piece.rotation.x=tilt;
+ return piece;
+}
+
 function profile(g,m,tag,points,x,y,z,width=1,height=1,depth=1){
- const geo=geometry('lathe'+tag,i=>new THREE.LatheGeometry(points.map(p=>new THREE.Vector2(...p)),[20,12,7][i]));
+ const geo=['sleeve','trouser','torso','coat','coat049'].includes(tag)?pleated(tag,points):geometry('lathe'+tag,i=>new THREE.LatheGeometry(points.map(p=>new THREE.Vector2(...p)),[20,12,7][i]));
  return mesh(g,geo,m,x,y,z,width,height,depth);
 }
 const torsoProfile=[[0,0],[.17,.015],[.186,.13],[.177,.22],[.215,.38],[.225,.47],[.17,.52],[.086,.56],[0,.565]];
@@ -147,6 +237,11 @@ function face(g,sk='skinA',hair='hair',s=1,eye='iris'){
  ell(f,sk,0,-.025,.111,.025*s,.055*s,.030*s);
  ell(f,sk,0,-.045,.137,.029*s,.019*s,.023*s);
  for(const a of [-1,1]){
+   // Brow, eyelids and nasal wings sit on the shaped cranium.
+   sweep(f,sk,[[a*.019,.017,.112,.003],[a*.043,.025,.116,.005],[a*.071,.017,.105,.003]]);
+   sweep(f,sk,[[a*.017,.046,.104,.008],[a*.05,.055,.101,.014],[a*.086,.039,.079,.009]]);
+   ell(f,sk,a*.018,-.045,.129,.018,.013,.017);
+   ell(f,'hollow',a*.014,-.054,.143,.006,.004,.007);
    ear(f,sk,a,a*.101*s,-.005,.018,s);
    ell(f,'hollow',a*.044*s,.018,.092,.033*s,.019*s,.019*s);
    ell(f,'sclera',a*.044*s,.014,.102,.023*s,.011*s,.015*s);
@@ -159,6 +254,10 @@ function face(g,sk='skinA',hair='hair',s=1,eye='iris'){
  if(hair!=='none'){
    const hairGeo=geometry('hairCap',i=>new THREE.SphereGeometry(1,[14,10,7][i],[8,6,4][i],0,tau,0,Math.PI*.61));
    mesh(f,hairGeo,hair,0,.037,-.023,.114*s,.129*s,.107*s);
+   for(let j=-5;j<=5;j++){
+     const x=j*.018;
+     sweep(f,hair,[[x,.058-Math.abs(x)*.19,.078-5*x*x,.005],[x-.008,.111,.081-5*x*x,.015],[x+.007,.149-4*x*x,.021,.015],[x+.023,.123-3*x*x,-.082,.008]]);
+   }
    for(let i=0;i<4;i++)ell(f,hair,-.054*s+i*.033*s,.092,.073-.010*i,.049,.024,.041).rotation.z=.20;
  }
  return f;
@@ -173,6 +272,70 @@ const outfits={
  zombie:{a:'labSeam',p:'denim',b:'infectedDark',sign:'stitch',code:'LAB',sub:'049 - 2',skin:'infected',w:.94},
  possessed:{a:'chaos',p:'denim',b:'plagueLeather',sign:'brass',code:'ID LOST',sub:'NO SIGNAL',skin:'infectedDark',w:.97}
 };
+function tailored(o,role,security,torso,head,arms,legs,skin){
+ const trouser=security?o.a:o.p;
+ for(let n=0;n<2;n++){
+   const s=n?1:-1,hand=security?'glove':skin;
+   const arm=arms[n],leg=legs[n];
+   // Folded fingers, knuckle creases, rear elbow and knee darts.
+   for(let j=0;j<4;j++){
+     const x=s*(.026+j*.017), len=[.622,.633,.627,.613][j];
+     sweep(arm,hand,[[x,-.553,.069,.014],[x,-.591,.076,.012],[x,-len,.061,.010],[x-s*.004,-len+.007,.042,.006]]);
+   }
+   for(let j=0;j<3;j++){
+     const y=-.226-j*.027;
+     sweep(arm,o.a,[[s*.078,y-.02,-.018,.002],[s*.093,y,.034,.011],[s*.042,y+.013,.075,.009],[s*.003,y+.024,.058,.003]]);
+     const k=-.32-j*.041;
+     sweep(leg,trouser,[[-.071,k+.021,.047,.002],[-.032,k,.094,.014],[.032,k+.013,.093,.009],[.072,k+.018,.049,.003]]);
+     const b=-.61-j*.057;
+     sweep(leg,trouser,[[-.048,b,-.025,.003],[.006,b+.016,-.041,.012],[.056,b+.008,-.024,.005]]);
+   }
+   for(let j=0;j<4;j++){
+     const z=-.041+j*.055;
+     box(leg,'sole',0,-.975,z,.164,.012,.027);
+   }
+   sweep(leg,trouser,[[s*.106,-.044,.007,.004],[s*.088,-.308,.033,.006],[s*.094,-.455,.029,.006],[s*.071,-.56,.008,.005],[s*.066,-.749,-.003,.003]]);
+   // Curved collar, pocket bindings and mechanical details follow their
+   // respective animation pivots instead of floating over the world.
+   if(security){
+     sweep(torso,o.b,[[s*.117,1.317,-.143,.025],[s*.146,1.522,-.097,.033],[s*.145,1.575,.016,.031],[s*.141,1.493,.148,.032],[s*.125,1.439,.166,.024]]);
+     ring(head,o.b,s*.122,.048,.042,.041,.009).rotation.y=s*.91;
+     for(let i=0;i<3;i++)box(head,o.p,s*.127,.13+i*.018,-.018,.016,.012,.108);
+     box(torso,o.p,s*.105,1.317,-.176,.052,.248,.025);
+     for(let i=0;i<4;i++)box(torso,o.p,s*.096,1.18+i*.038,-.174,.103,.013,.019);
+     for(let j=0;j<2;j++)rod(leg,o.b,[0,-.387-j*.124,.026],[0,-.419-j*.124,.026],.096,.096,.96);
+   }else{
+     sweep(torso,o.b,[[s*.091,1.462,-.115,.012],[s*.105,1.532,-.081,.018],[s*.088,1.566,.014,.021],[s*.052,1.486,.139,.013],[0,1.435,.136,.006]]);
+     for(let j=0;j<3;j++){
+       const y=1.119+j*.043;
+       sweep(torso,o.a,[[s*.171,y+.015,.038,.004],[s*.108,y+.032,.096,.014],[s*.054,y+.011,.119,.011],[s*.016,y,.12,.004]]);
+     }
+     if(role==='researcher'||role==='zombie'){
+       for(let j=0;j<2;j++)rod(torso,j?'steel':'scrub',[s*.138+j*.018,1.085,.138],[s*.138+j*.018,1.189-j*.034,.138],.007,.005);
+     }
+   }
+ }
+ if(security){
+   // Shell with a rolled lip, a headset lead and separate front fittings.
+   profile(head,o.p,'helmet',[[.138,.069],[.142,.084],[.134,.126],[.122,.19],[.095,.221],[.044,.242],[0,.247]],0,0,-.02,1,1,1.12);
+   ring(head,o.b,0,.087,-.018,.14,.009,Math.PI/2).scale.y*=1.12;
+   sweep(head,'liner',[[-.128,.043,.026,.011],[-.138,-.022,.075,.009],[-.104,-.068,.134,.007],[-.044,-.074,.151,.009]]);
+   ell(head,'liner',-.044,-.074,.151,.021,.013,.013);
+   if(role==='mtf'){
+     ell(head,'liner',0,-.066,.131,.096,.076,.052);
+     for(const s of [-1,1]){
+       rod(head,'liner',[s*.055,-.083,.141],[s*.075,-.083,.191],.039,.039);
+       ring(head,o.p,s*.075,-.083,.191,.037,.005);
+       for(let j=-2;j<=2;j++)box(head,o.p,s*.075,-.083+j*.009,.196,.052,.004,.006);
+     }
+   }
+ }else if(role==='researcher'){
+   sweep(torso,'scrub',[[-.113,1.441,.132,.007],[-.072,1.251,.141,.008],[-.014,1.217,.15,.009],[.072,1.284,.149,.008],[.117,1.466,.117,.008]]);
+   ring(torso,'steel',0,1.206,.15,.034,.007);
+   ell(torso,'steel',0,1.206,.15,.031,.031,.009);
+ }
+}
+
 function human(role,variation=0){
  const o=outfits[role],g=actor(role),security=['escort','mtf','chaos'].includes(role),lab=['researcher','zombie'].includes(role),petr=role==='possessed',w=o.w;
  const torso=group(g,'garment'), head=group(g,'head',0,1.669,.014);
@@ -221,6 +384,7 @@ function human(role,variation=0){
    }
  }
  face(head,skin,hair);
+ tailored(o,role,security,torso,head,[aL,aR],[lL,lR],skin);
  if(security){
    const strap=ell(head,'liner',0,.046,-.017,.119,.106,.126);
    ell(head,o.b,0,.136,-.025,.131,.135,.137);
@@ -301,6 +465,9 @@ function mask035(){
  rim.rotation.x=.07;
  for(const s of [-1,1]){
    const e=ell(g,'hollow',s*.049,.024,.054,.043,.018,.014);e.rotation.z=s*-.18;
+   sweep(g,'ceramic',[[s*.009,.018,.039,.004],[s*.04,.055,.057,.01],[s*.077,.064,.049,.008],[s*.105,.047,.034,.003]]);
+   sweep(g,'hollow',[[0,-.078,.063,.017],[s*.047,-.066,.063,.016],[s*.094,-.039,.037,.009],[s*.1,-.019,.032,.002]]);
+   sweep(g,'tar',[[s*.07,.018,.059,.006],[s*.076,-.022,.054,.003],[s*.096,-.047,.036,.002]]);
    rod(g,'tar',[s*.045,.018,.064],[s*.053,-.090,.042],.011,.003);
    rod(g,'aggregate',[s*.028,.052,.055],[s*.101,.077,.030],.012,.007);
  }
@@ -312,6 +479,117 @@ function mask035(){
 function fracture(g,pts,scale=1){
  for(let i=1;i<pts.length;i++)rod(g,'fault',pts[i-1],pts[i],.007*scale,.006*scale,.61);
 }
+// Off-centre quarry-cut layers and exposed reinforcement on the project's
+// original wedge casting. The channels continue around to the back.
+function casting(body,head,g){
+ for(let j=0;j<4;j++){
+   const y=.637+j*.129;
+   const x=[.229,.267,.3,.29][j],z=[.158,.202,.224,.207][j];
+   sweep(body,'chipped',[[-x,y+.031,-.052,.02],[-x*.87,y+.018,z*.77,.035],[-x*.36,y+.029,z,.039],[.043,y+.003,z+.038,.05],[x*.61,y-.037,z*.96,.032],[x+.04,y-.021,z*.62,.019]]);
+ }
+ // The casting's split carapace is an asymmetric, riveted form. A recessed
+ // channel of reinforcement shows between the two broken shoulders.
+ for(const s of [-1,1]){
+   for(let j=0;j<5;j++){
+     const y=.669+j*.112,x=.277+.027*Math.sin(j),z=-.117;
+     sweep(body,'chipped',[[s*.059,y-.042,-.237,.008],[s*.126,y,-.256,.025],[s*.215,y+.029,-.207,.027],[s*x,y+.041,z,.018],[s*.234,y+.014,-.039,.005]]);
+     ell(body,'brass',s*.123,y,-.273,.018,.018,.009,true);
+   }
+   for(let j=0;j<4;j++){
+     const y=1.033-j*.063;
+     sweep(body,'concrete',[[s*.264,y+.065,.037,.018],[s*.331,y+.051,.092,.038],[s*.383,y+.011,.152,.041],[s*.411,y,.136,.022]]);
+   }
+   for(let j=0;j<3;j++){
+     const y=.109+j*.062;
+     sweep(g,'aggregate',[[s*.09,y,-.102,.004],[s*.158,y+.017,-.141,.023],[s*.221,y+.039,-.118,.022],[s*.29,y+.051,-.047,.005]]);
+   }
+ }
+ // Scalloped reveal behind the ridge with brass ties in the spalled section.
+ for(let j=0;j<5;j++){
+   const x=(j-2)*.051;
+   sweep(body,'brass',[[x,.578,-.158,.009],[x-.006,.726,-.243,.012],[x+.015,.94,-.264,.012],[x-.016,1.113,-.212,.008]]);
+ }
+ for(const s of [-1,1]){
+   sweep(head,'chipped',[[s*.085,-.19,.134,.018],[s*.178,-.112,.154,.042],[s*.223,.065,.119,.049],[s*.175,.199,.109,.035],[s*.084,.253,.069,.018]]);
+   sweep(head,'fault',[[s*.103,-.11,.195,.004],[s*.144,-.029,.179,.013],[s*.18,.074,.161,.009],[s*.104,.147,.164,.002]]);
+   for(let i=0;i<4;i++){
+     const y=-.133+i*.065;
+     sweep(head,'aggregate',[[s*.18,y+.007,.117,.009],[s*.259-1.6*s*y*y,y,.051,.024],[s*.256-1.6*s*y*y,y-.018,-.046,.019],[s*.174,y-.014,-.138,.008]]);
+   }
+   for(let j=0;j<3;j++){
+     const x=s*(.125+j*.054);
+     sweep(g,'chipped',[[x,.18,.124,.022],[x+.011,.135,.241,.04],[x,.085,.293,.037],[x-.004,.034,.27,.019]]);
+   }
+   const y=s>0?.832:.722;
+   for(let i=0;i<3;i++){
+     const x=s*(.158+i*.054-(s>0?.044:.015));
+     sweep(body,'aggregate',[[x,y+.044,.336,.016],[x,y+.018,.406,.029],[x,y-.063,.412,.023],[x-s*.007,y-.091,.372,.015]]);
+   }
+ }
+ for(let j=0;j<3;j++){
+   const y=1.164+j*.062;
+   const band=ring(body,j===1?'fault':'chipped',.061,y,-.024,.239-j*.021,.012,Math.PI/2);
+   band.scale.y*=.73;
+ }
+ sweep(head,'fault',[[-.113,.016,.193,.008],[-.055,-.003,.212,.016],[.022,-.029,.214,.018],[.108,-.046,.181,.008]]);
+ sweep(head,'aggregate',[[-.147,.043,.183,.011],[-.057,.019,.218,.021],[.017,-.004,.22,.016],[.127,-.025,.184,.007]]);
+}
+function anatomy(id,p,body,arm,leg,s){
+ const {skin,hi,lo,ar,arm:length,leg:height}=p;
+ // Tendons track the elbow, forearm and wrist with a static curved thumb.
+ for(let i=-1;i<=1;i++){
+   const u=i*ar*.25;
+   sweep(arm,skin,[[s*.08+u,-length*.5,.042,.004],[s*.084+u,-length*.62,.044+ar*.37,.009],[s*.098+u,-length*.82,.08+ar*.30,.006],[s*.11+u,-length*.948,.10+ar*.35,.002]]);
+ }
+ sweep(arm,skin,[[s*.11,-length*.93,.097,ar*.25],[s*.074,-length*.96,.118,ar*.21],[s*.059,-length*.995,.147,ar*.14],[s*.065,-length*1.01,.158,.003]]);
+ for(let i=0;i<4;i++){
+   const x=s*.106+(i-1.5)*(ar*.29+.009),y=-length*.98-ar*(.7+(i%3)*.20);
+   sweep(arm,hi,[[x,y+.014,.134,ar*.096],[x,y,.139,ar*.112],[x+.003,y-ar*.29,.13,ar*.081],[x+s*.003,y-ar*.38,.118,.002]]);
+ }
+ sweep(leg,skin,[[s*ar*.85,-height*.018,.018,ar*.33],[s*ar*.95,-height*.17,.057,ar*.39],[s*ar*.89,-height*.32,.084,ar*.25],[s*.041,-height*.465,.079,.007]]);
+ sweep(arm,hi,[[s*.033,-.016,.026,.009],[s*(.051+ar*.54),-length*.13,.017,ar*.39],[s*(.061+ar*.49),-length*.28,.041,ar*.22],[s*.08,-length*.466,.06,.005]]);
+ if(id==='049'){
+   for(let i=0;i<4;i++){
+     const x=s*(.056+i*.036);
+     sweep(body,i===3?lo:skin,[[x,.12,.113,.006],[x*1.2,-.118,.112,.025],[x*1.44,-.449,.145,.039],[x*1.67,-.686,.185-i*.024,.028],[x*1.73,-.757,.181-i*.022,.006]]);
+   }
+   return;
+ }
+ const k=p.w/.17,d=p.d||.68;
+ for(let j=0;j<6;j++){
+   const y=.31+j*.055, w=k*[.11,.125,.14,.151,.157,.154][j];
+   sweep(body,j%2?skin:hi,[[s*.021,y-.028,d*w/k,.004],[s*w*.57,y+.016,d*w/k,.014],[s*w,y+.012,.046,.013],[s*w*1.1,y-.016,-.013,.012],[s*w*.73,y-.022,-d*w/k,.006]]);
+ }
+ sweep(body,hi,[[s*.017,.59,d*.16,.009],[s*.094*k,.631,d*.148,.022],[s*.16*k,.657,.042,.018],[s*.19*k,.592,.014,.01]]);
+ sweep(body,skin,[[s*.16*k,.604,-.052,.021],[s*.102*k,.566,-.102,.038],[s*.084*k,.474,-.108,.021],[s*.057*k,.374,-.087,.007]]);
+}
+function faceLines(head,m,deep,light){
+ for(const s of [-1,1]){
+   sweep(head,m,[[s*.006,.026,.116,.008],[s*.026,.069,.123,.021],[s*.074,.078,.11,.024],[s*.111,.048,.077,.007]]);
+   sweep(head,deep,[[s*.016,.009,.123,.003],[s*.051,-.011,.133,.009],[s*.083,-.006,.113,.006],[s*.112,.009,.085,.002]]);
+   sweep(head,m,[[s*.092,.001,.089,.022],[s*.088,-.032,.106,.02],[s*.061,-.058,.127,.012],[s*.034,-.109,.115,.004]]);
+   ell(head,deep,s*.012,-.022,.146,.008,.014,.007);
+   ell(head,light,s*.053,.026,.14,.005,.005,.003);
+ }
+}
+function animalBack(b,o,s,id){
+ for(let j=0;j<8;j++){
+   const z=(j-4)*o.long*.169, x=o.width*(1-.028*Math.abs(j-4)**2);
+   const y=o.center;
+   sweep(b,j%2?o.base:o.hi,[[s*x*.21,y+.337,z,.018],[s*x*.78,y+.264,z-.069,.039],[s*x*1.02,y+.135,z-.098,.041],[s*x*1.047,y-.026,z-.093,.029],[s*x*.69,y-.213,z+.032,.012]]);
+   if(id==='372'){
+     if(j%2===0)sweep(b,'violetDark',[[s*.126,y+.152,z,.046],[s*.291,y+.269,z-.12,.037],[s*.358,y+.222,z-.19,.021],[s*.4,y+.054,z-.249,.009],[s*.418,y-.194,z-.27,.001]]);
+     continue;
+   }
+   if(id==='860-3'){
+     sweep(b,'timber',[[s*.183,y+.282,z,.045],[s*.244,y+.283,z-.105,.044],[s*.373,y+.133,z-.234,.027],[s*.408,y-.031,z-.309,.002]]);
+     continue;
+   }
+   const l=.214;
+   sweep(b,o.hi,[[s*.032,y+.274,z,.035],[s*.088,y+.32,z-.05,.039],[s*.116,y+.327+l*.47,z-.106,.021],[s*.14,y+.34+l*(.85+.21*Math.sin(j*2)),z-.15,.001]]);
+ }
+}
+
 function statue(){
  // Original silhouette: low oval casting, two connected concrete legs,
  // narrow wedge face with incised slit, one squared raised arm. No old face livery.
@@ -349,6 +627,7 @@ function statue(){
    const r=rod(body,'brass',[.30*Math.sin(a),1.045,-.218*Math.cos(a)],[.35*Math.sin(a),1.13+Math.sin(i)*.035,-.25*Math.cos(a)],.011,.007);
    r.rotation.z+=.11;
  }
+ casting(body,head,g);
  badge(body,'173','CAST - 07','#4c4c3e','#eac88c',.030,.557,.247,.149,.083,-.11);
  shadow(g,.47,.76);g.userData.height=1.92;return g;
 }
@@ -360,6 +639,7 @@ function longRig(id,p){
  const skin=p.skin,hi=p.hi,lo=p.lo,knees={};
  profile(body,skin,id+'torso',[[0,0],[.12,.025],[.147,.10],[.108,.24],[.145,.38],[.188,.51],[.167,.67],[.102,.79],[.06,.88],[0,.90]],0,-.035,-.008,p.w/.17,p.torso/.80,p.d||.68);
  for(const [s,arm,leg] of [[-1,a,L],[1,b,R]]){
+   anatomy(id,p,body,arm,leg,s);
    ell(arm,hi,s*.022,-.041,.008,p.ar*.90,p.ar*1.07,p.ar*.88);
    garment(arm,skin,id+'upper',[s*.04,-.032,0],[s*.08,-p.arm*.49,.026],p.ar,.82);
    ell(arm,lo,s*.085,-p.arm*.49,.025,p.ar*.68,p.ar*.76,p.ar*.65);
@@ -389,6 +669,14 @@ function longRig(id,p){
 function gaunt(){
  const a=longRig('096',{skin:'cold',hi:'sinew',lo:'hollow',w:.176,leg:1.12,torso:.88,arm:1.11,ar:.072,hz:.044,d:.55,height:2.47});
  const {g,head,body}=a;
+ faceLines(head,'cold','hollow','tooth');
+ for(const s of [-1,1]){
+   sweep(head,'sinew',[[0,-.022,.142,.009],[s*.062,-.06,.137,.013],[s*.066,-.137,.137,.014],[s*.048,-.205,.119,.011],[0,-.219,.125,.007]]);
+   for(let j=0;j<4;j++){
+     const x=s*(.066+j*.009);
+     sweep(head,'cold',[[x,.023,.108,.007],[x,-.063,.114-j*.008,.005],[x*.72,-.203+j*.009,.107,.002]]);
+   }
+ }
  ell(head,'cold',0,.052,-.014,.141,.224,.116);ell(head,'cold',0,-.086,.053,.101,.165,.076);
  for(const s of [-1,1]){
    ell(head,'sinew',s*.059,.028,.102,.051,.040,.035);
@@ -412,11 +700,21 @@ function oldMan(){
  const a=longRig('106',{skin:'mire',hi:'mireLight',lo:'tar',w:.204,leg:.99,torso:.79,arm:.86,ar:.085,hx:-.052,hz:.104,ho:.035,height:2.14});
  const {g,head,body}=a;
  body.rotation.z=.069;
- ell(body,'tar',.021,.137,-.037,.24,.15,.162);
+ ell(body,'tar',.013,.111,-.019,.199,.135,.136);
  ell(body,'tar',-.114,.465,-.032,.111,.239,.147);
  for(const s of [-1,1])for(let j=0;j<4;j++){
    const y=.275+j*.081;
    ell(body,j%2?'lesion':'mireLight',s*(.056+j*.017),y,.103,.065,.021,.020,true);
+ }
+ faceLines(head,'mireLight','tar','tooth');
+ for(const s of [-1,1]){
+   sweep(head,'tar',[[s*.016,-.069,.136,.012],[s*.053,-.064,.127,.019],[s*.08,-.036,.104,.007]]);
+   for(let j=0;j<5;j++){
+     const x=s*(.008+j*.013);
+     rod(head,'mireLight',[x,-.059+j*.002,.146-j*.004],[x,-.079+j*.004,.149-j*.004],.006,.004);
+     const z=.09+j*.018;
+     sweep(body,'tar',[[s*(.1+j*.02),.57,z*.4,.009],[s*(.104+j*.017),.52,z,.019],[s*(.085+j*.021),.39-j*.024,z*.87,.011],[s*(.074+j*.022),.31-j*.037,z*.8,.003]]);
+   }
  }
  ell(head,'mire',.014,.038,-.020,.123,.151,.122);
  ell(head,'mireLight',0,-.054,.044,.100,.105,.095,true);
@@ -441,6 +739,15 @@ function doctor(){
  rod(body,'plagueSeam',[-.162,.35,.128],[-.279,-.661,.124],.011,.011,.68);
  box(body,'plagueLeather',.174,-.113,.14,.178,.243,.119);
  box(body,'brass',.17,-.057,.212,.061,.039,.018);
+ for(const s of [-1,1]){
+   ring(head,'brass',s*.062,.019,.165,.042,.006);
+   sweep(head,'plague',[[0,.14,.125,.019],[s*.071,.123,.134,.034],[s*.128,.048,.1,.045],[s*.121,-.083,.093,.041],[s*.098,-.145,.031,.026]]);
+   for(let j=0;j<5;j++){
+     const y=.647-j*.049;
+     sweep(body,j%2?'plague':'plagueSeam',[[0,y-.08,.19,.013],[s*.108,y-.04,.17,.025],[s*.219,y,.095,.039],[s*.236,y+.013,-.054,.029],[s*.085,y-.081,-.17,.023],[0,y-.094,-.181,.009]]);
+   }
+   for(let j=0;j<4;j++)ell(head,'plagueLeather',s*(.071-j*.01),-.055-j*.012,.187+j*.027,.005,.006,.006);
+ }
  ell(head,'plague',0,.032,-.043,.149,.220,.138);
  ell(head,'plagueSeam',0,.092,.013,.146,.140,.136);
  ell(head,'beak',0,-.014,.077,.116,.131,.081);
@@ -460,9 +767,10 @@ function quadruped(id,o){
  ell(b,o.hi,0,o.center+.148,-.077,o.width*.92,.246,o.long*.91);
  ell(b,o.lo,0,o.center-.169,-.151,o.width*.86,.191,o.long*.78);
  for(let i=0;i<8;i++){
-   const z=-o.long+.06+i*(o.long*1.60/7);
+   const z=-o.long*.81+i*(o.long*1.35/7);
    const s=ell(b,o.hi,(i%2?.02:-.015),o.center+.35-Math.abs(z+.11)*.12,z,.115,.100+(i%3)*.023,.061,true);s.rotation.x=.35;
  }
+ for(const s of [-1,1])animalBack(b,o,s,id);
  const legs=[];
  for(const s of [-1,1])for(const rear of [false,true]){
    const z=rear?-.589:.429,x=s*(o.width*.73),y=rear?o.center-.03:o.center+.072;
@@ -487,6 +795,11 @@ function hound(){
  ell(head,'redhide',0,.040,.321,.164,.106,.236);
  ell(head,'redspine',0,.081,.356,.114,.075,.215,true);
  for(const s of [-1,1]){
+   sweep(head,'reddark',[[s*.15,.08,.13,.031],[s*.17,.014,.257,.022],[s*.144,-.006,.39,.016],[s*.07,-.005,.523,.011],[0,-.006,.552,.006]]);
+   for(let j=0;j<5;j++){
+     const z=.151+j*.042;
+     sweep(head,'redspine',[[s*.161,.041,z,.012],[s*.128,.13,z+.04,.017],[s*.052,.164,z+.086,.011],[0,.16,z+.095,.007]]);
+   }
    const flap=ell(head,'reddark',s*.121,.057,.167,.085,.112,.146,true);flap.rotation.z=s*.27;
    for(let i=0;i<4;i++)ell(head,'redspine',s*(.135-i*.008),.044,.257+i*.065,.022,.019,.044,true);
  }
@@ -506,6 +819,14 @@ function sleepwalker(){
  ell(head,'paleVeil',0,-.046,.050,.087,.129,.087,true);
  ell(head,'violetDark',0,-.064,.125,.030,.074,.018);
  for(const s of [-1,1]){
+   for(let j=0;j<4;j++){
+     const x=s*(.038+j*.021);
+     sweep(head,'veil',[[x,.119,.022,.013],[x*1.16,.067,-.039,.022],[x*1.25,.016,-.121,.014],[x*1.31,-.133,-.15,.009],[x*1.07,-.238,-.171,.002]]);
+   }
+   for(let j=0;j<5;j++){
+     const x=s*(.035+j*.013);
+     sweep(head,'paleVeil',[[x,.118,.062,.01],[x,.052,.086,.008],[x*.97,-.016,.102,.006],[x*.65,-.128,.112,.002]]);
+   }
    ell(head,'violetDark',s*.053,.019,.100,.029,.013,.011);
    for(let j=0;j<4;j++)rod(body,'paleVeil',[s*.012,.226+j*.083,.102],[s*.116,.248+j*.086,.060],.011,.007);
  }
@@ -539,6 +860,11 @@ function bear(eared){
  ell(g,tan,0,.589,.01,.161,.148,.131);
  ell(g,eared?'lesion':'teddyPatch',0,.541,.110,.092,.069,.055);
  for(const s of [-1,1]){
+    ring(g,end,s*.056,.613,.127,.019,.003);
+    sweep(g,end,[[0,.545,.163,.004],[s*.009,.529,.166,.003],[s*.038,.526,.158,.004],[s*.051,.538,.154,.002]]);
+    sweep(g,end,[[s*.023,.724,.027,.003],[s*.087,.69,.093,.004],[s*.11,.627,.104,.003],[s*.116,.55,.087,.004],[s*.085,.483,.08,.003]]);
+    sweep(g,end,[[0,.419,.113,.004],[s*.075,.387,.126,.005],[s*.104,.312,.111,.005],[s*.091,.229,.11,.004],[s*.029,.161,.112,.003]]);
+    for(let j=0;j<4;j++)rod(g,'stitch',[s*.092,.247+j*.028,.118],[s*.112,.256+j*.028,.105],.003,.003);
     const p=ell(g,tan,s*.126,.686,.005,.061,.064,.042);p.rotation.z=s*-.44;
     ell(g,eared?'reddark':'teddyPatch',s*.127,.687,.037,.035,.041,.014);
     ell(g,end,s*.056,.613,.119,.019,.022,.016);
@@ -553,10 +879,18 @@ function bear(eared){
  for(let i=0;i<6;i++)rod(g,'stitch',[-.026,.245+i*.032,.150],[-.002,.261+i*.032,.151],.004,.004);
  if(eared)for(let i=0;i<15;i++){
    const a=i*2.395, y=.24+(i%6)*.078, r=i>8?.143:.155;
-   const e=group(g,'growth',Math.cos(a)*r,y,Math.sin(a)*r);
+   const e=group(null,'growth',Math.cos(a)*r,y,Math.sin(a)*r);
    e.rotation.set(.3*Math.cos(a),a+1.57,.68*Math.sin(a*2));
    ell(e,'ear',0,0,.027,.041,.079,.029,true);
    ell(e,'lesion',0,.011,.053,.019,.048,.009);
+   sweep(e,'ear',[[.008,-.032,.045,.01],[-.026,-.018,.051,.009],[-.032,.037,.046,.011],[.002,.062,.047,.012],[.023,.051,.048,.01],[.026,.007,.05,.007],[.01,-.014,.061,.005]]);
+   sweep(e,'ear',[[0,-.01,.058,.005],[-.012,.011,.06,.007],[0,.032,.059,.005],[.013,.021,.062,.003]]);
+   // Pin each ear to the body batch. Only the waving arm needs its pivot.
+   e.updateMatrix();
+   for(const part of e.children.slice()){
+     part.applyMatrix4(e.matrix);
+     g.add(part);
+   }
  }
  void body;shadow(g,.23,.59);g.userData.height=.78;return g;
 }
@@ -566,6 +900,7 @@ function duck(){
  ell(g,'duck',0,.231,.096,.110,.107,.108);
  ell(g,'duckOrange',0,.212,.190,.069,.027,.064);
  for(const s of [-1,1]){
+    for(let i=0;i<3;i++)sweep(g,'duck',[[s*.13,.12+i*.018,.057,.008],[s*.159,.12+i*.015,-.026,.014],[s*.106,.113+i*.02,-.166,.004]]);
     ell(g,'warning',s*.126,.140,-.032,.041,.058,.134);
     ell(g,'iris',s*.052,.253,.172,.011,.015,.008);
  }
@@ -611,6 +946,8 @@ function skull(){
  ell(g,'beak',0,.103,-.021,.145,.149,.150,true);
  ell(g,'chipped',0,.011,.054,.111,.081,.121,true);
  for(const s of [-1,1]){
+   sweep(g,'beak',[[s*.008,.083,.119,.01],[s*.052,.113,.131,.018],[s*.098,.093,.113,.016],[s*.108,.045,.09,.01],[s*.057,.026,.122,.014],[s*.025,.048,.126,.008]]);
+   sweep(g,'beak',[[s*.096,.038,.114,.014],[s*.124,.025,.054,.018],[s*.119,.018,-.014,.012],[s*.079,.004,-.051,.008]]);
    ell(g,'hollow',s*.058,.073,.117,.054,.049,.027);
    ell(g,'aggregate',s*.063,.090,.137,.056,.017,.031,true);
    rod(g,'beak',[s*.101,.031,.052],[s*.079,-.032,.132],.025,.018);
@@ -709,14 +1046,19 @@ H.updateDetail=function(camera,quality){
    const current=kits.get(actor).level;
    // Hysteresis avoids swapping repeatedly at a boundary.
    const first=near+(current===0?.6:-.6), second=near*2+(current===2?-1:1);
-   H.setDetail(actor,distance>second?2:distance>first?1:0);
+   H.setDetail(actor,distance>second?2:distance>first||quality==='minimal'?1:0);
  }
 };
 H.create=function(id,variation=0){
  const g=assemble(id,variation);
  batchNode(g,id+':'+(variation%2));
  const parts=[];
- g.traverse(mesh=>{if(mesh.isMesh&&variants.has(mesh.geometry))parts.push({mesh,geo:mesh.geometry});});
+ const shadowed=S.fx?.quality==='high'||S.fx?.quality==='ultra';
+ g.traverse(mesh=>{
+   if(!mesh.isMesh||mesh.name==='contact-shadow')return;
+   mesh.castShadow=shadowed&&!mesh.material.transparent;
+   if(variants.has(mesh.geometry))parts.push({mesh,geo:mesh.geometry});
+ });
  kits.set(g,{parts,level:0});
  g.addEventListener('added',()=>actors.add(g));
  g.addEventListener('removed',()=>actors.delete(g));

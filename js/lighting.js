@@ -18,6 +18,7 @@ window.SCP=window.SCP||{};
         }
       }
     }
+    const owners=Array(count).fill(null);
     let age=0;
     return {count, update(dt){
       age-=dt;
@@ -28,18 +29,30 @@ window.SCP=window.SCP||{};
           const f=candidate.f;
           const d=Math.hypot(f.x-g.player.x,f.z-g.player.z);
           if(d<f.dist+1.4){
-            candidate.score=d-f.intensity*2;
+            // Skip spill from unrelated rooms. Retain lamps visible through
+            // open doors and favour stable assignments at a cell boundary.
+            if(g.area==='facility'&&!S.losClear(g.layout,g.player.x,g.player.z,f.x,f.z,.45))continue;
+            candidate.score=d-f.intensity*2-(owners.includes(f)?.7:0);
             selected.push(candidate);
           }
         }
         selected.sort((a,b)=>a.score-b.score);
+        selected.length=Math.min(count,selected.length);
         for(let i=0;i<count;i++){
-          const f=selected[i]?.f;
-          const l=slots[i]; target[i]=0;
-          if(!f) continue;
-          l.position.set(f.x,f.y,f.z);l.color.setHex(f.color||TINT[f.zone]||0xffffff);
+          if(!selected.some(entry=>entry.f===owners[i])){
+            owners[i]=null;
+            target[i]=0;
+          }
+        }
+        for(const {f} of selected){
+          if(owners.includes(f))continue;
+          const i=owners.indexOf(null),l=slots[i];
+          owners[i]=f;
+          l.intensity=0;
+          l.position.set(f.x,f.y,f.z);
+          l.color.setHex(f.color||TINT[f.zone]||0xffffff);
           l.distance=f.dist;
-          target[i]=Math.min(1.4,f.intensity)*1.28;
+          target[i]=Math.min(1.4,f.intensity)*1.34;
         }
       }
       const interrupted=g.area==='facility'&&g.lightsOut>0;

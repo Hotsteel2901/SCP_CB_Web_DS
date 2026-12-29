@@ -40,7 +40,7 @@ window.SCP = window.SCP || {};
     const L = game.layout;
     const T = game.TEX;
     S.finishFacility(T);
-    const routes = L.revision===9 ? S.facilityRoutes(L) : null;
+    const routes = L.revision>=9 ? S.facilityRoutes(L) : null;
     const plates = S.destinationPlates(L.cells,routes);
     const scene = game.scene;
     const rng = S.makeRng(L.seed + ':deco');
@@ -248,14 +248,14 @@ window.SCP = window.SCP || {};
       mount.add(grip);scene.add(mount);
       switches.push({grip,state,last:null});
     }
-    W.updateControls=()=>{
+    W.updateControls=(dt=1/60)=>{
       for(const sw of switches){
         const on=!!sw.state();
         if(sw.last===on)continue;
         sw.last=on;sw.grip.material=on?onLamp:offLamp;
         sw.grip.position.y=on?.105:-.105;
       }
-      if(W.dial914)W.dial914.rotation.z=(2-game.s914.setting)*Math.PI/5;
+      if(W.update914)W.update914(dt,game.s914);
     };
 
     function addPickup(id, x, y, z, area = game.area) {
@@ -304,6 +304,7 @@ window.SCP = window.SCP || {};
     };
 
     function buildWallSide(cell, d, wallMat) {
+      if(cell.span&&d==='e'&&cell.span.index<cell.span.length)return;
       const cx = S.worldX(cell.c), cz = S.worldZ(cell.r);
       const zc = d === 'n' ? cz - CELL / 2 : cz + CELL / 2;
       const xc = d === 'e' ? cx + CELL / 2 : cx - CELL / 2;
@@ -331,7 +332,61 @@ window.SCP = window.SCP || {};
     const riser = new THREE.CylinderGeometry(.27,.27,H,12,1,true);
     const cuff = new THREE.CylinderGeometry(.319,.319,.12,12);
     const tunnelBrace = template(.24,1.17,.28);
-    const transit = cell => L.revision===9 && !cell.special && !cell.sideType && !cell.hallType;
+    const transit = cell => L.revision>=9 && !cell.special && !cell.sideType && !cell.hallType;
+    // The long gallery is one continuous aisle. Only its two ends use
+    // door geometry. Interior seams are open across the entire walking lane.
+    function gallery(cell,zm,x,z) {
+      const heavy=cell.zone==='HCZ',office=cell.zone==='EZ';
+      const stripe=heavy?mats.hazard:office?mats.navy:mats.orange;
+      const {index,length}=cell.span;
+      const bay=(mat,w,h,d,u,y,v,solid=false)=>addBox(mat,w,h,d,x+u,y,z+v,0,solid,cell);
+      const tubeAt=(geo,mat,u,y,v)=>bucket(mat).push({geo,matrix:S.boxAt(x+u,y,z+v)});
+      const end=index===1||index===length;
+      const low=['minimal','low'].includes(S.fx.quality);
+      for(const sign of [-1,1]){
+        bay(zm.wall,8,H,.28,0,2,sign*2.04,true);
+        bay(mats.trim,8,.21,.08,0,.105,sign*1.86);
+        bay(stripe,8,office?.48:.115,0.04,0,office?.45:1.13,sign*1.87);
+        bay(mats.metal,8,.075,.075,0,.81,sign*1.84);
+        bay(mats.dark,8,.19,.42,0,3.43,sign*1.49);
+        tubeAt(pipe,heavy?mats.metal:mats.trim,0,3.18,sign*1.55);
+        if(!low)tubeAt(returnPipe,mats.copper,0,3.1,sign*1.37);
+        for(const u of [-2,2]){
+          const v=sign*1.84;
+          bay(mats.trim,.23,3.16,.12,u,1.58,v);
+          bay(mats.metal,.12,3.07,.13,u,1.54,v);
+          bay(mats.dark,.21,.19,1.12,u,3.23,sign*.99);
+          const matrix=new THREE.Matrix4().makeRotationX(-sign*Math.PI/4);
+          matrix.setPosition(x+u,2.97,z+sign*1.42);
+          bucket(mats.metal).push({geo:template(.23,.14,1.22),matrix});
+          if(!low)tubeAt(collar,stripe,u,3.18,sign*1.55);
+          bay(stripe,.17,.014,.32,u,.01,sign*.93);
+        }
+        bay(heavy?mats.trim:stripe,8,.009,heavy?.25:.045,0,.006,sign*1.1);
+        if(office){
+          bay(mats.navy,3.5,1.62,.065,0,1.86,sign*1.85);
+          for(const u of [-1.13,0,1.13])bay(mats.server,1.07,1.4,.064,u,1.86,sign*1.78);
+          for(let j=0;j<7;j++)bay(mats.metal,3.4,.045,.105,0,2.52-j*.108,sign*1.72);
+          bay(mats.wood,3.6,.084,.16,0,1.07,sign*1.78);
+        }else if(heavy){
+          for(const h of [1.46,1.84,2.22])tubeAt(pipe,mats.metal,0,h,sign*1.77);
+          for(const u of [-3,0,3])bay(mats.trim,.13,1.04,.28,u,1.86,sign*1.76);
+        }else{
+          bay(mats.dark,2.84,.57,.05,0,2.49,sign*1.86);
+          for(let i=0;i<6;i++)bay(mats.metal,2.72,.035,.067,0,2.29+i*.08,sign*1.81);
+          if(sign===1) addSign(S.makeSignTex('轻收容区','LCZ  /  '+String(cell.r+1).padStart(2,'0'),{border:'#db7132'}),x,1.67,z+1.8,Math.PI,1.39,.49);
+        }
+      }
+      for(const u of [-2,2])bay(mats.dark,.23,.14,1.55,u,3.25,0);
+      // Lit sections alternate with red inspection bays. Keep the far
+      // doorway legible without another dynamic light per fixture.
+      const lamp=end?mats.lightPanel:galleryRed;
+      bay(mats.trim,2.53,.17,.66,0,3.47,0);
+      for(const s of [-1,1])tubeAt(tube,lamp,0,3.34,s*.17);
+      for(const u of [-1.02,1.02])bay(mats.metal,.11,.32,.64,u,3.39,0);
+      addLight(end?(heavy?0xb7cce9:office?0xffedce:0xdbf3ff):0xff633b,end?1.03:.68,7.8,x,3.18,z);
+    }
+    const galleryRed=new THREE.MeshBasicMaterial({color:0xff6949});
     function buildTransit(cell,zm,cx,cz,opens) {
       const heavy=cell.zone==='HCZ', admin=cell.zone==='EZ';
       const band=heavy?mats.hazard:admin?mats.navy:mats.orange;
@@ -414,6 +469,13 @@ window.SCP = window.SCP || {};
       const cx = S.worldX(cell.c), cz = S.worldZ(cell.r);
       if(!S.r6HallHasPit?.(cell))addBox(zm.floor, CELL + WT, 0.3, CELL + WT, cx, -0.15, cz, 0, false, cell);
       addBox(mats.ceil, CELL + WT, 0.3, CELL + WT, cx, H + 0.15, cz, 0, false, cell);
+      if(cell.span){
+        gallery(cell,zm,cx,cz);
+        buildWallSide(cell,'e',zm.wall);
+        buildWallSide(cell,'n',zm.wall);
+        if(!L.get(cell.c,cell.r-1))buildWallSide(cell,'s',zm.wall);
+        continue;
+      }
       const fixtures={LCZ:[0xddedff,.72],CPA:[0xf0ac74,.58],HCZ:[0x9dc8e7,.54],CPB:[0x90b3ed,.51],EZ:[0xdcf4cc,.83],GATE:[0xece8c9,.81]};
       const [cTint,cIntensity]=fixtures[cell.zone]||fixtures.LCZ;
       addLight(cTint,cIntensity,9.5,cx,H-.26,cz);
@@ -493,6 +555,7 @@ window.SCP = window.SCP || {};
         const px = d === 'e' ? cx + face : d === 'w' ? cx - face : cx;
         const pz = d === 'n' ? cz - face : d === 's' ? cz + face : cz;
         if (transit(cell) && !open) continue;
+        if(cell.span&&((d==='e'&&cell.span.index<cell.span.length)||(d==='w'&&cell.span.index>1)))continue;
         const spans = open
           ? [[-1, -gapHalf - segLen / 2, segLen], [1, gapHalf + segLen / 2, segLen]]
           : [[0, 0, CELL]];
@@ -659,24 +722,68 @@ window.SCP = window.SCP || {};
       return t;
     })();
 
-    // Use one sliding panel geometry and two finishes throughout the facility.
-    const panelGeo=new THREE.BoxGeometry(GAP/2,3,.18);
+    // Project a continuous steel skin across the pressed ribs and latch rail.
+    // The moving faces stay inside the split pocket of the 40 cm wall.
+    function pressLeaf(big){
+      const list=[];
+      function rib(w,h,d,x,y,z){
+        list.push({geo:new THREE.BoxGeometry(w,h,d),matrix:S.boxAt(x,y,z)});
+      }
+      rib(GAP/2,3,.18,0,0,0);
+      for(const face of [-1,1]){
+        for(const end of [-1,1]){
+          rib(.067,2.95,.045,end*.591,0,face*.11);
+          rib(1.12,.055,.038,0,end*1.39,face*.109);
+          const y=end*.87;
+          // Stiffeners and narrow inspection louvers above and below the band.
+          for(const sign of [-1,1])
+            rib(1,.044,.056,0,y+sign*.36,face*.11);
+          if(big){
+            for(const sign of [-1,1])rib(.06,.65,.062,sign*.31,y,face*.118);
+          }else {
+            for(let i=-1;i<=1;i++)rib(.58,.048,.035,0,y+i*.091,face*.105);
+          }
+        }
+        rib(1.19,.5,.042,0,.093,face*.104);
+        for(const y of [-.185,.371])rib(1.18,.03,.046,0,y,face*.119);
+      }
+      const geo=S.mergeGeos(list);
+      const {position,uv,normal}=geo.attributes;
+      for(let i=0;i<position.count;i++){
+        if(Math.abs(normal.getZ(i))>.8)uv.setXY(i,position.getX(i)/(GAP/2)+.5,position.getY(i)/3+.5);
+        else uv.setXY(i,.005,.005);
+      }
+      return geo;
+    }
+    const leaves=[pressLeaf(false),pressLeaf(true)];
     const finishes=[T.door,T.doorBig].map(map=>std(map,{roughness:.55,metalness:.55,normalStrength:1.2}));
-    const bandGeo=new THREE.PlaneGeometry(GAP,.5);
-    const bandMat=new THREE.MeshBasicMaterial({map:hazardTex,transparent:true});
-    const ledGeo=new THREE.BoxGeometry(.14,.045,.015);
-    const pairedLights=S.mergeGeos([-1,1].map(side=>({
-      geo:ledGeo,matrix:S.boxAt(0,0,side*.416,1,1,1,0)
-    })));
+    const bandGeo=new THREE.PlaneGeometry(GAP,.28);
+    const bandMat=new THREE.MeshBasicMaterial({map:hazardTex});
+    const ledGeo=new THREE.BoxGeometry(.17,.062,.018);
+    const pairedLights=S.mergeGeos([-1,1].flatMap(side=>[
+      {geo:ledGeo,matrix:S.boxAt(0,0,side*.461)},
+      {geo:new THREE.BoxGeometry(.042,.53,.012),matrix:S.boxAt(-.188,-.1,side*.323)}
+    ]));
+    const accessLabels=new Map();
+    function accessPlate(level){
+      if(!accessLabels.has(level)){
+        const map=S.makeSignTex(level?'L'+level+'  /  CARD':'OPEN','',{border:'#91b2b8'});
+        accessLabels.set(level,new THREE.MeshBasicMaterial({map}));
+      }
+      return accessLabels.get(level);
+    }
+    const plateGeo=new THREE.PlaneGeometry(.354,.122);
     for (const door of L.doors) {
       const cell = L.get(door.c, door.r);
       const cx = S.worldX(door.c), cz = S.worldZ(door.r);
       const horiz = (door.side === 'n' || door.side === 's');
       const x = horiz ? cx : (door.side === 'e' ? cx + CELL / 2 : cx - CELL / 2);
       const z = horiz ? (door.side === 'n' ? cz - CELL / 2 : cz + CELL / 2) : cz;
-      const texMat=finishes[door.big?1:0];
+      const texMat=finishes[door.big?1:0],panelGeo=leaves[door.big?1:0];
       const p1=new THREE.Mesh(panelGeo,texMat);
       const p2=new THREE.Mesh(panelGeo,texMat);
+      p1.castShadow=p2.castShadow=['high','ultra'].includes(S.fx.quality);
+      p1.receiveShadow=p2.receiveShadow=p1.castShadow;
       const grp = new THREE.Group();
       grp.add(p1); grp.add(p2);
       grp.position.set(x, 1.5, z);
@@ -691,9 +798,23 @@ window.SCP = window.SCP || {};
         hardware(mats.dark,side*jamb,H/2,0,.5,H,.6);
         hardware(mats.metal,side*jamb,.18,0,.54,.36,.64);
         hardware(mats.metal,side*jamb,2.91,0,.54,.16,.65);
-        hardware(mats.metal,jamb,1.32,side*.35,.235,.4,.115);
-        hardware(mats.trim,jamb,1.315,side*.408,.195,.32,.012);
-        hardware(mats.metal,jamb,1.24,side*.42,.16,.025,.014);
+        hardware(mats.metal,jamb,1.32,side*.35,.34,.54,.105);
+        hardware(mats.trim,jamb,1.32,side*.418,.27,.46,.055);
+        hardware(mats.dark,jamb,1.22,side*.454,.222,.12,.025);
+        if(door.level){
+          hardware(mats.metal,jamb,1.226,side*.471,.212,.024,.025);
+        }else{
+          hardware(mats.hazard,jamb,1.216,side*.48,.138,.097,.043);
+        }
+        hardware(mats.dark,jamb,1.71,side*.34,.398,.17,.062);
+        const facing=(horiz?0:Math.PI/2)+(side<0?Math.PI:0);
+        bucket(accessPlate(door.level)).push({
+          geo:plateGeo,matrix:S.boxAt(x+(horiz?jamb:side*.379),1.71,z+(horiz?side*.379:jamb),1,1,1,facing)
+        });
+        hardware(mats.trim,-jamb,1.55,side*.322,.21,2.26,.05);
+        for(const y of [.64,1.58,2.32])
+          hardware(door.big?mats.orange:mats.metal,-jamb,y,side*.357,.258,.154,.066);
+        hardware(mats.trim,0,.009,side*.171,GAP,.016,.078);
       }
       hardware(mats.metal,0,3.08,0,GAP+.9,.16,.34);
       const ledMat=new THREE.MeshBasicMaterial({color:0x4dff88});
@@ -703,12 +824,13 @@ window.SCP = window.SCP || {};
       scene.add(led);
       door.ledMat = ledMat;
       if (door.level > 0) {
-        const band = new THREE.Mesh(bandGeo,bandMat);
-        band.rotation.x = -Math.PI / 2;
-        band.rotation.z = horiz ? 0 : Math.PI / 2;
-        band.position.set(x + (horiz ? 0 : 1.1), 0.025, z + (horiz ? 1.1 : 0));
-        scene.add(band);
+        for(const side of [-1,1]) {
+          const matrix=S.boxAt(x+(horiz?0:side*.54),.026,z+(horiz?side*.54:0),1,1,1,horiz?0:Math.PI/2);
+          matrix.multiply(new THREE.Matrix4().makeRotationX(-Math.PI/2));
+          bucket(bandMat).push({geo:bandGeo,matrix});
+        }
       }
+      door.readerMesh=led;
       door.grp = grp; door.p1 = p1; door.p2 = p2; door.horiz = horiz;
       door.x = x; door.z = z;
       door.aabb = horiz ? S.aabb(x, z, GAP / 2 + 0.2, 0.3, 0, 3) : S.aabb(x, z, 0.3, GAP / 2 + 0.2, 0, 3);
@@ -734,7 +856,7 @@ window.SCP = window.SCP || {};
       door.p2.position.x = GAP / 4 + slide * 0.98 - 0.045;
       if (door.ledMat) {
         const unlocked = !door.locked && !door.broken;
-        door.ledMat.color.setHex(door.broken ? 0x552211 : unlocked ? (door.open ? 0x4dff88 : 0x3fa060) : 0xff3b28);
+        door.ledMat.color.setHex(door.broken ? 0x552211 : unlocked ? (door.open ? 0x4dff88 : door.level ? 0xffad32 : 0x67dbed) : 0xff3b28);
       }
     };
     for (const d of L.doors) W.updateDoor(d);
@@ -766,6 +888,24 @@ window.SCP = window.SCP || {};
       W.spawn.chamber = { x: cx, z: cz + 2.6 };
     };
     SB.checkpoint = function (cell, cx, cz) {
+      if(L.revision>=10){
+        const box=(mat,x,y,z,w,h,d,solid=false)=>addBox(mat,w,h,d,cx+x,y,cz+z,0,solid,cell);
+        for(const side of [-1,1]){
+          // Armoured guard booths with narrow illuminated sight lines.
+          box(mats.navy,3.1*side,1.88,0,1.32,3.76,4.7,true);
+          box(mats.trim,2.40*side,1.7,0,.11,1.12,4.28);
+          box(mats.server,2.33*side,1.74,0,.05,.87,4.10);
+          for(const j of [-1.9,-.66,.66,1.9])box(mats.metal,2.28*side,1.7,j,.10,1.15,.07);
+          box(mats.hazard,2.40*side,1.03,0,.13,.095,4.6);
+          for(const v of [-2.6,2.6]){
+            box(mats.dark,1.9*side,2.57,v,.96,.31,.94);
+            box(mats.screen,1.9*side,2.62,v,.99,.072,.97);
+            box(mats.trim,1.9*side,.21,v,.99,.42,.97);
+          }
+          box(mats.hazard,.95*side,.008,0,.065,.014,5.6);
+        }
+        for(let i=-5;i<=5;i++)box(mats.metal,i*.16,.012,0,.104,.021,1.22);
+      }
       addBox(mats.metal, 0.8, H, 0.8, cx - 1.9, H / 2, cz - 2.6, 0, true, cell);
       addBox(mats.metal, 0.8, H, 0.8, cx + 1.9, H / 2, cz - 2.6, 0, true, cell);
       addBox(mats.metal, 0.8, H, 0.8, cx - 1.9, H / 2, cz + 2.6, 0, true, cell);
@@ -797,8 +937,28 @@ window.SCP = window.SCP || {};
     };
     SB.storage = function (cell, cx, cz) {
       for (const sx of [-2.2, 2.2]) {
+        if(L.revision>=10){
+          for(const side of [-1,1]){
+            const x=cx+sx,z=cz+side*2.6;
+            colList(cell.c,cell.r).push(S.aabb(x,z,1.3,.35,0,2));
+            for(const dx of [-1.24,1.24])for(const dz of [-.31,.31])
+              addBox(mats.metal,.092,2,.084,x+dx,1,z+dz);
+            for(const y of [.15,.76,1.37,1.96]){
+              addBox(mats.dark,2.6,.075,.7,x,y,z);
+              addBox(mats.orange,2.6,.05,.026,x,y,z-.36*side);
+            }
+            for(let j=0;j<3;j++)for(let k=-1;k<=1;k++){
+              if(j===1&&k===-side)continue;
+              const px=x+k*.76,py=.416+j*.61;
+              addBox(j===0?mats.wood:mats.navy,.7,.45,.54,px,py,z);
+              addBox(mats.white,.245,.117,.013,px,py+.07,z-.274*side);
+              addBox(mats.trim,.71,.045,.56,px,py+.174,z);
+            }
+          }
+        }else{
         addBox(mats.metal, 2.6, 2.0, 0.7, cx + sx, 1.0, cz - 2.6, 0, true, cell);
         addBox(mats.metal, 2.6, 2.0, 0.7, cx + sx, 1.0, cz + 2.6, 0, true, cell);
+        }
       }
       addBox(mats.dark, 1.4, 1.1, 0.9, cx, 0.55, cz, 0.4, true, cell);
       addPickup('keycard1', cx - 2.2, 2.25, cz - 2.6);
@@ -819,19 +979,140 @@ window.SCP = window.SCP || {};
         addBox(mats.copper, 1.6, 0.2, 1.2, cx + bx, 2.5, cz - 2.5, 0, false, cell);
       }
       addBox(mats.dark, 1.2, 1.0, 0.7, cx, 0.5, cz - 1.4, 0, true, cell);
-      addSign(S.makeSignTex('SCP-914', '发条装置 · SAFE', { border: '#7fbf6a' }), cx, 3.2, cz - CELL / 2 + 0.28, 0, 2.2, 0.55);
+      addSign(S.makeSignTex('SCP-914', '发条装置 · SAFE', { border: '#dba75e' }), cx, 2.465, cz - 1.625, 0, 1.68, .39);
       addLight(0xffe8c8, 0.8, 10, cx, H - 0.8, cz);
-      addSign(S.makeSignTex('输入','INPUT'),cx-2.6,2.46,cz-1.88,0,1.5,.34);
-      addSign(S.makeSignTex('输出','OUTPUT'),cx+2.6,2.46,cz-1.88,0,1.5,.34);
-      addSign(S.makeSignTex('加工档位','R    C    1:1    F    VF'),cx-.42,1.87,cz-1.65,0,.98,.35);
+      addSign(S.makeSignTex('输入','INPUT'),cx-2.6,2.46,cz-1.805,0,1.5,.34);
+      addSign(S.makeSignTex('输出','OUTPUT'),cx+2.6,2.46,cz-1.805,0,1.5,.34);
+      // Both bays have a raised transfer bed, a sliding steel shutter and
+      // a matching frame. The shutters stay inside the bed's fixed footprint.
+      const machine=new THREE.Group();
+      machine.position.set(cx,0,cz);scene.add(machine);
+      const put=(parent,geo,mat,x,y,z)=>{
+        const part=new THREE.Mesh(geo,mat);
+        part.position.set(x,y,z);parent.add(part);return part;
+      };
+      const slab=(parent,mat,x,y,z,w,h,d)=>put(parent,new THREE.BoxGeometry(w,h,d),mat,x,y,z);
+      const axle=(parent,mat,x,y,z,r,h)=>{
+        const tube=new THREE.CylinderGeometry(r,r,h,36).rotateX(Math.PI/2);
+        return put(parent,tube,mat,x,y,z);
+      };
+      const fixed=(mat,x,y,z,w,h,d,solid=false)=>addBox(mat,w,h,d,cx+x,y,cz+z,0,solid,cell);
+      // Riveted pressure casing and air slots beside the control console.
+      fixed(mats.trim,0,2.47,-1.68,1.79,.45,.082);
+      fixed(mats.dark,0,2.765,-1.68,3.62,.066,.09);
+      fixed(mats.trim,-1.38,1.51,-1.674,.562,1.32,.07);
+      for(let i=0;i<10;i++)fixed(mats.copper,-1.38,.978+i*.118,-1.61,.506,.059,.087);
+      for(const s of [-1,1]){
+        fixed(mats.trim,s*1.17,.18,-1.66,1.2,.30,.13);
+        fixed(mats.dark,s*1.17,.56,-1.67,1.2,.052,.07);
+        for(let j=0;j<4;j++)fixed(mats.trim,s*(1.012+j*.191),2.51,-1.66,.056,.056,.068);
+      }
+      for(let j=0;j<4;j++)fixed(mats.trim,0,.205+.15*j,-1.044,.92,.071,.026);
+      const shutters=[];
+      const gate=S.mergeGeos(Array.from({length:10},(_,i)=>({
+        geo:new THREE.BoxGeometry(1.36,.128,.064),matrix:S.boxAt(0,-.61+i*.135,0)
+      })));
+      for(const side of [-1,1]){
+        const bx=side*2.6;
+        fixed(mats.trim,bx,.442,-2.46,1.42,.884,1.10,true);
+        fixed(mats.metal,bx,.896,-2.46,1.45,.05,1.11);
+        fixed(mats.trim,bx,1.65,-2.96,1.37,1.45,.04);
+        fixed(mats.lightPanel,bx,2.31,-2.51,.89,.047,.25);
+        for(const edge of [-1,1]){
+          fixed(mats.dark,bx+edge*.741,1.25,-1.9,.118,2.5,.14);
+          fixed(mats.hazard,bx+edge*.741,1.57,-1.819,.052,1.26,.026);
+        }
+        fixed(mats.metal,bx,2.55,-2.11,1.52,.55,.47);
+        shutters.push(put(machine,gate,mats.metal,bx,2.97,-1.966));
+        for(const h of [2.87,3.61])fixed(mats.dark,1.2*side,h,-2.6,.62,.12,.62);
+      }
+      // The scale is drawn in the same angular coordinate system as the
+      // index. Its label baselines stay horizontal even on the outer stops.
+      const plate=S.fx.cv(768,768),pen=plate.getContext('2d');
+      pen.translate(384,384);pen.fillStyle='#181817';pen.fillRect(-384,-384,768,768);
+      pen.lineWidth=5;pen.strokeStyle='#b49a68';
+      pen.beginPath();pen.arc(0,0,371,0,Math.PI*2);pen.stroke();
+      pen.beginPath();pen.arc(0,0,234,-Math.PI*.91,-Math.PI*.09);pen.stroke();
+      pen.textBaseline='middle';pen.textAlign='center';
+      const step=Math.PI/5;
+      for(let i=0;i<21;i++){
+        const a=(i/5-2)*step,mark=i%5===0;
+        pen.save();pen.rotate(a);
+        pen.fillStyle=mark?'#ffe8b4':'#947d54';
+        pen.fillRect(mark?-5:-2,-235,mark?10:4,mark?39:18);
+        pen.restore();
+        if(!mark)continue;
+        const x=304*Math.sin(a),y=-304*Math.cos(a);
+        if(i===10){
+          pen.font='bold 46px monospace';
+          pen.fillStyle='#ffe8b4';pen.fillText('1:1',x,y,124);
+          continue;
+        }
+        pen.font='bold 38px sans-serif';
+        pen.fillStyle='#f8dfaa';
+        pen.fillText(['粗制','糙制','1:1','精制','极精制'][i/5],x,y-14,104);
+        pen.font='bold 25px monospace';
+        pen.fillText(['ROUGH','COARSE','1:1','FINE','VERY FINE'][i/5],x,y+20,110);
+      }
+      pen.fillStyle='#d9bc82';pen.font='bold 39px monospace';pen.fillText('S C P   9 1 4',0,192);
+      pen.font='bold 25px monospace';pen.fillText('REFINEMENT',0,292);
+      const dialMap=new THREE.CanvasTexture(plate);
+      if(THREE.sRGBEncoding)dialMap.encoding=THREE.sRGBEncoding;
+      fixed(mats.trim,-.40,1.53,-1.66,1.22,1.23,.09);
+      axle(machine,mats.hazard,-.40,1.53,-1.593,.595,.057);
+      axle(machine,mats.trim,-.40,1.53,-1.558,.576,.03);
+      put(machine,new THREE.CircleGeometry(.555,64),new THREE.MeshBasicMaterial({map:dialMap}),-.40,1.53,-1.53);
       const dial=new THREE.Group();
-      dial.position.set(cx-.40,1.32,cz-1.58);scene.add(dial);
-      const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.238,.238,.16,20),mats.trim);
-      wheel.rotation.x=Math.PI/2;dial.add(wheel);
-      const pointer=new THREE.Mesh(new THREE.BoxGeometry(.039,.21,.028),offLamp);
-      pointer.position.set(0,.105,.092);dial.add(pointer);
+      machine.add(dial);dial.position.set(-.40,1.53,-1.524);
+      axle(dial,mats.copper,0,0,.05,.173,.09);
+      const grip=[];
+      for(let i=0;i<22;i++){
+        const a=i*Math.PI/11;
+        grip.push({geo:new THREE.BoxGeometry(.021,.026,.131),matrix:new THREE.Matrix4().makeRotationZ(a).setPosition(-.151*Math.sin(a),.151*Math.cos(a),.098)});
+      }
+      put(dial,S.mergeGeos(grip),mats.metal,0,0,0);
+      axle(dial,mats.trim,0,0,.129,.144,.104);
+      slab(dial,mats.hazard,0,.057,.194,.081,.344,.064);
+      slab(dial,offLamp,0,.216,.201,.036,.143,.038);
+      axle(dial,mats.copper,0,0,.236,.037,.036);
+      // Hinged run handle, power lock and meshed counter-rotating drives.
+      fixed(mats.dark,.52,1.48,-1.63,.56,.90,.14);
+      fixed(mats.trim,.52,1.37,-1.535,.148,.52,.05);
+      addSign(S.makeSignTex('启动','RUN'),cx+.52,1.812,cz-1.54,0,.454,.166);
+      const lever=new THREE.Group();machine.add(lever);
+      lever.position.set(.52,1.37,-1.46);
+      slab(lever,mats.metal,0,0,.164,.046,.046,.33);
+      slab(lever,mats.orange,0,0,.323,.294,.091,.112);
+      const lamp=slab(machine,offLamp,.52,1.065,-1.55,.283,.06,.061);
+      const gears=[];
+      const teeth=Array.from({length:16},(_,i)=>{
+        const a=i*Math.PI/8;
+        return {geo:new THREE.BoxGeometry(.056,.06,.076),matrix:new THREE.Matrix4().makeRotationZ(a).setPosition(-.29*Math.sin(a),.29*Math.cos(a),0)};
+      });
+      for(let i=0;i<3;i++)teeth.push({geo:new THREE.BoxGeometry(.053,.51,.061),matrix:new THREE.Matrix4().makeRotationZ(i*Math.PI/3)});
+      const gear=S.mergeGeos([...teeth,{geo:new THREE.TorusGeometry(.255,.033,6,40)}]);
+      fixed(mats.trim,1.293,1.52,-1.68,.753,1.395,.055);
+      for(const y of [1.22,1.821]){
+        gears.push(put(machine,gear,mats.hazard,1.293,y,-1.575));
+        axle(machine,mats.metal,1.293,y,-1.531,.087,.093);
+      }
       W.dial914=dial;
-      control(cx+.4,1.33,cz-1.68,0,'RUN',()=>game.s914.busy>0);
+      W.update914=(dt,s)=>{
+        const target=(2-s.setting)*step;
+        dial.rotation.z+=Math.sign(target-dial.rotation.z)*Math.min(Math.abs(target-dial.rotation.z),dt*6.4);
+        const stroke=Math.max(0,Math.min(1,s.busy/.38,(3.5-s.busy)/.38));
+        lever.rotation.x=1.54*stroke-.77;
+        lamp.material=s.busy>0?offLamp:s.item?onLamp:mats.trim;
+        for(const part of shutters){
+          // The slatted sheet winds into its lintel as the drive releases.
+          part.visible=stroke>0;
+          part.scale.y=stroke;
+          part.position.y=2.267-stroke*.677;
+        }
+        gears[0].rotation.z=-s.busy*Math.PI*2;
+        gears[1].rotation.z=-gears[0].rotation.z+Math.PI/16;
+      };
+      W.update914(1,game.s914||{setting:2,busy:0});
       W.spawn.m914 = {
         intake: { x: cx - 2.6, z: cz - 2.3 },
         output: { x: cx + 2.6, z: cz - 2.3 },
@@ -844,12 +1125,12 @@ window.SCP = window.SCP || {};
         action: () => game.use914('intake')
       });
       W.interact.push({
-        x: cx - 0.4, z: cz - 1.4, y: 1.1, r: 1.4,
+        x: cx - 0.4, z: cz - 1.4, y: 1.53, r: 1.4,
         hint: () => game.s914.busy ? 'SCP-914 运转中……' : '[E] 旋钮：< ' + S.SETTING_NAMES[game.s914.setting] + ' >',
         action: () => game.use914('knob')
       });
       W.interact.push({
-        x: cx + 0.4, z: cz - 1.4, y: 1.1, r: 1.4,
+        x: cx + 0.4, z: cz - 1.4, y: 1.37, r: 1.4,
         hint: () => game.s914.busy ? 'SCP-914 运转中……' : '[E] 拉动拉杆',
         action: () => game.use914('lever')
       });
@@ -867,6 +1148,30 @@ window.SCP = window.SCP || {};
       addSign(S.makeSignTex('区域办公室', 'ZONE OFFICE'), cx, 3.2, cz - CELL / 2 + 0.28, 0, 2, 0.5);
     };
     SB.medbay = function (cell, cx, cz, tag) {
+      if(L.revision>=10){
+        const box=(mat,x,y,z,w,h,d,solid=false)=>addBox(mat,w,h,d,cx+x,y,cz+z,0,solid,cell);
+        for(const side of [-1,1]){
+          const x=side*1.8;
+          box(mats.metal,x,.23,-2.2,2.28,.13,1.21);
+          box(mats.navy,x,.79,-2.2,1.26,.064,1.075);
+          box(mats.white,x+side*.79,.85,-2.2,.51,.14,.89);
+          for(const v of [-2.68,-1.72])for(const u of [-.94,.94]){
+            box(mats.metal,x+u,.19,v,.08,.32,.08);
+            box(mats.trim,x+u,.076,v,.14,.152,.13);
+            box(mats.metal,x+u,.8,v,.055,.46,.055);
+          }
+          for(const v of [-2.68,-1.72])box(mats.metal,x,1.02,v,1.93,.047,.047);
+          box(mats.dark,x,1.84,-3.64,1.02,.79,.21);
+          box(mats.screen,x,1.84,-3.527,.92,.66,.022);
+          for(let j=-6;j<=6;j++)box(mats.navy,x+j*.065,1.84,-3.505,.044,j===0?.43:j===1?.22:.045,.023);
+          box(mats.trim,side*.11,3.22,-1.41,.052,.061,4.5);
+        }
+        for(let i=0;i<15;i++)box(i%2?mats.navy:mats.metal,0,2.31,-3.52+i*.092,.07+i%2*.07,1.8,.091);
+        box(mats.trim,2.6,1.12,2.27,1.3,1.36,.065);
+        for(const u of [2.29,2.91])box(mats.white,u,1.12,2.22,.58,1.29,.064);
+        box(mats.redDark,2.6,1.2,2.17,.35,.11,.044);
+        box(mats.redDark,2.6,1.2,2.17,.11,.35,.045);
+      }
       addBox(mats.white, 2.2, 0.55, 1.1, cx - 1.8, 0.5, cz - 2.2, 0, true, cell);
       addBox(mats.white, 2.2, 0.55, 1.1, cx + 1.8, 0.5, cz - 2.2, 0, true, cell);
       addBox(mats.white, 1.4, 1.9, 0.6, cx + 2.6, 0.95, cz + 2.6, 0, true, cell);
@@ -896,6 +1201,26 @@ window.SCP = window.SCP || {};
       addSign(S.makeSignTex('⚠ 管道泄漏', 'TOXIC — 需要防毒面具', { border: '#c9a13b', fg2: '#c9a13b' }), vert ? cx - INSET + 0.25 : cx, 2.4, vert ? cz : cz - INSET + 0.25, vert ? Math.PI / 2 : 0, 2.4, 0.6);
     };
     SB.server = function (cell, cx, cz) {
+      if(L.revision>=10){
+        const box=(mat,x,y,z,w,h,d,solid=false)=>addBox(mat,w,h,d,cx+x,y,cz+z,0,solid,cell);
+        for(const x of [-2.6,-.9,.9,2.6]){
+          for(const z of Math.abs(x)>2?[-2.8,2.8]:[-2.8]){
+            const v=z-Math.sign(z)*.43;
+            for(const side of [-1,1])box(mats.trim,x+.59*side,1.31,v,.09,2.62,.10);
+            for(let j=0;j<9;j++){
+              box(mats.metal,x,.15+j*.271,v,1.15,.029,.067);
+              box((j+Math.floor(x))%3?mats.screen:mats.hazard,x-.42,.24+j*.271,v,.13,.039,.081);
+            }
+            box(mats.dark,x,2.66,z,1.41,.14,.93);
+            for(let i=0;i<3;i++)box(i===1?mats.copper:mats.dark,x-.19+i*.19,2.94,z,.067,.58,.085);
+          }
+        }
+        for(const u of [-2.6,2.6]){
+          box(mats.trim,u,3.27,0,.82,.12,6.14);
+          for(let i=-7;i<=7;i++)box(mats.metal,u,3.35,i*.4,.93,.083,.06);
+        }
+        for(const v of [-2.8,2.8])box(mats.metal,0,3.3,v,5.21,.14,.63);
+      }
       for (const sx of [-2.6, -0.9, 0.9, 2.6]) {
         addBox(mats.server, 1.3, 2.6, 0.8, cx + sx, 1.3, cz - 2.8, 0, true, cell);
         if (Math.abs(sx) > 2) addBox(mats.server, 1.3, 2.6, 0.8, cx + sx, 1.3, cz + 2.8, 0, true, cell);
@@ -908,6 +1233,24 @@ window.SCP = window.SCP || {};
       addSign(S.makeSignTex('服务器机房', 'SERVER ROOM'), cx, 3.2, cz - CELL / 2 + 0.28, 0, 2, 0.5);
     };
     SB.chamber106 = function (cell, cx, cz) {
+      if(L.revision>=10){
+        const box=(mat,x,y,z,w,h,d,solid=false)=>addBox(mat,w,h,d,cx+x,y,cz+z,0,solid,cell);
+        const insulator=new THREE.CylinderGeometry(.165,.165,.063,16);
+        for(const sx of [-1,1])for(const sz of [-1,1]){
+          const x=sx*1.1,z=-1.6+sz*1.03;
+          box(mats.metal,x,3.34,z,.15,1.16,.15);
+          for(let i=0;i<7;i++)bucket(i===6?mats.hazard:mats.white).push({
+            geo:insulator,matrix:S.boxAt(cx+x,2.89+i*.102,cz+z)});
+          box(mats.trim,x,3.68,z,.49,.16,.49);
+        }
+        for(const side of [-1,1]){
+          box(mats.dark,1.1*side,3.81,-1.6,.45,.25,3.8);
+          box(mats.hazard,1.41*side,.011,-1.6,.075,.018,2.83);
+          box(mats.metal,1.78+.47*side,1.18,1.31,.07,.61,.081);
+        }
+        box(mats.navy,1.78,1.34,1.28,1.43,.53,.13);
+        for(let j=0;j<5;j++)box(j===1?mats.hazard:mats.screen,1.4+j*.19,.935,1.41,.091,.063,.09);
+      }
       if(L.version===6){
         // Protected observation cage. Keep collider and visible glass at identical bounds.
         const glass=new THREE.MeshStandardMaterial({color:0x779fa3,transparent:true,opacity:.17,depthWrite:false,roughness:.18});
@@ -1205,6 +1548,46 @@ window.SCP = window.SCP || {};
       addSign(S.makeSignTex('GATE B — 顶层平台', '等待撤离 · LZ-B', { border: '#7fbf6a' }), O.ox, 4.2, O.oz + 12.4 - 2.01, Math.PI, 5, 1.25);
     }
 
+    // Bake soft floor contact under fixed furniture and along walls once.
+    // A single 512² alpha atlas is shared by all tiles, even on mobile.
+    function floorContact(){
+      const size=512, stride=32, pixels=new Uint8Array(size*size*4);
+      const texture=new THREE.DataTexture(pixels,size,size,THREE.RGBAFormat);
+      texture.magFilter=texture.minFilter=THREE.LinearFilter;
+      texture.needsUpdate=true;
+      const paint=new THREE.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false});
+      let tile=0;
+      for(const cell of L.cells.values()){
+        if(S.r6HallHasPit?.(cell))continue;
+        const x=S.worldX(cell.c),z=S.worldZ(cell.r);
+        const u=tile%16*stride,v=Math.floor(tile/16)*stride;
+        tile++;
+        // Wall boxes on the south and west boundaries belong to neighbours.
+        for(const owner of [cell,L.get(cell.c-1,cell.r),L.get(cell.c,cell.r-1)]){
+          if(!owner)continue;
+          for(const b of W.colliders.get(S.key(owner.c,owner.r))||[]){
+            if(b.y0>.32||b.y1<.12||b.door)continue;
+            const reach=b.y1>1.9?.88:.55;
+            const left=Math.max(0,Math.floor((b.x0-x+4-reach)*4));
+            const right=Math.min(31,Math.ceil((b.x1-x+4+reach)*4));
+            const top=Math.max(0,Math.floor((b.z0-z+4-reach)*4));
+            const bottom=Math.min(31,Math.ceil((b.z1-z+4+reach)*4));
+            for(let j=top;j<=bottom;j++)for(let i=left;i<=right;i++){
+              const px=x-4+(i+.5)*.25,pz=z-4+(j+.5)*.25;
+              const dx=Math.max(0,b.x0-px,px-b.x1),dz=Math.max(0,b.z0-pz,pz-b.z1);
+              const falloff=Math.max(0,1-Math.sqrt(dx*dx+dz*dz)/reach);
+              const k=((v+j)*size+u+i)*4+3;
+              pixels[k]=Math.max(pixels[k],142*falloff*falloff);
+            }
+          }
+        }
+        const geo=new THREE.PlaneGeometry(8,8).rotateX(-Math.PI/2),uv=geo.attributes.uv;
+        for(let i=0;i<4;i++)uv.setXY(i,(u+.5+31*uv.getX(i))/size,(v+.5+31*(1-uv.getY(i)))/size);
+        bucket(paint).push({geo,matrix:S.boxAt(x,.004,z)});
+      }
+    }
+    if(L.revision>=10)floorContact();
+
     // Keep batching, but give the renderer spatial bounds instead of one uncullable map-sized mesh.
     for(const [mat,list] of buckets){
       const groups=new Map();
@@ -1217,6 +1600,10 @@ window.SCP = window.SCP || {};
         const merged=S.mergeGeos(group); if(!merged)continue;
         merged.computeBoundingSphere();
         const mesh=new THREE.Mesh(merged,mat);
+        if(game.renderer?.shadowMap?.enabled&&!mat.transparent&&!mat.isMeshBasicMaterial){
+          mesh.receiveShadow=true;
+          mesh.castShadow=![mats.lczFloor,mats.hczFloor,mats.ezFloor,mats.ceil].includes(mat);
+        }
         mesh.matrixAutoUpdate=false;scene.add(mesh);
 
       }
@@ -1229,12 +1616,45 @@ window.SCP = window.SCP || {};
       if(!o.isMesh||o.matrixAutoUpdate!==false||!o.geometry?.boundingSphere)continue;
       const sphere=o.geometry.boundingSphere,k=Math.floor(sphere.center.x/24)+':'+Math.floor(sphere.center.z/24);
       let tile=tiles.get(k);if(!tile){tile={group:new THREE.Group(),bounds:new THREE.Box3()};tiles.set(k,tile);scene.add(tile.group);}
-      const v=sphere.center,rr=sphere.radius;tile.bounds.expandByPoint(new THREE.Vector3(v.x-rr,v.y-rr,v.z-rr));tile.bounds.expandByPoint(new THREE.Vector3(v.x+rr,v.y+rr,v.z+rr));tile.group.add(o);
+      o.geometry.computeBoundingBox();
+      tile.bounds.union(o.geometry.boundingBox);
+      tile.group.add(o);
     }
     const frustum=new THREE.Frustum(), projection=new THREE.Matrix4();
+    // Render only door pairs on the visible side of a closed seal.
+    // Crossing a half-open door still needs both rooms. Collision, sound
+    // and simulation keep the complete graph regardless of render state.
+    const portals=new Map(),seen=new Set();
+    for(const c of L.cells.values()){
+      const links=[];
+      for(const [side,{dc,dr}] of Object.entries(S.DIRS)){
+        if(c.open[side])links.push({other:L.get(c.c+dc,c.r+dr),door:c.doors[side]});
+      }
+      portals.set(c,links);
+    }
+    const pairs=L.doors.map(d=>{
+      const dir=S.DIRS[d.side];
+      return {d,a:L.get(d.c,d.r),b:L.get(d.c+dir.dc,d.r+dir.dr)};
+    });
     W.cullTiles=()=>{
       const camera=game.camera, far=game.scene.fog.far+3;
+      const clip=game.area==='facility'?far:300;
+      if(camera.far!==clip){camera.far=clip;camera.updateProjectionMatrix();}
       camera.updateMatrixWorld();
+      const {x,z}=camera.position;
+      const here=game.area==='facility'&&L.get(S.colOf(x),S.rowOf(z));
+      seen.clear();
+      if(here&&!game.noclip){
+        seen.add(here);
+        for(const c of seen)for(const {door,other} of portals.get(c)){
+          if(door&&!door.broken&&door.amount<=.001)continue;
+          if(!seen.has(other)&&Math.hypot(S.worldX(other.c)-x,S.worldZ(other.r)-z)<far+6)seen.add(other);
+        }
+      }
+      for(const {d,a,b} of pairs){
+        const show=(!seen.size||seen.has(a)||seen.has(b))&&Math.hypot(d.x-x,d.z-z)<far+3;
+        d.grp.visible=d.readerMesh.visible=show;
+      }
       projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
       frustum.setFromProjectionMatrix(projection);
       for(const t of tiles.values()){

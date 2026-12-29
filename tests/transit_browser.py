@@ -1,4 +1,4 @@
-"""Six camera fixtures for reviewing R9 signage and architecture, not a playthrough."""
+"""Six camera fixtures for reviewing R10 signage and architecture, not a playthrough."""
 import os
 from pathlib import Path
 import sys
@@ -23,7 +23,7 @@ with sync_playwright() as pw:
     p.locator('#menuBack').click()
     p.locator('#startBtn').click()
     p.wait_for_function("SCP.game.state==='play'", timeout=90000, polling=100)
-    assert p.evaluate("SCP.game.layout.revision") == 9
+    assert p.evaluate("SCP.game.layout.revision") == 10
     for zone, degree in [('LCZ', 3), ('LCZ', 4), ('HCZ', 2), ('HCZ', 4), ('EZ', 2), ('EZ', 4)]:
         result = p.evaluate("""([zone,num])=>{
           const S=SCP,g=S.game,L=g.layout,w=g.world;

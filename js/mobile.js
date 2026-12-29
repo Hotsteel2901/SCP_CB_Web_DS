@@ -55,6 +55,7 @@ window.SCP = window.SCP || {};
   // Numeric settings are bounded even when another tab or a previous release wrote them.
   const options = [
     ['left', '左手操作 · Left-handed', 0],
+    ['pushRun', '摇杆前推到底冲刺 · Push up to sprint', 0],
     ['vibrate', '触感反馈 · Vibration', 1],
     ['sense', '视角灵敏度 · Look', 100, 25, 250],
     ['size', '按钮大小 · Size', 100, 80, 140],
@@ -170,55 +171,70 @@ window.SCP = window.SCP || {};
         --hud-edge:calc(12px + env(safe-area-inset-left,0px));
         --hud-top:calc(10px + env(safe-area-inset-top,0px));
         --signal:#ffbf58;--paper:#f5f4ec;--plate:rgb(13 17 19 / .78);
-        --hud-width:clamp(150px,23vw,212px)
+        --hud-width:clamp(150px,23vw,212px);--nav-edge:calc(var(--hud-edge) + var(--hud-width) + 6px)
       }
       body.touch.touch-left{--hud-edge:calc(12px + env(safe-area-inset-right,0px))}
-      #touchUI{--edge:env(safe-area-inset-right,0px);--gap:clamp(6px,1vw,10px);
-        --action:clamp(44px,var(--size),min(16vw,19vh));--small:clamp(44px,var(--side),min(15vw,17vh))}
+      #touchUI{--edge:env(safe-area-inset-right,0px);
+        --action:clamp(44px,var(--size),min(16vw,18vh));--small:clamp(44px,var(--side),min(15vw,17vh))}
       #touchUI.left{--edge:env(safe-area-inset-left,0px)}
-      #touchBtns,#touchSide{opacity:var(--alpha);gap:var(--gap);right:calc(var(--edge) + var(--inset));pointer-events:none}
-      #touchUI.left :is(#touchBtns,#touchSide){left:calc(var(--edge) + var(--inset));right:auto;flex-direction:row-reverse}
-      #touchBtns{bottom:calc(env(safe-area-inset-bottom,0px) + max(8px,var(--lift)));display:grid;
-        grid-template-areas:"run sneak" "use blink";align-items:center;justify-items:center}
-      #touchUI.left #touchBtns{grid-template-areas:"sneak run" "blink use"}
-      #touchSide{top:var(--hud-top);flex-direction:row;gap:3px}
-      #tInteract{grid-area:use} #tBlink{grid-area:blink} #tSprint{grid-area:run} #tCrouch{grid-area:sneak}
-      #touchUI .tbtn{pointer-events:auto;position:relative;isolation:isolate;
-        width:var(--action);height:var(--action);color:var(--paper);border:1px solid #e8f2f370;
-        background:linear-gradient(150deg,#364147b8,#0c1114d4 70%);
-        box-shadow:0 2px 6px #0005,inset 0 0 0 3px #0a10133b;gap:2px}
-      #touchUI svg{width:43%;height:43%;pointer-events:none}
+      #touchBtns,#touchSide{opacity:var(--alpha);right:calc(var(--edge) + var(--inset));pointer-events:none}
+      #touchUI.left :is(#touchBtns,#touchSide){left:calc(var(--edge) + var(--inset));right:auto;direction:rtl}
+      /* Fan the three auxiliary controls around the outside of the use pad.
+         Mirror layout axes only. Text and symbols keep their reading direction. */
+      #touchBtns{display:block;width:calc(2.90 * var(--action));height:calc(2.72 * var(--action));
+        bottom:calc(env(safe-area-inset-bottom,0px) + max(8px,var(--lift)))}
+      #touchBtns::before{content:"";position:absolute;inset-inline-end:0;bottom:0;
+        width:calc(1.82 * var(--action));height:calc(1.82 * var(--action));border-radius:50%;
+        border:2px dashed #f4dfb950}
+      #touchSide{top:var(--hud-top);flex-direction:row;gap:2px;align-items:center}
+      #touchUI .tbtn{pointer-events:auto;position:relative;isolation:isolate;direction:ltr;
+        width:var(--action);height:var(--action);color:var(--paper);border:1px solid #f9f5ea9c;
+        background:linear-gradient(155deg,#354048c4,#101516d9 73%);
+        box-shadow:0 2px 5px #0006,inset 0 0 0 3px #09131573;gap:3px}
+      #touchUI #touchBtns .tbtn{position:absolute;direction:inherit}
+      #tInteract{inset-inline-end:calc(.18 * var(--action));bottom:calc(.17 * var(--action))}
+      #tBlink{inset-inline-end:calc(1.90 * var(--action));bottom:calc(.05 * var(--action))}
+      #tSprint{inset-inline-end:calc(1.78 * var(--action));bottom:calc(1.22 * var(--action))}
+      #tCrouch{inset-inline-end:calc(.50 * var(--action));bottom:calc(1.72 * var(--action))}
+      #touchUI svg{width:46%;height:46%;pointer-events:none}
       #touchUI .tb-sub{font:600 clamp(10px,1.35vw,12px)/1 system-ui,sans-serif;
-        color:inherit;letter-spacing:0;margin:0;pointer-events:none}
-      #touchUI .side{width:var(--small);height:var(--small);border:0;border-top:2px solid #d9dcdb78;
-        border-radius:2px;background:var(--plate);box-shadow:0 2px 4px #0003}
-      #touchUI #tPause{margin-inline-start:5px;border-top-color:var(--signal)}
-      #touchUI .primary{width:calc(var(--action) * 1.22);height:calc(var(--action) * 1.22);
-        border:2px solid var(--signal);color:#ffd68e;background:radial-gradient(#412d11b0,#15140fdd);
-        box-shadow:0 0 0 2px #0e100f8c,inset 0 0 0 3px #0e100f8c,inset 0 0 0 4px #ffc77766}
+        color:inherit;letter-spacing:0;margin:0;pointer-events:none;direction:ltr}
+      #touchUI .side{width:var(--small);height:var(--small);border:0;
+        border-bottom:2px solid #cedbe44a;border-radius:2px;background:#0d161bd9;box-shadow:none}
+      #touchUI #tInv{border-left:3px solid var(--signal);color:#ffe2ad}
+      #touchUI #tPause{margin-inline:4px 0;border-radius:50%;border:1px solid #faf9ea78}
+      #touchUI #tPause span{display:none}
+      #touchUI .primary{width:calc(var(--action) * 1.46);height:calc(var(--action) * 1.46);
+        border:2px solid var(--signal);color:#fff1cc;background:radial-gradient(#57381abb,#1c1914e0);
+        box-shadow:0 1px 4px #0008,inset 0 0 0 4px #15130f9c,inset 0 0 0 5px #ffc77780}
+      #touchUI .primary .tb-sub{font-size:clamp(11px,1.5vw,14px)}
+      #touchUI .primary svg{width:49%;height:49%}
       #touchUI .tbtn.on,#touchUI .tbtn.down,body:has(#hint:not(.hidden)) #touchUI .primary{
         background:var(--signal);color:#15171a;border-color:#ffe0a6;box-shadow:0 0 0 2px #151516ab}
       #touchUI .tbtn.on::after{content:"";position:absolute;right:6%;top:5%;width:7px;height:7px;
         border-radius:100%;background:#121619;box-shadow:0 0 0 2px var(--signal)}
       #touchUI .tbtn:focus-visible{outline:3px solid white;outline-offset:2px}
       #touchUI #stickBase{
-        width:clamp(100px,30vmin,136px);height:clamp(100px,30vmin,136px);
-        margin:0;transform:translate(-50%,-50%);backdrop-filter:none;
-        border:1px solid #e5ecedf2;box-shadow:0 1px 5px #0005,inset 0 0 0 5px #11181a70;
-        background:radial-gradient(circle,#0b101520 35%,#0b10157a 70%);
-        left:clamp(72px,14vw,148px);top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + max(14px,var(--lift)));
-        transform:translateX(-50%);opacity:calc(var(--alpha) * .72)}
-      #touchUI.left #stickBase{left:calc(100% - clamp(72px,14vw,148px))}
+        width:clamp(100px,31vmin,148px);height:clamp(100px,31vmin,148px);
+        margin:0;backdrop-filter:none;border:1px solid #f9f8eda1;
+        box-shadow:0 1px 6px #0005,inset 0 0 0 6px #10161c66;
+        background:radial-gradient(circle,#0b101540 28%,#0b10159a 66%);
+        left:calc(clamp(68px,14vw,148px) + env(safe-area-inset-left,0px));top:auto;
+        bottom:calc(env(safe-area-inset-bottom,0px) + max(14px,var(--lift)));
+        transform:translateX(-50%);opacity:calc(var(--alpha) * .83)}
+      #touchUI.left #stickBase{left:calc(100% - clamp(68px,14vw,148px) - env(safe-area-inset-right,0px))}
       #touchUI #stickBase.tracking{transform:translate(-50%,-50%);bottom:auto;opacity:var(--alpha);border-color:var(--signal)}
       #stickBase::before,#stickBase::after{content:"";position:absolute;inset:8%;border-radius:50%;
         border:1px dashed #f5f4ec99}
-      #stickBase::after{inset:4%;border:0;background:repeating-conic-gradient(from -2deg,#fff 0deg 4deg,transparent 4deg 90deg);
-        mask-image:radial-gradient(circle,transparent 58%,black 59%);-webkit-mask-image:radial-gradient(circle,transparent 58%,black 59%)}
-      #touchUI #stickKnob{width:43%;height:43%;background:radial-gradient(circle,#454e53c4,#111518d9);
+      #stickBase::after{inset:6%;border:0;background:repeating-conic-gradient(from -6deg,#fff 0deg 12deg,transparent 12deg 90deg);
+        mask-image:radial-gradient(circle,transparent 57%,black 58%);-webkit-mask-image:radial-gradient(circle,transparent 57%,black 58%)}
+      #driveMark{position:absolute;top:9%;left:43%;width:14%;height:14%;color:var(--signal);z-index:2}
+      #driveMark svg{height:100%;width:100%}
+      #touchUI #stickKnob{width:46%;height:46%;background:#181d21cb;
         border:2px solid #fcfff9;box-shadow:0 2px 8px #0007,inset 0 0 0 3px #11191b}
-      #stickKnob::before{content:"";position:absolute;inset:41%;border-radius:50%;background:var(--paper)}
+      #stickKnob::before{content:"";position:absolute;inset:31%;border:2px solid #aaa;border-radius:50%}
       #touchUI .tracking #stickKnob{background:var(--signal);border-color:#ffecc9}
-      #touchUI .tracking #stickKnob::before{background:#16181b}
+      #touchUI .tracking #stickKnob::before{border-color:#16181b}
       body.touch #touchHint{bottom:calc(10px + env(safe-area-inset-bottom,0px));color:var(--paper);font-size:11px}
       body.touch #crosshair{height:4px;width:4px;margin:-2px;background:#fff;box-shadow:0 0 2px 1px #000b}
       body.touch #crosshair::before{content:"";position:absolute;inset:-8px;border:1px solid #ffffffb0;border-radius:50%;
@@ -227,7 +243,7 @@ window.SCP = window.SCP || {};
       body.touch #hud :is(.meter,#zoneTag,#hpBox){left:var(--hud-edge);right:auto;bottom:auto}
       body.touch.touch-left #hud :is(.meter,#zoneTag,#hpBox){left:auto;right:var(--hud-edge)}
       body.touch #hud .meter{width:var(--hud-width);height:23px;padding:0 11px 0 31px;
-        display:flex;align-items:center;border:0;background:var(--plate)}
+        display:flex;align-items:center;border:0;border-left:3px solid #90b0b6;background:var(--plate)}
       body.touch #blinkMeter{top:calc(var(--hud-top) + 24px);color:var(--paper)}
       body.touch #stamMeter{top:calc(var(--hud-top) + 47px);color:var(--signal)}
       body.touch #hud .meter svg{position:absolute;left:6px;width:18px;height:18px}
@@ -239,8 +255,10 @@ window.SCP = window.SCP || {};
       body.touch #hud #zoneTag{top:var(--hud-top);background:#13181de0;border-left:3px solid var(--signal);
         width:var(--hud-width);padding:0 7px;font:600 11px/24px system-ui,sans-serif;letter-spacing:.2px;
         white-space:nowrap;text-overflow:ellipsis;overflow:hidden;color:var(--paper)}
-      body.touch #hud #hpBox{top:calc(var(--hud-top) + 71px);font:bold 12px/20px monospace;padding:1px 7px;
+      body.touch #hud #hpBox{top:calc(var(--hud-top) + 70px);font:bold 12px/20px monospace;padding:1px 7px;
+        border-left:3px solid #ff8a75;border-top:1px solid #c7d9ee22;width:var(--hud-width);
         background:var(--plate);color:var(--paper);letter-spacing:0}
+      body.touch #hud #hpBox::after{content:attr(data-mode);float:right;color:#f9cc83;font:600 10px/20px system-ui}
       body.touch #hud #hpBox::before{content:"+";color:#ff8a75;font:bold 17px/14px monospace;vertical-align:-1px;margin-right:6px}
       body.touch #hud #hpBox:empty,body.touch #zoneTag:empty{display:none}
       body.touch #minimap{top:calc(78px + env(safe-area-inset-top,0px))}
@@ -250,13 +268,23 @@ window.SCP = window.SCP || {};
       body.touch #subtitle{bottom:auto;top:68%;padding:0 24%;line-height:1.4}
       body.touch #msgs{top:28%;padding:0 18%}
       body.touch.contrast #hud :is(.meter,#zoneTag,#hpBox),body.touch.contrast #touchUI .tbtn:not(.on):not(.down){background:#060908;color:#fff}
-      @media(max-width:560px){
+      @media(max-width:560px) and (orientation:portrait){
         body.touch{--hud-top:calc(82px + env(safe-area-inset-top,0px));--hud-width:clamp(140px,42vw,180px)}
         #touchSide{top:calc(8px + env(safe-area-inset-top,0px))}
         body.touch #touchHint{bottom:30%}
         body.touch #subtitle{padding:0 8%;top:62%}
         body.touch #msgs{top:32%;padding:0 5%}
         body.touch #hint{max-width:90vw}
+      }
+      @media(max-width:560px) and (orientation:landscape){
+        body.touch{--hud-width:min(29vw,145px)}
+        #touchUI{--small:44px}
+        #touchSide{right:var(--edge)}
+        #touchUI.left #touchSide{left:var(--edge)}
+      }
+      @media(min-width:520px) and (max-height:525px){
+        body.touch #minimap{left:var(--nav-edge);right:auto;top:var(--hud-top);width:92px;height:92px}
+        body.touch.touch-left #minimap{right:var(--nav-edge);left:auto}
       }
       @media(max-height:400px){
         body.touch #minimap{width:86px;height:86px}
@@ -311,6 +339,9 @@ window.SCP = window.SCP || {};
     // 摇杆
     const stick = el('div', '', root);
     stick.id = 'stickBase';
+    const marker=el('div','',stick);
+    marker.id='driveMark';
+    marker.innerHTML='<svg aria-hidden="true" viewBox="0 0 16 16" stroke="currentColor" stroke-width="2" fill="none"><path d="M2 9l6-6 6 6M2 14l6-6 6 6"/></svg>';
     const knob = el('div', '', stick);
     knob.id = 'stickKnob';
 
@@ -384,7 +415,15 @@ window.SCP = window.SCP || {};
     let joyId = null, joyOX = 0, joyOY = 0;
     let lookId = null, lookX = 0, lookY = 0;
 
+    // Track the automatic and latched sprint separately. Releasing the
+    // stick must never turn off a sprint the user explicitly selected.
+    let pushActive=false,latched=false;
+    function sprint(){
+      MB.setSprint(pushActive||latched);
+    }
     const resetJoy = () => {
+      pushActive=false;
+      sprint();
       joyId = null;
       els.stick.classList.remove('tracking');
       els.stick.style.removeProperty('left');
@@ -422,6 +461,10 @@ window.SCP = window.SCP || {};
         els.knob.style.transform = 'translate(calc(-50% + ' + dx + 'px),calc(-50% + ' + dy + 'px))';
         G.touchAxis.x = dx / max;
         G.touchAxis.y = dy / max;
+        if(prefs.pushRun&&!G.touchCrouch){
+          const next=G.touchAxis.y<(pushActive?-.74:-.94);
+          if(next!==pushActive){pushActive=next;sprint();}
+        }
       } else if (e.pointerId === lookId) {
         const dx = e.clientX - lookX, dy = e.clientY - lookY;
         lookX = e.clientX; lookY = e.clientY;
@@ -441,6 +484,7 @@ window.SCP = window.SCP || {};
     const pressed = new Map();
     function reset() {
       lastMotion = null;
+      latched=false;
       resetJoy();
       lookId = null;
       MB.setSprint(false);
@@ -484,7 +528,7 @@ window.SCP = window.SCP || {};
     tap('tInteract', () => G.doInteract());
     tap('tBlink', () => { if (!G.blinking) G.doBlink(0.32); });
     tap('tSprint', () => {
-      MB.setSprint(!G.touchSprint);
+      latched=!G.touchSprint;pushActive=false;sprint();
       if (G.touchSprint) {
         G.touchCrouch = false;
         setToggle('tCrouch', false);
@@ -492,18 +536,33 @@ window.SCP = window.SCP || {};
     });
     tap('tCrouch', () => {
       G.touchCrouch = !G.touchCrouch;
-      if (G.touchCrouch) MB.setSprint(false);
+      if (G.touchCrouch){latched=pushActive=false;sprint();}
       setToggle('tCrouch', G.touchCrouch);
     });
     tap('tInv', () => G.toggleInventory());
-    tap('tMap', () => G.toggleSnav());
-    tap('tNvg', () => G.toggleNvg());
+    tap('tMap', () => { G.toggleSnav();MB.syncGear(); });
+    tap('tNvg', () => { G.toggleNvg();MB.syncGear(); });
     tap('tLight', () => {
       G.flashAssist = !G.flashAssist;
-      setToggle('tLight', G.flashAssist);
+      MB.syncGear();
     });
     tap('tPause', () => G.pauseGame());
     setToggle('tLight', G.flashAssist);
+    let gear=-1, lastMode;
+    const plate=document.getElementById('hpBox');
+    const modes={still:t('静止','STILL'),walk:t('步行','WALK'),sprint:t('冲刺','SPRINT'),crouch:t('静步','SNEAK')};
+    MB.syncGear=()=>{
+      if(lastMode!==G.playerMotion){
+        lastMode=G.playerMotion;
+        plate.dataset.mode=modes[lastMode]||'';
+      }
+      const status=(G.flashAssist?1:0)|(G.worn.nvg?2:0)|(G.inv.equipped.snav?4:0);
+      if(status===gear)return;
+      gear=status;
+      setToggle('tLight',status&1);
+      setToggle('tNvg',status&2);
+      setToggle('tMap',status&4);
+    };
     reset();
   }
 

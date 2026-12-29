@@ -171,7 +171,7 @@ test('1048-A committed exposure and growth restore the timer after crossing the 
 
 test('same seed restores the saved generator revision and its door order',()=>{
   const {S,c,makeGame}=fixture(),signatures=new Set();
-  for(const revision of [5,6,9]){
+  for(const revision of [5,6,9,10]){
     const g=makeGame();
     g.layout=S.genLayout(g.seed,revision);
     assert.equal(c.write(g,false),true);
@@ -184,5 +184,5 @@ test('same seed restores the saved generator revision and its door order',()=>{
     signatures.add(signature(next.layout));
     c.restore(next,saved);
   }
-  assert.equal(signatures.size,3);
+  assert.equal(signatures.size,4);
 });

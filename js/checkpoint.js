@@ -43,7 +43,7 @@ window.SCP = window.SCP || {};
        (!['stamEffect','blinkEffect'].includes(k) || finite(v.mult))));
   }
   function supported(s) {
-    return s?.v === 1 && (s.layoutVersion === undefined || [5,6,9].includes(s.layoutVersion));
+    return s?.v === 1 && (s.layoutVersion === undefined || [5,6,9,10].includes(s.layoutVersion));
   }
   const pick = (o, fields) => Object.fromEntries(fields.filter(k => ['number','string','boolean'].includes(typeof o[k]) && (typeof o[k] !== 'number' || Number.isFinite(o[k]))).map(k => [k,o[k]]));
   const keyItem = id => id === null || typeof id === 'string' && Object.hasOwn(S.ITEMS,id);

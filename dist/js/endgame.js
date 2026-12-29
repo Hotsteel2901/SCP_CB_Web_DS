@@ -184,9 +184,35 @@ window.SCP = window.SCP || {};
     ctx.addBox(m.metal, 4.0, H, 0.5, cx, H / 2, cz - 3.0, 0, true, cell);
     ctx.addBox(m.metal, 0.5, H, 3.0, cx - 2.2, H / 2, cz - 1.8, 0, true, cell);
     ctx.addBox(m.metal, 0.5, H, 3.0, cx + 2.2, H / 2, cz - 1.8, 0, true, cell);
+      if(ctx.game.layout.revision>=10){
+        const box=(mat,x,y,z,w,h,d,solid=false)=>ctx.addBox(mat,w,h,d,cx+x,y,cz+z,0,solid,cell);
+        for(const side of [-1,1]){
+          box(m.trim,side*1.91,1.51,-1.65,.08,3.02,2.26);
+          box(m.metal,side*1.81,1.01,-1.65,.079,.085,2.12);
+          box(m.lightPanel,side*1.25,2.88,-1.65,.15,.075,2.18);
+          box(m.navy,side*.96,1.47,-2.75,1.88,2.94,.09);
+          box(m.trim,side*2.16,1.58,-.34,.52,3.16,.26);
+          for(let i=0;i<6;i++)box(m.hazard,side*2.16,.28+i*.46,-.19,.51,.13,.048);
+        }
+        box(m.dark,0,3.09,-1.57,4.35,.18,2.9);
+        box(m.dark,0,1.29,-2.61,.42,.72,.19);
+        box(m.screen,0,1.36,-2.5,.24,.26,.04);
+        box(m.trim,0,.007,-1.62,3.8,.012,2.35);
+        for(let i=-11;i<=11;i++)box(m.metal,i*.16,.018,-1.62,.13,.015,2.31);
+      }
     const deskX=ctx.game.layout.version===6?cx+2.35:cx,deskZ=ctx.game.layout.version===6?cz+.65:cz+2.4;
     ctx.addBox(m.dark, ctx.game.layout.version===6?1.75:3, 1.0, 1.0, deskX, 0.5, deskZ, 0, true, cell);
     for (let i = 0; i < 3; i++) {
+      if(ctx.game.layout.revision>=10){
+        const x=deskX+(i-1)*.545;
+        ctx.addBox(m.trim,.53,.46,.14,x,1.46,deskZ-.31);
+        ctx.addBox(m.metal,.08,.33,.08,x,1.14,deskZ-.31);
+        ctx.addBox(m.screen,.46,.35,.034,x,1.46,deskZ-.22);
+        for(let row=0;row<=i;row++)
+          ctx.addBox(m.navy,.29-row*.068,.035,.015,x-.045,1.55-row*.08,deskZ-.2);
+        ctx.addBox(i===1?m.hazard:m.metal,.21,.065,.17,x,1.04,deskZ+.16);
+        continue;
+      }
       const s = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.7),
         new THREE.MeshBasicMaterial({ color: 0x9fe0b2 }));
       s.position.set(deskX + (i-1)*(ctx.game.layout.version===6?.54:1),1.9,deskZ-.55);

@@ -29,7 +29,7 @@ input[type=range]{width:160px}
 .help b{color:#c9c9c9}
 .credit{font-size:11px;color:#555;margin-top:14px;line-height:1.6;text-align:center}
 kbd{background:#1d2025;border:1px solid #3a3f46;border-bottom-width:3px;border-radius:3px;padding:0 6px;color:#e8b64c;font-family:inherit}
-#hud{position:fixed;inset:0;z-index:10;pointer-events:none}
+#hud{position:fixed;inset:0;z-index:14;pointer-events:none}
 #crosshair{position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;background:rgba(255,255,255,.55);border-radius:50%}
 .meter{position:absolute;bottom:22px;width:190px;height:46px;background:rgba(8,9,10,.72);border:1px solid #3a3d42;padding:6px 8px}
 .meter .lbl{font-size:11px;letter-spacing:2px;color:#9aa;display:flex;justify-content:space-between}
@@ -61,7 +61,7 @@ body.blink #lidBottom{transform:translateY(0)}
 #scanlines{opacity:.18;background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 1px,transparent 1px 3px)}
 @keyframes grainShift{0%{background-position:0 0}33%{background-position:-40px 20px}66%{background-position:30px -30px}100%{background-position:0 0}}
 #flash{position:fixed;inset:0;background:#fff;z-index:29;opacity:0;pointer-events:none}
-#minimap{position:fixed;top:14px;right:14px;z-index:11;background:rgba(5,6,8,.8);border:1px solid #333;image-rendering:pixelated}
+#minimap{position:fixed;top:14px;right:14px;z-index:14;background:rgba(5,6,8,.8);border:1px solid #333;image-rendering:pixelated}
 #invGrid{display:grid;grid-template-columns:repeat(5,86px);gap:10px;justify-content:center;margin:16px 0}
 .slot{width:86px;height:86px;background:#101214;border:1px solid #3a3d42;position:relative;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-direction:column}
 .slot:focus-visible{outline:2px solid #ffd98a;outline-offset:2px}
@@ -128,7 +128,7 @@ body.blink #lidBottom{transform:translateY(0)}
 /* ============ 触屏 UI ============ */
 #c{touch-action:none}
 #touchUI{display:none}
-body.touch #touchUI{display:block}
+body.touch #touchUI{display:block;position:fixed;inset:0;pointer-events:none;z-index:14}
 #stickBase{position:fixed;left:120px;top:70%;width:132px;height:132px;margin:-66px 0 0 -66px;border-radius:50%;
   border:1px solid rgba(200,210,220,.24);background:radial-gradient(circle,rgba(255,255,255,.05),rgba(0,0,0,.22));
   opacity:0;transition:opacity .16s;z-index:9;pointer-events:none;backdrop-filter:blur(2px)}
@@ -234,6 +234,43 @@ html[lang=en] #console button{letter-spacing:0;padding-inline:5px}
   .slot .mobile-drop{left:2px;min-height:30px;font-size:12px}
 }
 @media(max-width:420px){#invGrid{grid-template-columns:repeat(3,minmax(0,110px))}}
+/* Instruments stay against the edges, leaving the central sight line free. */
+#hud{--ink:#0d1418da;--warm:#ffba55;--mist:#ecf4ee}
+body:not(.touch) #hud .meter{left:24px;right:auto;bottom:63px;width:196px;height:39px;
+  padding:4px 12px 7px;background:var(--ink);border:0;border-left:3px solid #d7ebe7}
+body:not(.touch) #hud #stamMeter{bottom:24px;border-color:var(--warm)}
+body:not(.touch) #hud .meter .lbl{font:600 11px/16px system-ui;color:var(--mist);letter-spacing:.8px}
+body:not(.touch) #hud [data-command],#quickStrip kbd{font:600 11px/15px monospace;text-transform:uppercase;
+  letter-spacing:.2px;background:#c2d8de1a;color:#ffdaa2;border:1px solid #c2d8de55;border-radius:3px;padding:0 5px}
+body:not(.touch) #hud .meter .bar{height:7px;background:#dceff22a;border:none;
+  --ticks:repeating-linear-gradient(to right,#000 0 calc(5% - 2px),transparent calc(5% - 2px) 5%);
+  mask:var(--ticks);-webkit-mask:var(--ticks)}
+body:not(.touch) #blinkFill{background:#c6e9e7}
+body:not(.touch) #stamFill{background:var(--warm)}
+body:not(.touch) #hud #hpBox,body:not(.touch) #hud #zoneTag{background:var(--ink);color:white;padding:6px 12px;
+  left:24px;letter-spacing:1px;font:600 12px/16px system-ui}
+body:not(.touch) #hud #hpBox{bottom:106px}
+body:not(.touch) #hpBox::before{content:"✚";margin-right:8px;color:#ff8973}
+body:not(.touch) #hud #zoneTag{top:24px;border-color:var(--warm)}
+body:not(.touch) #crosshair{background:#fcf8e9;box-shadow:0 0 0 1px #1118}
+body:not(.touch) #crosshair::before{content:"";position:absolute;inset:-8px;border:1px solid #fffd;
+  clip-path:polygon(0 0,30% 0,30% 100%,0 100%,0 0,70% 0,100% 0,100% 100%,70% 100%,70% 0)}
+body:not(.touch) #hud:has(#hint:not(.hidden)) #crosshair::before{border-color:var(--warm);inset:-11px}
+body:not(.touch) #hint{padding:8px 15px;background:var(--ink);border-left:3px solid var(--warm);max-width:74vw}
+#deskKeys{position:absolute;right:24px;bottom:24px;display:grid;grid-template-columns:auto auto;
+  gap:4px 8px;align-items:center;text-align:end;font:12px system-ui;color:white;background:var(--ink);padding:8px 12px}
+#deskKeys kbd{text-align:center}
+#quickStrip{position:absolute;bottom:26px;left:50%;transform:translateX(-50%);background:var(--ink);padding:6px;
+  border-top:2px solid var(--warm);color:var(--mist);font:14px/21px system-ui;text-align:center}
+#quickRack{display:flex;gap:3px;margin-bottom:5px}
+#quickRack span{display:block;position:relative;width:clamp(25px,4vw,49px);aspect-ratio:1;
+  border:1px solid #e2f0ef48;color:#ddd;background:#26303380;text-align:left;font:11px monospace}
+#quickRack span.selected{border-color:var(--warm);background:#8c51198c;color:#fff}
+#quickRack img{position:absolute;right:1%;bottom:1%;width:82%;height:82%;object-fit:contain}
+#quickItem{margin-right:16px}
+body.touch #deskKeys,body.touch #quickStrip{display:none}
+@media(max-width:920px){#quickStrip{left:auto;right:18px;transform:none}#quickStrip:not([hidden])~#deskKeys{display:none}}
+@media(max-width:620px){#quickStrip{bottom:112px}#deskKeys{display:none}}
 </style>
 <link rel="stylesheet" href="assets/menu.css">
 </head>
@@ -246,9 +283,18 @@ html[lang=en] #console button{letter-spacing:0;padding-inline:5px}
   <div id="msgs" role="status"></div>
   <div id="subtitle" aria-live="polite" aria-atomic="true"></div>
   <div id="hint" class="hidden"></div>
-  <div class="meter" id="blinkMeter"><div class="lbl"><span data-en="BLINK">眨眼 BLINK</span><span>[SPACE]</span></div><div class="bar"><div class="fill" id="blinkFill"></div></div></div>
-  <div class="meter" id="stamMeter"><div class="lbl"><span data-en="STAMINA">体力 SPRINT</span><span>[SHIFT]</span></div><div class="bar"><div class="fill" id="stamFill"></div></div></div>
+  <div class="meter" id="blinkMeter"><div class="lbl"><span data-en="BLINK">眨眼 BLINK</span><span data-command="Space">Space</span></div><div class="bar"><div class="fill" id="blinkFill"></div></div></div>
+  <div class="meter" id="stamMeter"><div class="lbl"><span data-en="STAMINA">体力 SPRINT</span><span data-command="ShiftLeft">Shift</span></div><div class="bar"><div class="fill" id="stamFill"></div></div></div>
   <div id="hpBox"></div>
+  <div id="quickStrip" hidden>
+    <div id="quickRack" aria-hidden="true"></div>
+    <span id="quickItem" aria-live="polite"></span><kbd data-command="KeyF">F</kbd> <span data-en="Use">使用</span>
+  </div>
+  <div id="deskKeys">
+    <span data-en="Inventory">背包</span><kbd data-command="Tab">Tab</kbd>
+    <span data-en="Light">手电</span><kbd data-command="KeyL">L</kbd>
+    <span data-en="Quick use">快捷使用</span><kbd data-command="KeyF">F</kbd>
+  </div>
 </div>
 <canvas id="minimap" width="168" height="168" class="hidden"></canvas>
 <div id="lidTop"></div><div id="lidBottom"></div>
@@ -297,7 +343,7 @@ html[lang=en] #console button{letter-spacing:0;padding-inline:5px}
     <section id="sessionPage" class="panel">
       <h2 data-en="Difficulty &amp; saves">难度与存档</h2>
     <div class="row">
-      <label for="seedInput" style="font-size:13px;color:#aaa"><span data-en="R9 map seed">R9 地图种子</span></label>
+      <label for="seedInput" style="font-size:13px;color:#aaa"><span data-en="R10 map seed">R10 地图种子</span></label>
       <input type="text" id="seedInput" maxlength="128" placeholder="留空 = 随机">
       <label for="diffInput" style="font-size:13px;color:#aaa"><span data-en="Difficulty">难度</span></label>
       <select id="diffInput">
@@ -331,8 +377,11 @@ html[lang=en] #console button{letter-spacing:0;padding-inline:5px}
         <label><input type="checkbox" id="largeType"><span data-en="Large subtitles and prompts">加大字幕与提示 / Large text</span></label>
         <label><input type="checkbox" id="toggleRun"><span data-en="Toggle sprint">切换跑步 / Toggle sprint</span></label>
         <label><input type="checkbox" id="toggleWalk"><span data-en="Toggle sneak">切换静步 / Toggle sneak</span></label>
+        <label><input type="checkbox" id="invertMouse"><span data-en="Invert mouse Y">反转鼠标纵轴</span></label>
+        <label><input type="checkbox" id="mouseActions"><span data-en="Right click to blink, middle click for light">右键眨眼，中键手电</span></label>
         <button class="btn" id="resetKeys" data-en="Reset keys">重置按键 / Reset</button>
       </div>
+      <p data-en="Use the arrow keys to look. Select a slot with the wheel or digits 1–0, then confirm with Quick use. Remapped actions take priority.">方向键转动视角。用滚轮或数字键 1–0 选择物品，按快捷使用键确认。自定义按键优先。</p>
       <div class="row options" id="keyList"></div>
       <div id="keyNotice" role="status"></div>
       <p data-en="Gamepad · Left stick to move, right stick to look. A to interact, B to sneak, X for flashlight, Y for inventory, LB to sprint, RB to blink, Start to pause. Use a keyboard, mouse or touchscreen for menus.">标准手柄 · 左右摇杆移动和转向，A 互动，B 静步，X 手电，Y 背包，LB 冲刺，RB 眨眼，Start 暂停。菜单仍需键鼠或触屏。</p>
@@ -344,7 +393,8 @@ html[lang=en] #console button{letter-spacing:0;padding-inline:5px}
       <b>Dead Circuit</b> · You are D-9341. Report for cleaning duty. When the locks fail, find a way out of the facility.<br>
       <b>Escape route</b> · Find a higher-level keycard. Lift the lockdown in Light Containment surveillance and seal the 008 container in Heavy Containment. Restore power in the Entrance Zone electrical center and disable remote door control. Return to Heavy Containment to negotiate with SCP-079. Restore remote control, then head to Gate A or Gate B.<br><br>
       <b>Default keys</b> · <kbd>W A S D</kbd> move, <kbd>Shift</kbd> sprint, <kbd>C</kbd> sneak, <kbd>L</kbd> flashlight, <kbd>Space</kbd> blink, <kbd>E</kbd> interact, <kbd>Tab</kbd> inventory, <kbd>Esc</kbd> pause, <kbd>F3</kbd> console.<br><br>
-      · R9 signs show the distance along connected rooms. Orange links on the S-NAV mark closed doors. Older saves keep their original routes.<br>
+      · R10 signs show the distance along connected rooms. Orange links on the S-NAV mark closed doors. Older saves keep their original routes.<br>
+      · Look with the mouse or arrow keys. Left click to interact, right click to blink and middle click for light. Select a slot with the wheel or 1–0 and press F to use it. M toggles navigation, V toggles night vision.<br>
       · Watch SCP-173 to keep it still. When you blink or turn away, an unobstructed line of sight at close range can reveal your position. It can operate some unlocked doors.<br>
       · Avoid black puddles; some locations have scripted SCP-106 encounters. Break sight around corners or use SCP-1499 to escape. Recontainment affects Gate A.<br>
       · Avoid looking at the face of SCP-096. Use the Fine setting on SCP-914 to refine keycards.<br>
@@ -358,7 +408,8 @@ html[lang=en] #console button{letter-spacing:0;padding-inline:5px}
       你是 D-9341。今天是你参与 SCP-173 收容室例行清洁的日子——直到整个设施的大门开始失灵。<br>
       <b>目标：</b>穿过轻收容区 → 重收容区 → 入口区，取得高级钥匙卡，在轻收容监控室解除封锁、封闭重收容区 008 容器，在入口区电子中心切断远程门控，返回重收容区与 SCP-079 交易再恢复门控，然后从 <b>A 大门</b> 或 <b>B 大门</b> 撤离。<br><br>
       <kbd>W A S D</kbd> 移动　<kbd>Shift</kbd> 冲刺　<kbd>C</kbd> 静步　<kbd>L</kbd> 手电　<kbd>Space</kbd> 主动眨眼　<kbd>E</kbd> 互动　<kbd>Tab</kbd> 背包　<kbd>Esc</kbd> 暂停（成就）　<kbd>F3</kbd> 控制台<br><br>
-      · 新游戏使用 R9 地图，旧存档保留原有路线。路牌标明沿通道前往目标的估算距离。S-NAV 上的橙色连线代表关闭的门。<br>
+      · 新游戏使用 R10 地图，旧存档保留原有路线。路牌标明沿通道前往目标的估算距离。S-NAV 上的橙色连线代表关闭的门。<br>
+      · 鼠标或方向键转动视角，左键互动，右键眨眼，中键手电。滚轮或数字键 1–0 选择物品，F 使用，M 导航，V 夜视。<br>
       · 注视 SCP-173 可以阻止它移动；看向别处或眨眼时，近距离且互相无遮挡才会暴露新位置。隔墙不是追踪信号。它有时会操作手边没上锁的普通门。<br>
       · <b>SCP-106</b> 会随机在设施地面留下黑色泥潭，踩上去它就会从泥里爬出来追你；被抓住会坠入口袋维度——找到正确的出口。它的收容间里可以执行召回协议，把它重新收容（A 大门结局会因此不同）。<br>
       · 转过墙角、拉开距离，或戴上 1499 面具，可甩开 <b>106</b>；有些房间仍有独立遭遇。不要直视 <b>096</b> 的脸。<br>
