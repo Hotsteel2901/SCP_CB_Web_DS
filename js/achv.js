@@ -6,7 +6,11 @@ window.SCP = window.SCP || {};
   const KEY = 'scpcb_web_achv_v1';
   let unlocked = {};
   try { unlocked = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { unlocked = {}; }
-  let queue = [], showing = false;
+  if (typeof unlocked !== 'object' || Array.isArray(unlocked)) unlocked = {};
+  const catalog = new Map(S.ACHIEVEMENTS.map(a => [a.id,a]));
+  const queue = [];
+  let timer, showing = null;
+  G.achievementRun = new Set();
   G.consoleUsed = false;
 
   function save() {
@@ -42,37 +46,72 @@ window.SCP = window.SCP || {};
     aKeter:'Finish on Keter difficulty.'
   };
   const t = S.i18n.t;
-  function toast(a) {
-    queue.push(a);
-    if (showing) return;
-    next();
-  }
-  function next() {
-    if (!queue.length) { showing = false; return; }
-    showing = true;
-    const a = queue.shift();
-    const el = $('achvToast');
-    $('achvToastIcon').textContent = '✦';
-    $('achvToastName').textContent = t(a.en + ' · ' + a.zh, a.en);
+  // The lifetime collection survives every run. Toasts are earned once
+  // per playthrough, including those completed in an earlier playthrough.
+  G.beginAchievements = function (saved) {
+    clearTimeout(timer);
+    showing = null;
+    queue.length = 0;
+    $('achvToast').classList.add('hidden');
+    G.achievementRun.clear();
+    if (Array.isArray(saved)) {
+      for (const id of saved) if (catalog.has(id)) G.achievementRun.add(id);
+    }
+  };
+  function renderToast() {
+    if (!showing) return;
+    const {a,first} = showing;
+    $('achvToastLabel').textContent = first ? t('成就解锁','Achievement unlocked') : t('本局达成','Achieved this run');
+    $('achvToastName').textContent = t(a.zh, a.en);
     $('achvToastDesc').textContent = t(a.desc, descriptions[a.id]);
-    el.classList.remove('hidden');
-    el.style.opacity = '1';
-    setTimeout(function () {
-      el.style.opacity = '0';
-      setTimeout(function () { el.classList.add('hidden'); next(); }, 600);
-    }, 3200);
+    $('achvToastCount').textContent = G.achvCount() + ' / ' + catalog.size;
   }
+  S.i18n.onChange(renderToast);
 
+  function next() {
+    if (document.hidden || !queue.length) return;
+    showing = queue.shift();
+    const el = $('achvToast');
+    renderToast();
+    el.classList.remove('hidden','leaving');
+    S.audio.sample?.('swipe',.12);
+    timer = setTimeout(() => {
+      el.classList.add('leaving');
+      timer = setTimeout(() => {
+        el.classList.add('hidden');
+        showing = null;
+        next();
+      },200);
+    },4000);
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && showing) {
+      clearTimeout(timer);
+      queue.unshift(showing);
+      showing = null;
+      $('achvToast').classList.add('hidden');
+    } else if (!showing) next();
+  });
   G.achv = function (id) {
-    if(G.consoleUsed)return;
-    if (!id || unlocked[id]) return false;
-    const a = S.ACHIEVEMENTS.filter(function (x) { return x.id === id; })[0];
-    if (!a) return false;
-    unlocked[id] = Date.now();
-    save();
-    toast(a);
-    if (S.audio.achievement) S.audio.achievement();
-    return true;
+    const a = catalog.get(id);
+    if (!a || G.consoleUsed || G.achievementRun.has(id)) return false;
+    const first = !unlocked[id];
+    G.achievementRun.add(id);
+    if (first) {
+      unlocked[id] = Date.now();
+      save();
+    }
+    queue.push({a,first});
+    if (!showing) next();
+    return first;
+  };
+
+  const pickups = new Map([
+    ['scp714','a714'], ['key860','a860'], ['scp148','a148'],
+    ['snav_ult','aSNAV'], ['keycard_omni','aOmni']
+  ]);
+  G.awardPickup = function (id) {
+    if (pickups.has(id)) G.achv(pickups.get(id));
   };
 
   G.renderAchv = function () {

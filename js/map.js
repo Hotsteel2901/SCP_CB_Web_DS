@@ -1304,12 +1304,101 @@ window.SCP = window.SCP || {};
       addSign(S.makeSignTex('安保军械库', 'ARMORY', { border: '#c33' }), cx, 3.2, cz - CELL / 2 + 0.28, 0, 2, 0.5);
     };
     SB.corridor096 = function (cell, cx, cz) {
-      addDecal(T.blood, cx + 0.8, cz + 0.6, 2.8);
-      addDecal(T.blood, cx - 1.2, cz - 1.4, 2.2);
-      corpse(cx - 0.8, cz + 1.8, mats.navy, 1.2);
-      corpse(cx + 1.4, cz - 2.0, mats.orange, 4.0);
-      W.spawn.p096 = { x: cx, z: cz };
-      W.light096 = dynamicLight(0xffffff, 0.65, 9, cx, H - 0.6, cz);
+      // A glazed server bay alongside the public aisle. Its two shutters
+      // are independent of the keycard doors at the ends of the aisle.
+      const turn=cell.open.e&&cell.open.w, yaw=turn?Math.PI/2:0;
+      const at=(u,v)=>turn?{x:cx+v,z:cz-u}:{x:cx+u,z:cz+v};
+      const local=p=>turn?{u:cz-p.z,v:p.x-cx}:{u:p.x-cx,v:p.z-cz};
+      const box=(m,u,y,v,w,h,d,solid=false)=>{
+        const p=at(u,v);addBox(m,w,h,d,p.x,y,p.z,yaw,solid,cell);
+      };
+      const sign=(a,b,u,y,v,width,h)=>{
+        const p=at(u,v);
+        addSign(S.makeSignTex(a,b,{border:'#c9aa64'}),p.x,y,p.z,yaw-Math.PI/2,width,h);
+      };
+      const glass=S.fx.std({color:0x8ebac8,transparent:true,opacity:.19,depthWrite:false,roughness:.25});
+      // Keep the full width of the existing portals clear at both ends.
+      if(!turn&&!(cell.open.n&&cell.open.s)){
+        W.spawn.p096={x:cx,z:cz};
+        return;
+      }
+      for(const side of [-1,1]){
+        box(mats.hczWall,2.41,1.75,side*3.35,2.68,3.5,.18,true);
+        box(mats.metal,1.1,1.75,side*3.14,.2,3.5,.51,true);
+        box(mats.metal,1.1,1.75,side*1.31,.2,3.5,.15,true);
+        box(mats.trim,1.1,3.05,side*2.14,.26,.88,1.53);
+        box(mats.hazard,1.1,.013,side*2.14,.25,.026,1.52);
+        box(mats.lightPanel,2.46,3.38,side*1.78,1.32,.08,.24);
+      }
+      box(mats.trim,1.1,.43,0,.23,.86,2.6,true);
+      box(glass,1.1,1.77,0,.055,1.82,2.55,true);
+      box(mats.metal,1.1,3.09,0,.22,.82,2.64);
+      sign('服务器机房','SERVER ROOM  /  HCZ',.97,2.97,0,2.25,.44);
+      for(let i=-2;i<=2;i++){
+        box(mats.server,-3.14,1.46,i*1.28,1.08,2.92,1.21,true);
+        box(mats.trim,-2.57,1.48,i*1.28,.08,2.93,.075);
+        box(mats.screen,-2.54,2.56,i*1.28+.28,.03,.035,.24);
+      }
+      const shutters=[];
+      const lamp=new THREE.MeshBasicMaterial({color:0xd65834});
+      for(const side of [-1,1]){
+        const pos=at(1.1,side*2.14);
+        const leaf=new THREE.Mesh(new THREE.BoxGeometry(.14,2.63,1.55),mats.navy);
+        leaf.rotation.y=yaw;scene.add(leaf);leaf.position.set(pos.x,1.31,pos.z);
+        for(const y of [-1.16,.95]){
+          const strip=new THREE.Mesh(new THREE.BoxGeometry(.165,.075,1.53),mats.hazard);
+          strip.position.y=y;leaf.add(strip);
+        }
+        const led=new THREE.Mesh(new THREE.BoxGeometry(.172,.065,.7),lamp);
+        led.position.y=.37;leaf.add(led);
+        const bound=S.aabb(pos.x,pos.z,turn?.78:.08,turn?.08:.78,0,2.64);
+        colList(cell.c,cell.r).push(bound);
+        shutters.push({leaf,bound,x:bound.x0});
+      }
+      const guard=S.characters.create('escort');
+      scene.add(guard);
+      const pistol=new THREE.Mesh(new THREE.BoxGeometry(.094,.105,.33),mats.trim);
+      pistol.position.set(.12,1.3,.67);guard.add(pistol);
+      const flash=new THREE.Mesh(new THREE.SphereGeometry(.10,7,5),new THREE.MeshBasicMaterial({color:0xffda94}));
+      flash.position.z=.21;flash.visible=false;pistol.add(flash);
+      const spawn=W.spawn.p096=at(2.15,-.97);
+      W.light096=dynamicLight(0xc9ddee,.67,8,cx,3.24,cz);
+      const room=W.server096={cell,at,local,guard,flash,yaw,spawn,open:false,
+        setOpen(value,silent=false){
+          if(room.open===value)return;
+          room.open=value;
+          lamp.color.setHex(value?0x66df9c:0xd65834);
+          for(const {leaf,bound,x} of shutters){
+            leaf.visible=!value;
+            bound.x0=x+(value?32768:0);bound.x1=bound.x0+(turn?1.56:.16);
+          }
+          if(!silent)S.audio.doorMove(true,cx,cz);
+        }
+      };
+      const base=at(2.18,1.35);
+      guard.position.set(base.x,0,base.z);guard.rotation.y=yaw+Math.PI;
+      box(mats.dark,3.58,1.32,0,.34,2.64,3.34,true);
+      sign('应急供电','MAIN OFF   /   PUMP ON   /   GEN ON',3.37,2.16,0,2.99,.48);
+      const switches=[['主电源','MAIN'],['燃油泵','PUMP'],['发电机','GEN']];
+      switches.forEach(([label,en],i)=>{
+        const v=(i-1)*1.05,bit=1<<i,face=at(3.39,v);
+        const on=()=>!!((game.npcs?.p096?.panel096??1)&bit);
+        control(face.x,1.32,face.z,yaw-Math.PI/2,en,on);
+        W.interact.push({...at(3.13,v),y:1.32,r:1.42,
+          disabled:()=>local(game.player).u<1.48||local(game.player).u>3.43,
+          hint:()=> '[E] '+label+' · '+(on()?'ON':'OFF'),
+          action:()=>{
+            const p=game.npcs.p096;
+            if(p.stage096<3)return;
+            p.panel096^=bit;
+            S.audio.uiClick();
+            if(p.panel096===6){
+              S.audio.rumble(1.4,.22);game.subtitle('备用电源已接通。两侧闸门解锁。');
+            }else game.msg(label+' · '+(on()?'ON':'OFF'));
+            game.world.updateControls();
+            room.setOpen(p.panel096===6||p.state!=='idle');
+          }});
+      });
     };
     SB.office4 = function (cell, cx, cz) {
       addBox(mats.wood, 2.6, 0.1, 1.3, cx, 0.85, cz - 2, 0, true, cell);

@@ -55,7 +55,7 @@ room2pipes	417	2	HCZ	pipes	功能近似/形状参考	原型管道、106 可由�
 room2pit	426	2	HCZ	room2pit	功能近似/形状参考	重区双向架空栈桥，实心护栏限制路线；未复刻持续喷气事件（原 room2pit）。	MapSystem.bb:2664；UpdateEvents.bb:4015；Web: js/r6-hall-rooms.js
 room3pit	435	3	HCZ	room3pit	功能近似/形状参考	三向架空桥和实心护栏；选定一处有坑底声音鸭子，原背墙大箱体和其他随机剧本未逐项复刻。	MapSystem.bb:3648；Web: js/r6-hall-rooms.js
 room4pit	444	4	HCZ	room4pit	功能近似/形状参考	四向架空平台和支桥/护栏；没有还原原版中央大型方体及其绕行设计。	UpdateEvents.bb:8504；Web: js/r6-hall-rooms.js
-room2servers	451	2	HCZ	corridor096 / server	功能近似/形状参考	有重区 096 目视触发与服务器房；原 096 杀守卫的固定两门剧本未重制。	MapSystem.bb:3669；UpdateEvents.bb:4167
+room2servers	451	2	HCZ	corridor096 / server	功能近似/形状参考	R11.1 观察窗警卫遭遇、双闸门及应急供电三开关。Web 事件压缩为约 11 秒，公共走廊可绕行。	MapSystem.bb:3669；UpdateEvents.bb:4167
 room2shaft	460	2	HCZ（生成）		通用占位/未实现	三级卡功能不是房型证据；缺不工作电梯和可探索的专属维修井。	MapSystem.bb:2804；UpdateEvents.bb:8694；MapSystem.bb:7417
 room2tunnel	467	2	HCZ	tunnelgate / maintenance	功能近似/形状参考	可输入线索开 HCZ 电梯，经维护层搜索发电机；实体网格、可返回与条件捷径。原程序生成算法、遭遇和两端原电梯位置不同。	MapSystem.bb:3004；UpdateEvents.bb:3135；Web: js/r6-maintenance.js
 room3tunnel	476	3	HCZ	room3tunnel	功能近似/形状参考	HCZ 三向独立管路房，有隔板和可行走分岔；不是维护电梯区；原配置的附带 096 或其它事件未逐项复刻。	MapSystem.bb:2733；UpdateEvents.bb:5014；Web: js/r6-hall-rooms.js

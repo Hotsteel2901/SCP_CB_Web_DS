@@ -11,7 +11,7 @@ window.SCP = window.SCP || {};
   const nums = ['coffinExposure','time','hp','stamina','blink','blinkCount','doorsOpened','blinkTimer','blinkWindow','recallTimer','recallWindow','noDrain','lightsOut','regent','holeCool','healOverTime','blurTime'];
   const flags = ['storage939Gate','audio106','magnets106','maintenancePowered','sideMaynard','sideHarp','sideConference','sideDrL','sideDrLEcho','sideArchiveHint','side714','side1025','side860','side427','generator049','feed049','baitTaken','released035','lockdownLifted','sealed008','power','remoteDoors','warheadsOn','remoteDet','contained106','recallBait','tunnelCode','gateUnlocked','blinking'];
   const npcKeys = ['p173','p106','p096','p049','p939','p966','p1048','p513','p035','p0492','dclass'];
-  const npcFields = ['patrolIndex','placed','warned','seenT','hit','laugh','moan','hasLastSeen','lastSeenX','lastSeenZ','buttonTimer','naturalRise','fatigue','hunt','x','y','z','yaw','state','t','active','scripted','moving','dead','nextPuddle','puddleLife','chaseLimit','unseen','postCooldown','disabled','announced','stun','breakT','breaks','reloc','cool','sitPose','life','atk','on','seen','warn','touched','spoken','lastHeardX','lastHeardZ','lastHeardTTL'];
+  const npcFields = ['stage096','incident096','panel096','patrolIndex','placed','warned','seenT','hit','laugh','moan','hasLastSeen','lastSeenX','lastSeenZ','buttonTimer','naturalRise','fatigue','hunt','x','y','z','yaw','state','t','active','scripted','moving','dead','nextPuddle','puddleLife','chaseLimit','unseen','postCooldown','disabled','announced','stun','breakT','breaks','reloc','cool','sitPose','life','atk','on','seen','warn','touched','spoken','lastHeardX','lastHeardZ','lastHeardTTL'];
   const roomFields = ['type','done','count','timer','phase','loops','armed'];
   const npcFlags = new Set(['placed','warned','hasLastSeen','naturalRise','hunt','active','scripted','moving','dead','disabled','announced','sitPose','on']);
   const isRecord = x => x !== null && typeof x === 'object' && !Array.isArray(x);
@@ -24,6 +24,8 @@ window.SCP = window.SCP || {};
     if (n.target != null && !(coord(n.target.x) && coord(n.target.z))) return false;
     return npcFields.every(k => {
       if (!Object.hasOwn(n,k)) return true;
+      if (k==='stage096'||k==='panel096')return Number.isInteger(n[k])&&n[k]>=0&&n[k]<=(k==='stage096'?3:7);
+      if (k==='incident096')return finite(n[k])&&n[k]>=0&&n[k]<12;
       if (k === 'patrolIndex') return Number.isInteger(n[k]) && n[k]>=0 && n[k]<4;
       if (k === 'state') return label(n[k]);
       if (npcFlags.has(k)) return isFlag(n[k]);
@@ -244,6 +246,7 @@ window.SCP = window.SCP || {};
       extra[k]=Array.isArray(n)?n.map(snap):snap(n);
     }
     const s = {v:1,layoutVersion:g.layout.revision||g.layout.version,seed:g.seed,diff:g.difficulty,rng:g.rng.getState(),player:pick(g.player,['x','z','yaw','pitch']),
+      achievements:[...(g.achievementRun||[])],
       slots:g.inv.slots, equipped:g.inv.equipped, worn:g.worn, fields:pick(g,[...nums,...flags]),
       s914:{setting:g.s914.setting,item:g.s914.item,pending:g.s914.pending || null,busy:g.s914.busy},
       elec:g.elec, infect:g.infect, effects:pick(g,['gasExposure']), tesla:g.world.tesla ? pick(g.world.tesla,['state','t','cool']) : null,
@@ -276,6 +279,7 @@ window.SCP = window.SCP || {};
   }
   function restore(g,s) {
     if (g.layout.doors.length !== s.doors.length) throw new Error('门控快照与地图不匹配');
+    g.beginAchievements?.(s.achievements);
     g.breach=true; g.introLock173=false; g.introSteps=[];
     Object.assign(g,pick(s.fields,[...nums,...flags])); Object.assign(g.player,pick(s.player,['x','z','yaw','pitch']));
     // Older worlds had two 860 sources. Keep the machine transaction,
@@ -298,6 +302,10 @@ window.SCP = window.SCP || {};
     g.events=s.events.filter(e=>e && ['blackout','radioChatter'].includes(e.type)&&Number.isFinite(e.t)).map(e=>pick(e,['type','t']));
     const visits=new Set(s.visited); for (const [k,c] of g.layout.cells) c.visited=visits.has(k);
     for (const d of g.layout.doors) { const src=s.doors[d.id]; if (!src || src.id!==d.id) throw new Error('门控快照校验失败'); Object.assign(d,pick(src,['open','locked','broken','amount','closeAt'])); g.world.updateDoor(d); }
+    if(g.world.server096){
+      const saved=s.npcs.p096;
+      g.world.server096.setOpen(!!saved&&(saved.stage096===2||saved.panel096===6||saved.state!=='idle'),true);
+    }
     S.syncR6Side?.(g); // Unlock side-door colliders before validating a position in the doorway.
     if (!g.layout.get(S.colOf(g.player.x),S.rowOf(g.player.z)) || !g.world.isWalkable(g.player.x,g.player.z,.36)) {
       // An older save may stand inside a moved cabinet. Keep it on the same
@@ -361,7 +369,13 @@ window.SCP = window.SCP || {};
       const r=s.roomEvents[i];
       if (r && r.type===e.type) Object.assign(e,pick(r,roomFields));
     });
+    if(g.world.server096&&s.npcs.p096?.stage096===undefined){
+      const p=g.npcs.p096;
+      if(p.state==='idle')Object.assign(p,g.world.server096.spawn,{yaw:g.world.server096.yaw});
+      else Object.assign(p,{stage096:3,incident096:11,panel096:6});
+    }
     S.characters.pose096(g.npcs.p096.mesh,g.npcs.p096.state==='idle');
+    g.npcs.sync096?.();
     if(g.npcs.p106.state==='recall')g.npcs.p106.mesh.visible=true;
     if (s.puddle && coord(s.puddle.x) && coord(s.puddle.z)) {
       g.npcs.p106.puddle=g.world.addPuddle(s.puddle.x,s.puddle.z, Math.max(0.5,Math.min(5,s.puddle.size||2)));

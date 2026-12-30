@@ -199,3 +199,14 @@ test('legacy duplicate blue keys collapse across slots and pickups; 939 keeps it
  assert.equal(next.world.pickups.length,0);
  assert.equal(next.npcs.extra.p939[0].patrolIndex,3);
 });
+
+test('096 incident, lever positions and per-run achievements survive a checkpoint',()=>{
+ const {c,makeGame}=fixture(),g=makeGame(),next=makeGame();
+ Object.assign(g.npcs.p096,{stage096:3,incident096:11.01,panel096:2});
+ g.achievementRun=new Set(['a096','a714']);
+ assert.ok(c.write(g,false));
+ next.beginAchievements=ids=>{next.achievementRun=new Set(ids);};
+ c.restore(next,c.read());
+ assert.deepEqual(next.achievementRun,g.achievementRun);
+ for(const field of ['stage096','incident096','panel096'])assert.equal(next.npcs.p096[field],g.npcs.p096[field]);
+});

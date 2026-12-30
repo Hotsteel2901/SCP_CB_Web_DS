@@ -75,7 +75,7 @@
   function apply() {
     picker.value = t('zh', 'en');
     document.documentElement.lang = picker.value;
-    document.title = t('SCP：收容失效 — Web 同人重制 R11', 'SCP: Containment Breach — Dead Circuit R11');
+    document.title = t('SCP：收容失效 — Web 同人重制 R11.1', 'SCP: Containment Breach — Dead Circuit R11.1');
     $('seedInput').placeholder = t('留空 = 随机', 'Blank for random');
     $('conInput').setAttribute('aria-label', t('控制台命令', 'Console command'));
     for (const node of document.querySelectorAll('#menu .help, #menu .credit')) {
@@ -96,6 +96,11 @@
 // Translate at presentation boundaries so interaction tests and IDs remain language neutral.
 (function(S){
   const words=new Map([
+    ['警卫：“退后！别看它的脸！”','Guard: “Get back! Don’t look at its face!”'],
+    ['机房闸门已打开。避开它的正脸。','Server bay open. Avoid looking at its face.'],
+    ['机房断电。关主电源，开启燃油泵和发电机。','Power failure. Main off, fuel pump and generator on.'],
+    ['备用电源已接通。两侧闸门解锁。','Backup power online. Both shutters unlocked.'],
+    ['你看到了它的脸。','You saw its face.'],['SCP-096 已被触发','SCP-096 triggered'],
     ['关闭','Close'],['开启闸门','Open door'],['关闭闸门','Close door'],['门已损坏','Broken door'],['门已损坏 · 通道开放','Broken door · Passage open'],
     ['刷卡开启闸门','Swipe keycard to open'],['请离开门洞后再关门','Clear the doorway before closing'],
     ['控制失效 · 无法开启','Door controls offline'],['放行许可已验证','Clearance verified'],
@@ -157,7 +162,7 @@
     const prefix=text.startsWith('[E] ')?'[E] ':'';
     const raw=text.slice(prefix.length);
     if(words.has(raw))return prefix+words.get(raw);
-    return prefix+raw.replace(/^刷卡 · 需要 (\d+) 级钥匙卡$/,'Swipe · requires level $1 keycard')
+    return prefix+raw.replace(/^主电源 · /,'Main · ').replace(/^燃油泵 · /,'Fuel pump · ').replace(/^发电机 · /,'Generator · ').replace(/^刷卡 · 需要 (\d+) 级钥匙卡$/,'Swipe · requires level $1 keycard')
       .replace(/^需要 (\d+) 级钥匙卡$/,'Requires level $1 keycard')
       .replace(/^拾取 /,'Pick up ').replace(/^推上闸门 /,'Raise breaker ')
       .replace(/^闸门已推上 /,'Breaker raised ').replace(/^旋钮：/,'Setting ')

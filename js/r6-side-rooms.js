@@ -62,20 +62,78 @@
   function doors(ctx){return ctx.W.r6SideDoors||(ctx.W.r6SideDoors=[]);}
   function seal(ctx,k,x,z,rec){
     const g=ctx.game,p=k.xy(x,z),w=1.4,half=.10;
-    const mesh=new THREE.Mesh(new THREE.BoxGeometry(.20,2.64,w),k.m.metal);
-    mesh.position.set(p.x,1.32,p.z);mesh.rotation.y=k.ry;ctx.scene.add(mesh);
-    // Mount a reader on the sliding panel. It retracts with the door.
-    if(rec.flag&&!rec.remote){
-      const reader=new THREE.Mesh(new THREE.BoxGeometry(.085,.36,.24),k.m.dark);
-      reader.position.set(-Math.sign(x)*.142,.03,0);mesh.add(reader);
-      const strip=new THREE.Mesh(new THREE.BoxGeometry(.015,.045,.16),new THREE.MeshBasicMaterial({color:0xffbc4b}));
-      strip.position.set(-Math.sign(x)*.048,.095,0);reader.add(strip);
+    const side=Math.sign(x),m=k.m,interactive=!!rec.flag&&!rec.remote;
+    const accent=rec.level?m.hazard:rec.code?m.white:m.orange;
+    // Permanent raised jambs and headstock sit outside the 1.4 m aperture.
+    // The projecting double-sided ID can be read down the length of the aisle.
+    const fixed=(mat,depth,height,width,inset,y,offset=0)=>
+      k.box(mat,depth,height,width,x-side*inset,y,z+offset,false);
+    for(const dir of [-1,1]){
+      fixed(m.trim,.17,2.78,.19,.15,1.39,dir*.795);
+      fixed(m.white,.055,2.40,.042,.25,1.41,dir*.74);
+      fixed(accent,.063,.51,.11,.25,.36,dir*.81);
+      fixed(m.lightPanel,.061,.45,.04,.258,2.24,dir*.82);
+    }
+    fixed(m.trim,.22,.56,1.89,.17,2.92);
+    fixed(m.trim,.25,.09,1.40,.11,.05);
+    fixed(accent,.085,.018,1.32,.26,.018);
+    const mode=rec.level?'LEVEL '+rec.level:rec.code?'PIN':rec.remote?'REMOTE':'SEALED';
+    const angle=-side*Math.PI/2;
+    k.sign(rec.title,mode,x-side*.294,2.96,z,angle);
+    const id=S.makeSignTex(rec.title,'',{bg:'#191f24',border:'#eca74c'});
+    if(rec.level){
+      fixed(m.trim,.82,.34,.073,.515,2.60);
+      for(const dir of [-1,1]){
+        const face=k.xy(x-side*.515,z+dir*.039);
+        ctx.addSign(id,face.x,2.60,face.z,k.ry+(dir<0?Math.PI:0),.79,.32);
+      }
+    }
+    // Batch the retracting metalwork by finish. Keep only the indicator
+    // lenses separate so restored locks can drive their own colour.
+    const mesh=new THREE.Group(),parts=new Map(),unit=new THREE.BoxGeometry(1,1,1);
+    mesh.position.set(p.x,0,p.z);mesh.rotation.y=k.ry;ctx.scene.add(mesh);
+    const piece=(mat,depth,height,width,inset,y,offset=0)=>{
+      if(!parts.has(mat))parts.set(mat,[]);
+      const matrix=new THREE.Matrix4().makeScale(depth,height,width);
+      matrix.setPosition(-side*inset,y,offset);
+      parts.get(mat).push({geo:unit,matrix});
+    };
+    piece(m.trim,.18,2.62,w,0,1.31);
+    for(const dir of [-1,1]){
+      piece(m.navy,.045,2.44,.64,.099,1.32,dir*.342);
+      piece(m.metal,.035,1.03,.50,.118,1.98,dir*.34);
+      piece(m.metal,.035,.63,.50,.118,.55,dir*.34);
+      piece(m.trim,.041,1.18,.042,.138,1.91,dir*.082);
+      piece(accent,.038,.109,.63,.129,1.04,dir*.342);
+      for(let i=0;i<3;i++)piece(m.trim,.024,.041,.35,.145,.40+.119*i,dir*.34);
+    }
+    if(interactive){
+      piece(m.trim,.10,.44,.32,.19,1.37);
+      piece(m.white,.025,.072,.21,.24,1.29);
+      if(rec.code){
+        for(const col of [-1,0,1])for(const row of [-1,0,1])
+          piece(m.white,.025,.035,.037,.25,1.36+.055*row,col*.06);
+      }
+    }
+    for(const [mat,list] of parts)mesh.add(new THREE.Mesh(S.mergeGeos(list),mat));
+    unit.dispose();
+    // Retain the number at eye height when a narrow viewport crops the lintel.
+    const plate=new THREE.Mesh(new THREE.PlaneGeometry(.94,.255),new THREE.MeshBasicMaterial({map:id}));
+    plate.position.set(-side*.17,1.90,0);plate.rotation.y=angle;mesh.add(plate);
+    const lamp=new THREE.MeshBasicMaterial({color:interactive?0xffb54d:0xd36046});
+    const status=new THREE.Mesh(new THREE.BoxGeometry(.034,.063,1.32),lamp);
+    const light=k.xy(x-side*.286,z);
+    status.position.set(light.x,2.695,light.z);status.rotation.y=k.ry;ctx.scene.add(status);
+    if(interactive){
+      const strip=new THREE.Mesh(new THREE.BoxGeometry(.025,.065,.225),lamp);
+      strip.position.set(-side*.247,1.497,0);mesh.add(strip);
     }
     const b=S.aabb(p.x,p.z,k.ry?w/2:half,k.ry?half:w/2,0,2.64);
     const list=ctx.W.colliders.get(S.key(k.c.c,k.c.r))||[];
     if(!ctx.W.colliders.has(S.key(k.c.c,k.c.r)))ctx.W.colliders.set(S.key(k.c.c,k.c.r),list);
     list.push(b);
     const sync=()=>{const open=Boolean(rec.flag&&g[rec.flag]);mesh.visible=!open;
+      lamp.color.setHex(open?0x61e4a1:interactive?0xffb54d:0xd36046);
       // Physics aggregates cached references. In-place bounds see open/closed immediately.
       const offset=open?32768:0,hw=k.ry?w/2:half;
       b.x0=p.x-hw+offset;b.x1=p.x+hw+offset;
@@ -84,10 +142,10 @@
     k.use(x*.88,z,()=>{
       if(g[rec.flag]||rec.remote)return;
       if(rec.code){keypad(g,rec.label,rec.code,unlock);return;}
-      if(!rec.flag||g.inv.maxKeyLevel()<rec.level){S.audio.beepDeny();g.msg(rec.flag?'需要三级或更高级钥匙卡。':'此办公室由管理端封闭。');return;}
+      if(!rec.flag||g.inv.maxKeyLevel()<rec.level){d.denied=.66;lamp.color.setHex(0xff3326);S.audio.beepDeny();g.msg(rec.flag?'需要三级或更高级钥匙卡。':'此办公室由管理端封闭。');return;}
       unlock();
     },()=>g[rec.flag]?'舱门已开启':rec.remote?'远控门 · 无本地权限':'[E] '+rec.label+(rec.level?' · 三级权限':''),1.55,()=>!!g[rec.flag]);
-    const d={sync,unlock,p,...rec};doors(ctx).push(d);return d;
+    const d={sync,unlock,p,lamp,mesh,denied:0,...rec};doors(ctx).push(d);sync();return d;
   }
   function partition(k,side,centers){
     const x=side*1.25;let z=-3.88;
@@ -233,6 +291,10 @@
   S.tickR6Side=function(g,dt){
     if(g.layout.version!==6||g.area!=='facility')return;
     const cell=g.layout.get(S.colOf(g.player.x),S.rowOf(g.player.z));
+    for(const door of g.world.r6SideDoors||[])if(door.denied>0){
+      door.denied=Math.max(0,door.denied-dt);
+      if(!door.denied)door.sync();
+    }
     if(cell?.sideType!=='room2poffices2')return;
     const d=g.world.r6SideDoors?.find(v=>v.flag==='sideDrL');if(!d)return;
     const dist=Math.hypot(g.player.x-d.p.x,g.player.z-d.p.z);

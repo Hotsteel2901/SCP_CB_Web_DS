@@ -190,9 +190,26 @@ window.SCP=window.SCP||{};
      return b;
    },
    faceVisible(g,n,x,z){
-     const d=Math.hypot(x-n.x,z-n.z);
-     if(d<.005) return true;
-     return ((x-n.x)*Math.sin(n.yaw)+(z-n.z)*Math.cos(n.yaw))/d > 0;
+     const head=n.mesh.userData.head;
+     if(!head||!n.mesh.visible||g.blinking||g.notarget)return false;
+     // Sample the actual seated rig. The neck and shoulders are not face targets.
+     head.updateWorldMatrix(true,false);
+     const point=n.faceWorld||(n.faceWorld=new THREE.Vector3());
+     const normal=n.faceNormal||(n.faceNormal=new THREE.Vector3());
+     const screen=n.faceScreen||(n.faceScreen=new THREE.Vector3());
+     point.set(0,.018,.142).applyMatrix4(head.matrixWorld);
+     normal.set(0,0,1).transformDirection(head.matrixWorld);
+     const dx=x-point.x,dz=z-point.z,dy=g.camera.position.y-point.y;
+     if(dx*normal.x+dz*normal.z<.71*Math.hypot(dx,dz)*Math.hypot(normal.x,normal.z)||
+        dx*normal.x+dy*normal.y+dz*normal.z<.46*Math.hypot(dx,dy,dz))return false;
+     g.camera.updateMatrixWorld();
+     screen.copy(point).project(g.camera);
+     if(Math.abs(screen.x)>.50||Math.abs(screen.y)>.58||screen.z< -1||screen.z>1)return false;
+     for(let i=-1;i<=1;i++){
+       point.set(i*.057,i?.018:-.084,.143).applyMatrix4(head.matrixWorld);
+       if(!g.pointInView(point)||!g.canSeePoint(point.x,point.z,point.y))return false;
+     }
+     return true;
    },
    soundRange(motion) { return motion==='sprint'?26:motion==='walk'?13:motion==='crouch'?5.5:0; },
    passOpen

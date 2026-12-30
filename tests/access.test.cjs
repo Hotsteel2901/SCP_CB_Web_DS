@@ -16,6 +16,24 @@ for(const revision of [6,9,10,11])for(const seed of ['DEAD-CIRCUIT-06','R8-ENCOU
  for(const d of L.doors)d.amount=1;
  // A geometry fixture after unlocking each unlockable side room.
  for(const d of w.r6SideDoors||[])if(d.flag){g[d.flag]=true;d.sync();}
+ if(w.server096){
+   const bay=w.server096;
+   for(const side of [-1,1]){
+     const door=bay.at(1.1,2.14*side);
+     assert.ok(!w.isWalkable(door.x,door.z,.362),'shutters initially sealed');
+     bay.setOpen(true,true);
+     assert.ok(w.isWalkable(door.x,door.z,.362),'open shutter passable');
+     bay.setOpen(false,true);
+   }
+   bay.setOpen(true,true);
+   for(const v of [-1.05,0,1.05]){
+     const p=bay.at(2.28,v),target=bay.at(3.13,v);
+     g.player={...p,yaw:Math.atan2(p.x-target.x,p.z-target.z)};
+     assert.ok(w.isWalkable(p.x,p.z,.362));
+     const it=S.selectInteraction(g)?.it;
+     assert.ok(it&&Math.hypot(it.x-target.x,it.z-target.z)<.01,'independent server lever');
+   }
+ }
  for(const cell of L.cells.values()){
    const x=S.worldX(cell.c),z=S.worldZ(cell.r),id=cell.special?.type||cell.sideType||cell.hallType||S.key(cell.c,cell.r);
    const boxes=w.collidersNear(x,z,'facility');

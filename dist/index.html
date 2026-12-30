@@ -91,10 +91,33 @@ body.blink #lidBottom{transform:translateY(0)}
 #fpsHud{position:fixed;top:14px;left:14px;z-index:12;color:#7fbf6a;font-size:12px;font-family:'Courier New',Consolas,monospace;white-space:pre;display:none;text-shadow:0 0 4px #000;pointer-events:none}
 #nvgVg{position:fixed;inset:0;z-index:12;pointer-events:none;opacity:0;transition:opacity .25s;background:radial-gradient(ellipse at center,rgba(90,255,140,.14) 25%,rgba(0,40,10,.72) 100%);box-shadow:0 0 120px rgba(0,0,0,.9) inset}
 #warheadHud{position:fixed;top:46px;left:50%;transform:translateX(-50%);z-index:14;background:rgba(30,0,0,.7);border:1px solid #c33;color:#ffd0d0;font-size:14px;letter-spacing:2px;padding:5px 16px;pointer-events:none}
-#achvToast{position:fixed;right:18px;bottom:96px;z-index:35;background:rgba(8,10,12,.92);border:1px solid #c9a13b;border-left-width:4px;padding:10px 16px;max-width:340px;transition:opacity .6s;pointer-events:none;box-shadow:0 0 24px rgba(0,0,0,.8)}
-#achvToast .t1{color:#c9a13b;font-size:11px;letter-spacing:3px}
-#achvToast .t2{color:#eee;font-size:14px;margin-top:3px;letter-spacing:1px}
-#achvToast .t3{color:#9a9a9a;font-size:12px;margin-top:3px}
+#achvToast{position:fixed;z-index:55;right:24px;bottom:96px;pointer-events:none;
+  display:grid;grid-template-columns:38px minmax(0,1fr);align-items:center;gap:12px;
+  width:min(322px,92vw);padding:12px 14px;color:#f7f4ed;background:#101519f7;
+  border:1px solid #786846;border-left:4px solid #ffc765;box-shadow:0 5px 20px #0008;
+  font:14px/1.3 system-ui,sans-serif;transition:opacity .2s}
+#achvToast.leaving{opacity:0}
+#achvToast svg{width:100%;color:#ffc765}
+#achvToast .t1{display:flex;justify-content:space-between;gap:6px;color:#ffcf7d;font-weight:700;font-size:11px;letter-spacing:.04em}
+#achvToastName{font-size:16px;font-weight:650;margin-top:2px}
+#achvToastDesc{color:#ced4d6;font-size:13px;margin-top:2px}
+body.touch #achvToast{left:50%;transform:translateX(-50%);right:auto;bottom:auto;top:calc(8px + env(safe-area-inset-top,0px));
+  grid-template-columns:24px minmax(0,1fr);gap:7px;padding:5px 8px;width:min(276px,92vw)}
+body.touch #achvToastName{font-size:14px}
+body.touch #achvToastDesc{font-size:12px}
+@media(orientation:landscape) and (max-width:900px){
+  body.touch #achvToast{width:min(238px,28vw)}
+  body.touch #achvToast :is(#achvToastDesc,#achvToastCount){display:none}
+}
+@media(orientation:landscape) and (max-width:710px){
+  body.touch #achvToast{width:min(250px,57vw);top:calc(66px + env(safe-area-inset-top,0px))}
+  body.touch:has(#achvToast:not(.hidden)) #hud #msgs{top:38%}
+}
+@media(orientation:portrait) and (max-width:560px){
+  body.touch #achvToast{top:calc(190px + env(safe-area-inset-top,0px))}
+  body.touch:has(#achvToast:not(.hidden)) #hud #msgs{top:max(32%,calc(264px + env(safe-area-inset-top,0px)))}
+}
+@media(prefers-reduced-motion:reduce){#achvToast{transition:none}}
 #achvGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;max-height:62vh;overflow-y:auto;padding:4px}
 #achv{z-index:44}
 #term{z-index:45}
@@ -301,10 +324,16 @@ body.touch #deskKeys,body.touch #quickStrip{display:none}
 <div id="damageVg"></div><div id="gasVg"></div><div id="maskVg"></div>
 <div id="nvgVg"></div>
 <div id="warheadHud" class="hidden"></div>
-<div id="achvToast" class="hidden">
-  <div class="t1"><span data-en="Achievement unlocked">成 就 解 锁</span> <span id="achvToastIcon"></span></div>
-  <div class="t2" id="achvToastName"></div>
-  <div class="t3" id="achvToastDesc"></div>
+<div id="achvToast" class="hidden" role="status" aria-live="polite" aria-atomic="true">
+  <svg aria-hidden="true" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2">
+    <path d="M10 5h20v7c0 8-4 13-10 13S10 20 10 12zM10 8H4v3c0 5 3 8 8 8M30 8h6v3c0 5-3 8-8 8M20 25v7m-7 0h14m-17 4h20"/>
+    <path d="M15 14l4 4 6-7"/>
+  </svg>
+  <div>
+    <div class="t1"><span id="achvToastLabel"></span><span id="achvToastCount"></span></div>
+    <div id="achvToastName"></div>
+    <div id="achvToastDesc"></div>
+  </div>
 </div>
 <div id="flash"></div>
 <div id="fpsHud"></div>

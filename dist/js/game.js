@@ -121,6 +121,8 @@ window.SCP = window.SCP || {};
   G.setFog = setFog;
 
   G.init = function (seed,skipIntake,mapVersion=11) {
+    G.consoleUsed=false;
+    G.beginAchievements();
     G.seed = seed;
     G.rng = S.makeRng(seed + ':run');
     const canvas = $('c');
@@ -694,6 +696,7 @@ window.SCP = window.SCP || {};
       setFog('facility');
       $('fade').style.opacity = '0';
       G.subtitle('你从黑暗中跌了出来，浑身沾满腐蚀性的黏液。');
+      G.achv('aPD');
       G.msg('逃出了口袋维度', '#7fbf6a');
     }, 900);
   }
@@ -813,6 +816,8 @@ window.SCP = window.SCP || {};
         G.lastCellKey = ck;
         const cell = G.layout.get(S.colOf(p.x), S.rowOf(p.z));
         if (cell) {
+          if (cell.special?.type === 'room914') G.achv('a914');
+          if (cell.special?.type === 'room008') G.achv('a008');
           cell.visited = true;G.loops.amb?.zone?.(cell.zone,cell.special?.type);
           updateZoneTag();
         }
@@ -877,6 +882,7 @@ window.SCP = window.SCP || {};
       const pk = hintTarget.pk;
       if(cabinet049(pk)||S.r6SidePickupBlocked?.(G,pk)){A.beepDeny();return;}
       if (G.inv.add(pk.id)) {
+        G.awardPickup(pk.id);
         pk.taken = true;
         pk.sprite.visible = false;
         A.pickup();

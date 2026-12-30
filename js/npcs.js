@@ -51,8 +51,10 @@ window.SCP = window.SCP || {};
       x: W.spawn.p096 ? W.spawn.p096.x : 0,
       z: W.spawn.p096 ? W.spawn.p096.z : 0,
       state: 'idle', t: 0, yaw: game.rng.range(0, 6.28),
+      stage096:0,incident096:0,panel096:1,
       path: null, repath: 0, sob: null, scream: null, stun: 0
     };
+    if(W.server096)N.p096.yaw=W.server096.yaw;
     N.p096.mesh.position.set(N.p096.x, 0, N.p096.z);
     N.p096.mesh.rotation.y = N.p096.yaw;
     N.p096.sitPose = true;
@@ -354,30 +356,97 @@ window.SCP = window.SCP || {};
       u.armL.rotation.x = sw * 0.5; u.armR.rotation.x = -sw * 0.5;
     };
 
+    // stage 0: waiting, 1: guard encounter, 2: access, 3: inside.
+    // Keep the guard's target separate from a player face exposure.
+    function serverEvent(p,dt,restore=false){
+      const room=W.server096;
+      if(!room)return false;
+      const {guard,flash,at,local,spawn,yaw}=room;
+      const {u,v}=local(game.player),inside=game.area==='facility'&&Math.abs(v)<3.94&&Math.abs(u)<3.94;
+      const near=inside&&game.breach&&game.state==='play';
+      // An existing pursuit must not be redirected to the scripted victim.
+      if(!restore&&p.state!=='idle'){room.setOpen(true);return false;}
+      if(!restore&&p.stage096===0){
+        if(Math.hypot(p.x-spawn.x,p.z-spawn.z)>3.8)return false;
+        if(!near)return true;
+      }
+      if(!p.stage096&&near&&!restore){
+        p.stage096=1;p.incident096=0;
+        game.achv('a096');
+        game.subtitle('警卫：“退后！别看它的脸！”');
+      }
+      const previous=p.incident096;
+      if(p.stage096===1&&!restore)p.incident096+=dt;
+      const t=p.incident096;
+      const crossed=time=>previous<time&&t>=time;
+      if(crossed(2.4))A.scream096Start();
+      if(crossed(5.4))A.neckSnap();
+      if(t>=11&&p.stage096===1){
+        p.stage096=2;
+        if(near)game.subtitle('机房闸门已打开。避开它的正脸。');
+      }
+      const down=S.clamp((t-5.4)/.48,0,1);
+      const spot=at(2.19,1.05+Math.min(1,t/4)*.81);
+      guard.position.set(spot.x,.18*down,spot.z);
+      guard.rotation.set(down*Math.PI/2,yaw+Math.PI+.05*Math.sin(t*12)*(1-down),0,'YXZ');
+      const firing=t>1.05&&t<5.3&&(t<1.64||t>2.06&&t<2.68||t>4.61);
+      const shot=firing&&Math.floor(previous*8)!==Math.floor(t*8);
+      if(shot)A.sample('gunshot',.53,spot.x,spot.z);
+      if(shot)room.flashTime=.052;
+      flash.visible=room.flashTime>0;
+      room.flashTime=Math.max(0,(room.flashTime||0)-dt);
+      guard.userData.armR.rotation.x=down?0:-1.38-(flash.visible?.09:0);
+      guard.userData.armL.rotation.x=down?0:-1.32;
+      if(p.stage096<=1){
+        const rush=S.clamp((t-4.52)/.88,0,1),returning=S.clamp((t-6.65)/2.22,0,1);
+        const pos=at(2.15,-.97+2.29*(rush-returning));
+        p.x=pos.x;p.z=pos.z;p.yaw=yaw;
+        p.mesh.position.set(p.x,0,p.z);
+        p.mesh.rotation.y=yaw+(t>6.65&&t<8.87?Math.PI:0);
+        const sitting=t<2.4||t>=9;
+        S.characters.pose096(p.mesh,sitting);
+        if(!sitting){
+          const u=p.mesh.userData,step=Math.sin(t*14)*(t>4.52&&t<5.4||t>6.65?.55:.06);
+          u.legL.rotation.x=step;u.legR.rotation.x=-step;
+          u.armL.rotation.x=-2.2+step;u.armR.rotation.x=-2.2-step;
+        }
+        if(p.sob)p.sob.set(near&&sitting?.16:0,.1);
+        room.setOpen(false,restore);
+        return true;
+      }
+      if(p.stage096===2&&near&&u>1.69&&Math.abs(v)<3.2&&!restore){
+        p.stage096=3;
+        game.subtitle('机房断电。关主电源，开启燃油泵和发电机。');
+      }
+      room.setOpen(p.stage096===2||p.panel096===6||p.state!=='idle',restore);
+      if(p.state==='idle'&&(p.stage096===2||!inside||u<1.24)){
+        if(p.sob)p.sob.set(near?.14:0,.2);
+        return true;
+      }
+      return false;
+    }
+    N.sync096=()=>serverEvent(N.p096,0,true);
     N.update096 = function (dt) {
       const p = N.p096;
       const g = game;
-      if (!W.spawn.p096) return;
+      if (!W.spawn.p096||serverEvent(p,dt)) return;
       p.t += dt;
       const px = g.player.x, pz = g.player.z;
       const d = S.dist2d(p.x, p.z, px, pz);
       if (p.state === 'idle') {
         if (p.sob) p.sob.set(S.clamp(0.5 - d / 26, 0, 0.35), 0.2);
         if (g.state === 'play' && g.area === 'facility' && !g.blinking && !g.notarget && d < 24) {
-          const head=p.mesh.userData.head;
-          p.mesh.updateWorldMatrix(true,true);
-          const face=head.getWorldPosition(p.faceWorld||(p.faceWorld=new THREE.Vector3()));
-          const visible=S.nav.faceVisible(g,p,px,pz) && g.pointInView(face) && g.canSeePoint(face.x,face.z,face.y);
+          const visible=S.nav.faceVisible(g,p,px,pz);
           if (visible) {
             p.seen=1;
-            {
-              p.state = 'enrage'; p.t = 0;
-              S.characters.pose096(p.mesh,false);
-              S.audio.scream096Start();
-              if (p.sob) p.sob.set(0, 0.1);
-              g.subtitle('你看到了它的脸。');
-              g.msg('SCP-096 已被触发', '#c33');
-            }
+            p.state = 'enrage'; p.t = 0;
+            W.server096?.setOpen(true);
+            g.achv('a096');
+            S.characters.pose096(p.mesh,false);
+            S.audio.scream096Start();
+            if (p.sob) p.sob.set(0, 0.1);
+            g.subtitle('你看到了它的脸。');
+            g.msg('SCP-096 已被触发', '#c33');
           } else p.seen = 0;
         } else p.seen = 0;
       } else if (p.state === 'enrage') {

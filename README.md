@@ -2,6 +2,14 @@
 
 这是独立的浏览器同人重制版，以 Regalis 的 PC 原作 **1.3.11** 为对照。游戏本体不联网，不下载外部素材。
 
+## R11.1 · 机房、门禁和成就提示
+
+进入重收容区机房的观察通道后，等待警卫事件结束再进入。避免直视面部。恢复供电时，关闭主电源、打开燃油泵和发电机。侧室门增加双面编号牌与门禁灯。每一局重新达成成就都会显示提示，存档保留本局记录。
+
+Wait for the server bay shutters to open. Avoid looking directly at the face. Turn the main supply off and the pump and generator on. The first award in a new playthrough shows a notification even when the achievement was previously unlocked.
+
+[事件依据、实现差异与测试](docs/R11.1.md)
+
 ## R11 · 设施改线与地下巡逻
 
 新游戏采用错位联络道。860 蓝钥匙只在轻收容区的小型收容间生成，配对木门位于入口区。地下冷库三只 939 各走自己的固定路线。新局取消装饰升降机。[官方依据、兼容性与玩法](docs/R11.md)

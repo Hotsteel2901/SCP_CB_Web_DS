@@ -21,6 +21,7 @@
     static:{d:.76,f:75,decay:6,noise:.91,metal:.02,shape:'circuit'},
     breach:{d:1.6,f:154,decay:3.2,noise:.38,metal:.46,shape:'throat'},
     whistle:{d:1.32,f:260,decay:4.5,noise:.53,metal:.08,shape:'throat'},
+    gunshot:{d:.43,f:124,decay:21,noise:1.44,metal:.13,shape:'shot'},
     fracture:{d:.61,f:68,decay:10,noise:.47,metal:.6,shape:'impact'},
     beacon:{d:.82,f:682,decay:4,noise:.04,metal:.19,shape:'deny'},
     scrape:{d:.82,f:117,decay:3,noise:.76,metal:.18,shape:'motor'},
@@ -37,6 +38,10 @@
       low+=(w-low)*(.032+q.metal*.08); high+=(w-high)*.56;
       let freq=q.f*(1+(variation-1)*.025), amp=Math.exp(-q.decay*t), motion=1;
       switch(q.shape){
+      case 'shot':
+        freq*=.61+1.5*Math.exp(-t*56);
+        amp+=.095*Math.exp(-Math.abs(t-.087)*49)+.039*Math.exp(-Math.abs(t-.158)*35);
+        break;
       case 'impact': freq*=.72+.48*Math.exp(-22*t); motion=.80+.20*Math.sin(100*t)**2; break;
       case 'motor': freq*=.86+(Math.sin(Math.PI*u)**1.4)*.72; amp=.65*Math.sin(Math.PI*u)**.6+.3*Math.exp(-15*t); motion=.55+.45*Math.sin(83*t)**2; break;
       case 'ok': freq*=u>.42?1.498:1; motion=u>.36&&u<.45?.12:1; break;
