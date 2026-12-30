@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const observed=[], legacy=[];
 const legacyProgress=[];
 let totals=0, readers=0;
-for(const [seed,version] of [['DEAD-CIRCUIT-06',6],['DOOR-173-R6',5],...Array.from({length:5},(_,i)=>['R5/return/'+i,5]),...[6,9,10].flatMap(v=>Array.from({length:+process.env.SEEDS||32},(_,i)=>['实几何/R8/'+i,v]))]){
+for(const [seed,version] of [['DEAD-CIRCUIT-06',6],['DOOR-173-R6',5],...Array.from({length:5},(_,i)=>['R5/return/'+i,5]),...[6,9,10,11].flatMap(v=>Array.from({length:+process.env.SEEDS||32},(_,i)=>['实几何/R8/'+i,v]))]){
  const [layout,w]=world(seed,version);
  for(const d of layout.doors)d.amount=1;
 
@@ -53,7 +53,7 @@ for(const [seed,version] of [['DEAD-CIRCUIT-06',6],['DOOR-173-R6',5],...Array.fr
  }
 }
 assert.deepEqual(observed,[]);
-console.log(`PASS ${totals} R6/R9/R10 facility portals: player-radius clearance through both mouths; ${readers} reader approaches, closed intact panels block traversal`);
+console.log(`PASS ${totals} R6/R9/R10/R11 facility portals: player-radius clearance through both mouths; ${readers} reader approaches, closed intact panels block traversal`);
 console.log(`Legacy v5: ${legacy.length} portals have less than 3m of straight clear approach, not counted as validated R6 geometry`);
 
 console.log('Legacy v5 quarter-metre flood:',JSON.stringify(legacyProgress));

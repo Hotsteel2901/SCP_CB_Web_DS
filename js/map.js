@@ -1358,8 +1358,9 @@ window.SCP = window.SCP || {};
     const EXTRA_ROOMS = S.ROOMS || {};
     W.rooms = {};
     for(const c of L.cells.values()){
-      if(c.sideType)S.decorateR6Side?.(RCTX,c,c.sideType);
-      else if(c.hallType)S.decorateR6Halls?.(RCTX,c,c.hallType);
+      if(c.hallType==='room860'||c.legacyForest)S.decorateR6Side?.(RCTX,c,'room860');
+      else if(c.sideType)S.decorateR6Side?.(RCTX,c,c.sideType);
+      else if(c.hallType)S.decorateR6Halls?.(RCTX,c,c.hallType==='room2elevator'&&!c.hallNarrative?'filterGallery':c.hallType);
     }
     for (const cell of L.cells.values()) {
       if (!cell.special) continue;
@@ -1446,7 +1447,8 @@ window.SCP = window.SCP || {};
       if (!cell.items.length) continue;
       let opens = 0;
       for (const d in S.DIRS) if (cell.open[d]) opens++;
-      const lim = opens >= 2 ? 1.3 : 2.6;
+      // Side-suite partitions begin 1.1 m off the centreline.
+      const lim = cell.sideType || cell.hallType==='room860' || cell.legacyForest ? .72 : opens >= 2 ? 1.3 : 2.6;
       for (const it of cell.items) {
         const dx = S.clamp(it.dx, -lim, lim);
         const dz = S.clamp(it.dz, -lim, lim);

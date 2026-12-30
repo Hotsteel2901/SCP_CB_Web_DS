@@ -35,7 +35,7 @@ window.SCP = window.SCP || {};
 
   // Each wing has its own junction graph. Subdivide links into real, playable
   // corridor cells, then attach labs only where a single doorway is possible.
-  function buildWing(z, rng, get, cells, link) {
+  function buildWing(z, rng, get, cells, link, district) {
     const light=z.name==='LCZ', heavy=z.name==='HCZ';
     const width=light?6:heavy?5:4;
     const left=4-2*rng.int(1,width-2);
@@ -60,7 +60,16 @@ window.SCP = window.SCP || {};
     }
     // Random spanning tree, then independent circuits. Each extra link
     // can be taken out of service without cutting the route to any lab.
-    for(const edge of rng.shuffle(edges)){
+    // R11: parallel through aisles linked by a service spine. Each pair of
+    // adjacent cross aisles has a different transfer point. The remaining
+    // links below become detours, including the optional encounter routes.
+    const order=rng.shuffle(edges);
+    if(district){
+      const columns=rng.shuffle(Array.from({length:width},(_,i)=>left+2*i));
+      const spine=([a,b])=>a.r===b.r || a.c===columns[(a.r-z.r0-1)/2];
+      order.sort((a,b)=>Number(spine(b))-Number(spine(a)));
+    }
+    for(const edge of order){
       const [a,b]=edge.map(root);
       if(a===b)extras.push(edge);
       else {groups.set(a,b);join(edge);}
@@ -97,7 +106,7 @@ window.SCP = window.SCP || {};
   }
 
   function genOnce(seedStr, revision) {
-    const version=revision===9?6:revision;
+    const version=revision>=9?6:revision;
     const rng = S.makeRng(seedStr);
     const cells = new Map();
     const get = (c, r) => cells.get(S.key(c, r));
@@ -133,8 +142,8 @@ window.SCP = window.SCP || {};
       }
     }
 
-    if(revision===9){
-      for(const z of zones)if(!buildWing(z,rng,get,cells,link))return null;
+    if(revision>=9){
+      for(const z of zones)if(!buildWing(z,rng,get,cells,link,revision===11))return null;
     } else if(version===6) {
       // Alternate long halls and side rooms. Main routes never pass through a locked laboratory.
       const ensure=(x,r)=>{let c=get(x,r);if(!c){c=makeCell(x,r);cells.set(S.key(x,r),c);}return c;};
@@ -261,7 +270,7 @@ window.SCP = window.SCP || {};
     // Route distance is measured along passages, including bends. Rank
     // each objective relative to its wing entrance, before random labs.
     const depths=new Map();
-    if(revision===9)for(const z of zones){
+    if(revision>=9)for(const z of zones){
       const first=get(4,z.r0),q=[first];
       depths.set(first,0);
       for(const c of q)for(const [side,{dc,dr}] of Object.entries(S.DIRS)){
@@ -275,7 +284,7 @@ window.SCP = window.SCP || {};
       room008:.85,room079:.32,eleccenter:.1,sroom:.53,gateaentrance:.92};
     function place(zone, type, doorLevel, fromEnd, minDist) {
       let pool = fromEnd ? endroomsOf(zone) : corridorsOf(zone);
-      if(revision===9){
+      if(revision>=9){
         if(!fromEnd){
           pool=pool.filter(c=>c.hazardRoute);
         }else if(type in ranks){
@@ -358,7 +367,7 @@ window.SCP = window.SCP || {};
     ];
     // Stable order preserves R5/R6 door IDs. New runs reserve the critical
     // path first, so a low-priority room cannot take the early card slot.
-    if(revision===9)plan.sort((a,b)=>Number(b[1] in ranks)-Number(a[1] in ranks));
+    if(revision>=9)plan.sort((a,b)=>Number(b[1] in ranks)-Number(a[1] in ranks));
     for(const args of plan)place(...args);
 
     for (const cell of cells.values()) {
@@ -506,15 +515,28 @@ window.SCP = window.SCP || {};
   function finishLayout(L,seed){
     L.originalSeed=seed;
     if(L.version===6){S.assignR6Side?.(L);S.assignR6Halls?.(L);}
+    // Keep old door IDs intact. A forest vestibule needs a straight EZ
+    // passage, never a side compartment, encounter route or transit span.
+    const candidates=[...L.cells.values()].filter(c=>c.zone==='EZ'&&!c.special&&!c.sideType&&!c.hazardRoute&&
+      Object.values(c.open).filter(Boolean).length===2&&(c.open.n&&c.open.s||c.open.e&&c.open.w));
+    const empty=candidates.filter(c=>!c.hallType);
+    const choices=empty.length?empty:candidates;
+    if(choices.length){
+      choices.sort((a,b)=>a.r-b.r||a.c-b.c);
+      const vestibule=choices[Math.floor(choices.length*.6)];
+      if(L.version===5)vestibule.legacyForest=true;
+      else vestibule.hallType='room860';
+    }
     return L;
   }
-  S.genLayout=function(seed,version=10){
+  S.genLayout=function(seed,version=11){
     for(let i=0;i<30;i++){
       const L=genOnce(seed+(i?'#'+i:''),version===10?9:version);
-      if(L&&version===10){
+      if(L&&version>=10){
         finishLayout(L,seed);
+        if(version===11&&![...L.cells.values()].some(c=>c.hallType==='room860'))continue;
         for(const zone of ['LCZ','HCZ','EZ'])extendWing(L,zone);
-        L.revision=10;
+        L.revision=version;
         if(S.checkSolvable(L))return L;
         continue;
       }

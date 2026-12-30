@@ -12,13 +12,14 @@ S.assignR6Halls=function(L){
   if(L.version!==6)return;
   for(const c of L.cells.values()){delete c.hallType;delete c.hallDuck;delete c.hallNarrative;}
   const rng=S.makeRng(L.seed+':R6-hall-forms');
+  const service=L.revision>=11?'filterGallery':'room2elevator';
   const list=[...L.cells.values()].filter(c=>!c.bypass&&!c.special&&!c.sideType&&['LCZ','HCZ','EZ'].includes(c.zone));
   for(const c of list){
     const ds=openDirs(c),n=ds.length,t=straight(ds);
     let pool=[];
     if(c.zone==='LCZ'){
       if(n===2&&ds.every(d=>plain(c.doors[d])))pool=[t?'room2doors':'lockroom'];
-      else if(t)pool=['room2elevator','room2elevator',null];
+      else if(t&&L.revision<11)pool=[service,service,null];
     }else if(c.zone==='HCZ'){
       if(n===2&&t)pool=['room2pit','room2pit',null];
       if(n===3)pool=['room3pit','room3tunnel','room3tunnel'];
@@ -31,7 +32,7 @@ S.assignR6Halls=function(L){
   }
   // Preserve one physical room of the three HCZ branching forms and EZ destinations if geometry permits.
   for(const [zone,id,match] of [
-    ['LCZ','room2elevator',(c,k)=>straight(k)],
+    ['LCZ',service,(c,k)=>straight(k)],
     ['HCZ','room2pit',(c,k)=>straight(k)],['HCZ','room3pit',(c,k)=>k.length===3],
     ['HCZ','room3tunnel',(c,k)=>k.length===3],['HCZ','room4pit',(c,k)=>k.length===4],
     ['EZ','room2servers2',(c,k)=>straight(k)],
@@ -41,6 +42,7 @@ S.assignR6Halls=function(L){
     const cand=list.filter(c=>c.zone===zone&&match(c,openDirs(c))&&(!c.hallType||list.filter(k=>k.hallType===c.hallType).length>1));
     if(cand.length)rng.pick(cand).hallType=id;
   }
+  // No decorative lift doors in new games. Only connected shafts get panels.
   const elevator=list.filter(c=>c.hallType==='room2elevator').sort((a,b)=>b.r-a.r||a.c-b.c)[0];
   if(elevator)elevator.hallNarrative=true;
   const duck=list.find(c=>c.hallType==='room3pit');if(duck)duck.hallDuck=true;
@@ -68,6 +70,19 @@ S.decorateR6Halls=function(ctx,c,id){
       {n:0,s:Math.PI,e:-Math.PI/2,w:Math.PI/2}[dir],3.0,.57);
   };
   const closed=dirs.filter(d=>!c.open[d]), wall=closed[0];
+  if(id==='filterGallery'){
+    for(const d of closed){
+      along(d,m.dark,6.35,.22,2.6,0,1.4,3.62,true);
+      for(const u of [-2.34,-.78,.78,2.34]){
+        along(d,m.metal,1.42,.35,2.16,u,1.35,3.44,true);
+        for(let row=0;row<9;row++)along(d,m.trim,1.22,.16,.08,u,.61+row*.18,3.21);
+        along(d,m.copper,.07,.16,2.25,u+.68,1.38,3.18);
+      }
+      along(d,m.lightPanel,4.2,.16,.08,0,2.89,3.23);
+    }
+    light(0xc8e5f0,.65,0,0);
+    return true;
+  }
   if(pitIds.has(id)){
     // Actual floor replacement: below-deck and rails. Every existing port keeps its own continuous 2.7m deck.
     box(m.dark,8.36,.27,8.36,0,-1.62,0);

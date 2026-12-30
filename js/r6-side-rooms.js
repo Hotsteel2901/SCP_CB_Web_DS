@@ -111,6 +111,75 @@
 
   S.decorateR6Side=function(ctx,c,id){
     const k=grid(ctx,c),g=ctx.game;
+    if(id==='room860'){
+      // Independent wood-panelled recess. The through aisle stays clear.
+      const board=S.fx.cv(256,512),pen=board.getContext('2d'),grain=S.makeRng('vestibule/oak');
+      pen.fillStyle='#724228';pen.fillRect(0,0,256,512);
+      for(let i=0;i<520;i++){
+        const x=grain.range(-6,262);
+        pen.lineWidth=grain.range(.35,2.3);
+        pen.strokeStyle=i%3?'rgba(39,16,7,.20)':'rgba(221,153,91,.24)';
+        pen.beginPath();
+        for(let y=0;y<=512;y+=8){
+          const bend=5*Math.sin(.014*y+.04*x)+1.6*Math.cos(.035*y+.07*x);
+          pen.lineTo(x+bend+grain.range(-.45,.45),y);
+        }
+        pen.stroke();
+      }
+      const map=new THREE.CanvasTexture(board);
+      map.colorSpace=THREE.SRGBColorSpace;
+      const oak=S.fx.std({map,normalStrength:0,roughness:.89,metalness:0});
+      const brass=S.fx.std({color:0xb39860,roughness:.36,metalness:.62});
+      const {m,box}=k;
+      // A two-faced door separates the two ends of the test enclosure.
+      // The adjacent public passage remains an independent walking lane.
+      box(m.navy,.17,3.38,4.12,1.18,1.69,0);
+      box(m.metal,2.62,.2,4.12,2.47,3.28,0,false);
+      box(m.trim,2.62,3.18,.18,2.47,1.59,0);
+      const faces=[];
+      for(const side of [-1,1]){
+        const yaw=side>0?0:Math.PI;
+        box(oak,1.55,2.59,.08,2.45,1.295,side*.115,false);
+        for(const u of [-1,1]){
+          box(m.metal,.14,2.74,.24,2.45+u*.85,1.37,side*.19,false);
+          for(const y of [.63,1.91]){
+            box(m.dark,.58,1.01,.055,2.45+u*.35,y,side*.17,false);
+            box(oak,.50,.93,.065,2.45+u*.35,y,side*.20,false);
+          }
+          box(m.lightPanel,.075,1.64,.08,2.45+u*1.08,1.52,side*.19,false);
+        }
+        box(m.trim,1.8,.16,.24,2.45,2.68,side*.19,false);
+        box(brass,.12,.33,.13,1.88,1.12,side*.26,false);
+        box(brass,.31,.055,.17,1.98,1.20,side*.34,false);
+        box(m.dark,.035,.08,.035,1.88,1.05,side*.34,false);
+        k.sign('SCP-860-1','FOREST ACCESS',2.45,2.96,side*.20,yaw);
+        k.light(0xffd99e,.72,2.42,side*1.39);
+        const face={...k.xy(2.25,side*.48),cell:c,approach:k.xy(2.25,side*1.85),
+          exit:{...k.xy(2.45,-side*1.64),yaw:yaw+k.ry,pitch:0}};
+        faces.push(face);
+        face.available=()=>g.layout.get(S.colOf(g.player.x),S.rowOf(g.player.z))===c&&
+          (k.ry?g.player.x-S.worldX(c.c):g.player.z-S.worldZ(c.r))*side>0&&
+          (k.ry?S.worldZ(c.r)-g.player.z:g.player.x-S.worldX(c.c))>1.25;
+        k.use(2.25,side*.48,()=>g.inv.has('key860')?g.enterForest(face):g.msg('需要 SCP-860。'),
+          ()=>g.inv.has('key860')?'[E] 用蓝钥匙打开木门':'木门锁住了 · 需要 SCP-860',1.85,()=>!face.available());
+      }
+      ctx.W.forestDoors=faces;
+      ctx.W.forestDoor=faces[1];
+      // Recessed observation booth opposite the lock.
+      const glass=S.fx.std({color:0x587484,metalness:.15,roughness:.18,transparent:true,opacity:.32});
+      box(m.navy,.15,.98,4.76,-2.34,.49,0);
+      box(m.trim,.24,.16,4.82,-2.34,1.05,0);
+      box(glass,.045,1.47,4.62,-2.34,1.855,0);
+      box(m.navy,.22,.66,4.76,-2.34,2.91,0);
+      for(const u of [-2.33,0,2.33])box(m.trim,.2,1.55,.09,-2.34,1.85,u,false);
+      for(const u of [-2.35,2.35])box(m.navy,1.48,3.23,.12,-3,1.615,u);
+      for(const u of [-1.35,1.35]){
+        box(m.dark,.29,.65,.94,-3.32,1.34,u,false);
+        box(m.screen,.02,.46,.79,-3.16,1.36,u,false);
+        box(m.lightPanel,.26,.08,1.3,-3.02,2.62,u,false);
+      }
+      return;
+    }
     if(id==='room2scps'){
       partition(k,-1,[-1.92,1.92]);partition(k,1,[-1.92,1.92]);
       for(const [side,z,flag,title,sub,items] of [

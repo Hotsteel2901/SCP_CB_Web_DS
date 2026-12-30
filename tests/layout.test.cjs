@@ -66,7 +66,7 @@ test('1000 seeds: symmetric room links, connected map, tier routes exist',()=>{
 test('original blink tick windows: all three difficulties, seeded/snapshot-stable',()=>{
   for(let i=0;i<160;i++){const [a,b,c]=['safe','euclid','keter'].map(d=>S.progress.blinkWindow('S',d,i));assert.ok(a>=490/42&&a<=700/42&&b>=455/42&&b<=665/42&&c>=420/42&&c<=630/42);assert.ok(a>b&&b>c);assert.equal(a,S.progress.blinkWindow('S','safe',i));}
 });
-console.log('R10 room counts: '+JSON.stringify(Object.fromEntries([...histogram].sort((a,b)=>a[0]-b[0]))));
+console.log('R11 room counts: '+JSON.stringify(Object.fromEntries([...histogram].sort((a,b)=>a[0]-b[0]))));
 test('v5 layout preserved; doors reject crossing checkpoint locks independently of card level',()=>{
  const legacy=S.genLayout('DOOR-173-R6',5);assert.equal(legacy.cells.size,192);assert.equal(legacy.doors[9].c,6);assert.equal(legacy.doors[9].r,3);
  const l=S.genLayout('R6/physical-cards'),rm=Object.fromEntries([...l.cells.values()].filter(c=>c.special).map(c=>[c.special.type,c]));

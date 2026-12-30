@@ -75,7 +75,7 @@
   function apply() {
     picker.value = t('zh', 'en');
     document.documentElement.lang = picker.value;
-    document.title = t('SCP：收容失效 — Web 同人重制 R10', 'SCP: Containment Breach — Dead Circuit R10');
+    document.title = t('SCP：收容失效 — Web 同人重制 R11', 'SCP: Containment Breach — Dead Circuit R11');
     $('seedInput').placeholder = t('留空 = 随机', 'Blank for random');
     $('conInput').setAttribute('aria-label', t('控制台命令', 'Console command'));
     for (const node of document.querySelectorAll('#menu .help, #menu .credit')) {
@@ -138,7 +138,7 @@
     ['启动电梯 — 顶层平台','Start the platform lift'],['启动电梯并开启撤离倒计时','Start the lift and evacuation countdown'],
     ['取消远程引爆','Disable remote detonation'],['启动远程引爆','Enable remote detonation'],
     ['拉下闸门：关闭阿尔法核弹头','Disarm Alpha warheads'],['推上闸门：武装阿尔法核弹头','Arm Alpha warheads'],
-    ['用蓝钥匙打开门','Open with the blue key'],['进入维护层电梯','Enter maintenance lift'],
+    ['用蓝钥匙打开木门','Unlock the wooden door with the blue key'],['木门锁住了 · 需要 SCP-860','Locked wooden door · SCP-860 required'],['在入口区寻找 SCP-860-1 标记的木门。','Look for the wooden door marked SCP-860-1 in the Entrance Zone.'],['进入维护层电梯','Enter maintenance lift'],
     ['输入维护通道密码','Enter maintenance code'],['维护层电梯 → 重收容区','Maintenance lift → Heavy Containment'],
     ['维护电梯 → 入口区','Maintenance lift → Entrance Zone'],['查看监控画面','View monitor'],
     ['捡起一块诱饵','Pick up bait'],['释放隔离间里的宿主','Release the host'],

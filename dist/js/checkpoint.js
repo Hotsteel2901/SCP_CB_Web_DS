@@ -11,7 +11,7 @@ window.SCP = window.SCP || {};
   const nums = ['coffinExposure','time','hp','stamina','blink','blinkCount','doorsOpened','blinkTimer','blinkWindow','recallTimer','recallWindow','noDrain','lightsOut','regent','holeCool','healOverTime','blurTime'];
   const flags = ['storage939Gate','audio106','magnets106','maintenancePowered','sideMaynard','sideHarp','sideConference','sideDrL','sideDrLEcho','sideArchiveHint','side714','side1025','side860','side427','generator049','feed049','baitTaken','released035','lockdownLifted','sealed008','power','remoteDoors','warheadsOn','remoteDet','contained106','recallBait','tunnelCode','gateUnlocked','blinking'];
   const npcKeys = ['p173','p106','p096','p049','p939','p966','p1048','p513','p035','p0492','dclass'];
-  const npcFields = ['placed','warned','seenT','hit','laugh','moan','hasLastSeen','lastSeenX','lastSeenZ','buttonTimer','naturalRise','fatigue','hunt','x','y','z','yaw','state','t','active','scripted','moving','dead','nextPuddle','puddleLife','chaseLimit','unseen','postCooldown','disabled','announced','stun','breakT','breaks','reloc','cool','sitPose','life','atk','on','seen','warn','touched','spoken','lastHeardX','lastHeardZ','lastHeardTTL'];
+  const npcFields = ['patrolIndex','placed','warned','seenT','hit','laugh','moan','hasLastSeen','lastSeenX','lastSeenZ','buttonTimer','naturalRise','fatigue','hunt','x','y','z','yaw','state','t','active','scripted','moving','dead','nextPuddle','puddleLife','chaseLimit','unseen','postCooldown','disabled','announced','stun','breakT','breaks','reloc','cool','sitPose','life','atk','on','seen','warn','touched','spoken','lastHeardX','lastHeardZ','lastHeardTTL'];
   const roomFields = ['type','done','count','timer','phase','loops','armed'];
   const npcFlags = new Set(['placed','warned','hasLastSeen','naturalRise','hunt','active','scripted','moving','dead','disabled','announced','sitPose','on']);
   const isRecord = x => x !== null && typeof x === 'object' && !Array.isArray(x);
@@ -24,6 +24,7 @@ window.SCP = window.SCP || {};
     if (n.target != null && !(coord(n.target.x) && coord(n.target.z))) return false;
     return npcFields.every(k => {
       if (!Object.hasOwn(n,k)) return true;
+      if (k === 'patrolIndex') return Number.isInteger(n[k]) && n[k]>=0 && n[k]<4;
       if (k === 'state') return label(n[k]);
       if (npcFlags.has(k)) return isFlag(n[k]);
       return ['x','y','z'].includes(k) ? coord(n[k]) : finite(n[k]);
@@ -43,7 +44,7 @@ window.SCP = window.SCP || {};
        (!['stamEffect','blinkEffect'].includes(k) || finite(v.mult))));
   }
   function supported(s) {
-    return s?.v === 1 && (s.layoutVersion === undefined || [5,6,9,10].includes(s.layoutVersion));
+    return s?.v === 1 && (s.layoutVersion === undefined || [5,6,9,10,11].includes(s.layoutVersion));
   }
   const pick = (o, fields) => Object.fromEntries(fields.filter(k => ['number','string','boolean'].includes(typeof o[k]) && (typeof o[k] !== 'number' || Number.isFinite(o[k]))).map(k => [k,o[k]]));
   const keyItem = id => id === null || typeof id === 'string' && Object.hasOwn(S.ITEMS,id);
@@ -277,7 +278,15 @@ window.SCP = window.SCP || {};
     if (g.layout.doors.length !== s.doors.length) throw new Error('门控快照与地图不匹配');
     g.breach=true; g.introLock173=false; g.introSteps=[];
     Object.assign(g,pick(s.fields,[...nums,...flags])); Object.assign(g.player,pick(s.player,['x','z','yaw','pitch']));
-    g.inv.slots=s.slots.slice(); if(s.equipped)Object.assign(g.inv.equipped,pick(s.equipped,['gasmask','snav','radio']));
+    // Older worlds had two 860 sources. Keep the machine transaction,
+    // then the first occupied slot, then an intentional drop or the LCZ key.
+    let hasKey=s.s914.item==='key860'||s.s914.pending==='key860';
+    g.inv.slots=s.slots.map(id=>{
+      if(id!=='key860')return id;
+      if(hasKey)return null;
+      hasKey=true;return id;
+    });
+    if(s.equipped)Object.assign(g.inv.equipped,pick(s.equipped,['gasmask','snav','radio']));
     Object.assign(g.worn,pick(s.worn,Object.keys(g.worn)));
     g.s914={setting:s.s914.setting,item:s.s914.item,pending:s.s914.pending,busy:s.s914.busy}; g.elec={up:s.elec.up.slice(),count:s.elec.up.filter(Boolean).length};
     g.infect={t049:0,t008:0,...pick(s.infect,['t049','t008'])};
@@ -296,15 +305,24 @@ window.SCP = window.SCP || {};
       const sp=g.world.nearestSafeFacilityPosition?.(g.player.x,g.player.z)||g.world.spawn.chamber;
       g.player.x=sp.x; g.player.z=sp.z;
     }
+    const homeKey=g.world.pickups.find(p=>p.id==='key860');
+    const keys=s.pickups.filter(p=>p.id==='key860'&&!p.taken);
+    const floorKey=keys.find(p=>p.y0<.9)||keys.find(p=>p.y0!==1.9)||keys[0];
     for (const p of g.world.pickups) { g.scene.remove(p.sprite); p.sprite.material.dispose(); }
     g.world.pickups.length=0;
     for (const rec of (S.migrateStorage939Pickups?.(g,s.pickups) || s.pickups)) {
+      if(rec.id==='key860'){
+        if(hasKey||rec!==floorKey)continue;
+        const p=rec.y0===1.9&&homeKey?homeKey:rec;
+        g.world.addPickup(rec.id,p.x,p.y0,p.z,p.area||'facility');
+        hasKey=true;continue;
+      }
       let pos=rec;
       const room=g.world.rooms?.roomscps2;
-      if(room && (rec.id==='key860'||rec.id==='scp500') && rec.y0===1.9){
+      if(room && rec.id==='scp500' && rec.y0===1.9){
         const old=room.toWorld(2.6,-2.2);
         if(Math.hypot(old.x-rec.x,old.z-rec.z)<.01)
-          pos=room.toWorld(rec.id==='key860'?2.12:3.08,-1.68);
+          pos=room.toWorld(3.08,-1.68);
       }
       const p=g.world.addPickup(rec.id,pos.x,rec.y0,pos.z,rec.area||'facility'); p.taken=rec.taken; p.sprite.visible=!p.taken; }
     for (const k of npcKeys) {

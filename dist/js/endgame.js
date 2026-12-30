@@ -600,11 +600,12 @@ window.SCP = window.SCP || {};
   };
 
   /* ======================================================= SCP-860 森林 / SCP-1499 异界 */
-  G.enterForest = function () {
+  G.enterForest = function (face) {
     const A_ = G.world.extraAreas && G.world.extraAreas.forest;
     if (!A_ || G.area === 'forest') return;
     if(!G.monsterMesh){G.monsterMesh=S.offsiteModels.forest(); G.scene.add(G.monsterMesh);}
     G.monsterMesh.visible = true;
+    G.forestExit=face?.exit;
     G.forestReturn={x:G.player.x,z:G.player.z,yaw:G.player.yaw,pitch:G.player.pitch};
     G.area = 'forest';
     if (G.setFog) G.setFog('forest');
@@ -623,18 +624,19 @@ window.SCP = window.SCP || {};
     }, 700);
   };
   G.exitForest = function (toCabin) {
-    const room = G.world.rooms && (G.world.rooms.roompj || G.world.rooms.roomscps2);
+    const door = G.world.forestDoor;
     if (G.monsterMesh) G.monsterMesh.visible = false;
     G.area = 'facility';
     if (G.setFog) G.setFog('facility');
-    if(G.forestReturn) Object.assign(G.player,G.forestReturn);
-    else if (room) { G.player.x = room.cx; G.player.z = room.cz + 2; }
+    if(toCabin&&G.forestExit)Object.assign(G.player,G.forestExit);
+    else if(G.forestReturn)Object.assign(G.player,G.forestReturn);
+    else if(door)Object.assign(G.player,door.approach);
+    G.forestExit=null;
     G.forestReturn=null;G.forest = null;
     $('fade').style.opacity = '1';
     setTimeout(function () { $('fade').style.opacity = '0'; }, 500);
     if (toCabin) {
       G.msg('你从小木屋的后门回到了设施', '#7fbf6a');
-      if (!G.inv.has('scp500') && G.inv.add('scp500')) G.msg('木屋里留着一颗万灵药。');
     } else {
       G.msg('你退回了来时的门');
     }
@@ -1054,7 +1056,9 @@ window.SCP = window.SCP || {};
         return true;
       case 'key860':
         if (g.area !== 'facility') { g.msg('这里没有可以插入钥匙的门。'); return true; }
-        g.msg('找到 SCP-860 配对的蓝色门，然后按互动键。');
+        const door=g.world.forestDoors?.find(d=>d.available());
+        if(door&&Math.hypot(door.x-g.player.x,door.z-g.player.z)<1.85)g.enterForest(door);
+        else g.msg('在入口区寻找 SCP-860-1 标记的木门。');
         return true;
       case 'mask1499':
         if (g.area === 'odim') {

@@ -2,6 +2,12 @@
 
 这是独立的浏览器同人重制版，以 Regalis 的 PC 原作 **1.3.11** 为对照。游戏本体不联网，不下载外部素材。
 
+## R11 · 设施改线与地下巡逻
+
+新游戏采用错位联络道。860 蓝钥匙只在轻收容区的小型收容间生成，配对木门位于入口区。地下冷库三只 939 各走自己的固定路线。新局取消装饰升降机。[官方依据、兼容性与玩法](docs/R11.md)
+
+Start a new game for R11. Find the blue key in Light Containment and the wooden door in the Entrance Zone. Each of the three B1 guards follows an independent patrol loop.
+
 ## R10 · 长廊与机械更新
 
 [在线游戏](https://hotsteel2901.github.io/SCP_CB_Web_DS/) · [中英文操作与测试说明](docs/R10-release.md) · [23 项模型与 LOD 统计](docs/R10-models.md)

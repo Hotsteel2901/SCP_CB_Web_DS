@@ -5,7 +5,7 @@ const {S,world}=require('./world-fixture.cjs');
 test('R10 extends every wing without moving checkpoint seals or detaching door panels',()=>{
   let runs=0,metres=0;
   for(let i=0;i<1000;i++){
-    const L=S.genLayout('gallery-'+i);
+    const L=S.genLayout('gallery-'+i,10);
     assert.equal(L.revision,10);
     for(const d of L.doors){
       const cell=L.get(d.c,d.r);

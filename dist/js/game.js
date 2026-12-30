@@ -120,7 +120,7 @@ window.SCP = window.SCP || {};
   }
   G.setFog = setFog;
 
-  G.init = function (seed,skipIntake,mapVersion=10) {
+  G.init = function (seed,skipIntake,mapVersion=11) {
     G.seed = seed;
     G.rng = S.makeRng(seed + ':run');
     const canvas = $('c');
@@ -1869,7 +1869,7 @@ window.SCP = window.SCP || {};
       lockPointer();
       setTimeout(() => {
         try {
-          G.init(seed,!!snapshot,snapshot?(snapshot.layoutVersion||5):10);
+          G.init(seed,!!snapshot,snapshot?(snapshot.layoutVersion||5):11);
           if (snapshot) S.checkpoint.restore(G,snapshot);
           if (S.mobile) S.mobile.init(G);
           $('loading').classList.add('hidden');

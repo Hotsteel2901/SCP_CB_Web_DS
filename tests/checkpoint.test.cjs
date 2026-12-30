@@ -171,7 +171,7 @@ test('1048-A committed exposure and growth restore the timer after crossing the 
 
 test('same seed restores the saved generator revision and its door order',()=>{
   const {S,c,makeGame}=fixture(),signatures=new Set();
-  for(const revision of [5,6,9,10]){
+  for(const revision of [5,6,9,10,11]){
     const g=makeGame();
     g.layout=S.genLayout(g.seed,revision);
     assert.equal(c.write(g,false),true);
@@ -184,5 +184,18 @@ test('same seed restores the saved generator revision and its door order',()=>{
     signatures.add(signature(next.layout));
     c.restore(next,saved);
   }
-  assert.equal(signatures.size,4);
+  assert.equal(signatures.size,5);
+});
+
+test('legacy duplicate blue keys collapse across slots and pickups; 939 keeps its leg',()=>{
+ const {c,makeGame}=fixture(),g=makeGame();
+ g.inv.slots[0]=g.inv.slots[1]='key860';
+ g.npcs.extra.p939[0].patrolIndex=3;
+ g.world.pickups=[{id:'key860',x:1,z:2,y0:1.9,taken:false}];
+ assert.ok(c.write(g,false));
+ const next=makeGame();
+ c.restore(next,c.read());
+ assert.equal(next.inv.slots.filter(k=>k==='key860').length,1);
+ assert.equal(next.world.pickups.length,0);
+ assert.equal(next.npcs.extra.p939[0].patrolIndex,3);
 });

@@ -5,7 +5,7 @@ window.SCP=window.SCP||{};
   const area='storage939', span=4, ox=-512, oz=-512;
   // Two guarded rows of storage racks form a continuous route between the lifts.
   // "1"/"2" are safe cabs; x marks a blocked storage rack; H marks patrol nodes.
-  const rows=['1..H.','x.xx.','H....','..x.H','.x...','...x2'];
+  const rows=['1..H.','x.x..','H....','..x.H','.x...','...x2'];
   const directions=[[0,-1],[1,0],[0,1],[-1,0]];
   const marker=(c,r)=>rows[r]?.[c];
   function open(c,r){const m=marker(c,r);return m!==undefined&&m!=='x';}
@@ -32,7 +32,14 @@ window.SCP=window.SCP||{};
     }
     return null;
   }
-  const start=at(0,0), end=at(4,5), patrol=[at(3,0),at(0,2),at(4,3)];
+  const start=at(0,0), end=at(4,5);
+  // Separate four-stop beats for the upper, west and lower aisles.
+  // No beat uses the gate, either lift or another specimen's patrol stops.
+  const beats=[
+    [[3,0],[4,0],[4,2],[3,2]],
+    [[0,2],[1,2],[1,3],[0,3]],
+    [[4,3],[4,4],[3,4],[3,3]]
+  ].map(loop=>loop.map(pair=>at(...pair)));
   const loot=[['meat',at(2,2),.52],['d939',at(1,3),.83],['firstaid',at(1,5),.72]];
   const face=(a,b)=>Math.atan2(a.x-b.x,a.z-b.z);
   function ride(g,dest,p,aim){
@@ -162,6 +169,26 @@ window.SCP=window.SCP||{};
         for(const s of [-1,1])box(view,mats.copper,p.x+s*1.58,2.67,p.z,.095,.095,3.6);
       }
     }
+    // Cold-store shelving occupies the blocked islands only. Batch it with
+    // the slab and pipework before any moving gate or controls are added.
+    for(let r=0;r<rows.length;r++)for(let c=0;c<rows[r].length;c++){
+      if(marker(c,r)!=='x')continue;
+      for(const [dc,dr] of directions){
+        if(!open(c+dc,r+dr))continue;
+        const p=at(c,r);
+        const rack=(mat,u,y,w,h,d,v)=>box(view,mat,p.x+dc*v-dr*u,y,p.z+dr*v+dc*u,dc?d:w,h,dr?d:w);
+        for(const u of [-1.72,0,1.72])rack(mats.trim,u,1.54,.093,3,.15,2.18);
+        for(const y of [.18,1.12,2.06,2.96])rack(mats.orange,0,y,3.53,.09,.13,2.23);
+        for(const u of [-.84,.84])for(let i=0;i<3;i++){
+          rack(mats.metal,u,.63+i*.94,1.52,.77,.10,2.14);
+          rack(mats.trim,u,.76+i*.94,.48,.095,.055,2.21);
+          rack(mats.white,u+.46,.44+i*.94,.25,.11,.04,2.20);
+        }
+        rack(mats.dark,0,1.52,3.54,3,.06,2.08);
+        solids.push(S.aabb(p.x+dc*2.14,p.z+dr*2.14,dc?.16:1.78,dr?.16:1.78,0,3));
+      }
+    }
+    batch(view);
     for(const [i,lower] of [start,end].entries()){
       const lab=i?'B':'A',topCenter=room.toWorld(i?2.08:-2.08,-3.68),topPanel=room.toWorld(i?2.65:-1.51,-3.30);
       const topSpawn=room.toWorld(i?2.08:-2.08,-2.08),topAim=room.toWorld(0,.65);
@@ -265,8 +292,9 @@ window.SCP=window.SCP||{};
   }
   S.spawnStorage939=function(g,T){
     const boxes=g.world.storage939.solids;
-    return patrol.map((home,i)=>{
-      const mesh=S.models.build939(T),e={mesh,area,x:home.x,z:home.z,home,state:'patrol',t:0,cool:0,lastHeardTTL:0,nextMimic:12+i*4};
+    return beats.map((beat,i)=>{
+      const home=beat[0];
+      const mesh=S.models.build939(T),e={mesh,area,x:home.x,z:home.z,home,patrolIndex:1,state:'patrol',t:0,cool:0,lastHeardTTL:0,nextMimic:12+i*4};
       mesh.visible=false;mesh.position.set(e.x,0,e.z);g.scene.add(mesh);
       e.update=dt=>{
         if(g.area!==area||g.state!=='play'||!g.breach){mesh.visible=false;return;}
@@ -279,7 +307,7 @@ window.SCP=window.SCP||{};
         const lure=g.world.nearby('pickups',e.x,e.z,area,1).find(o=>o.id==='meat'&&Math.abs(o.y0-.50)<.001&&!o.taken&&dist(o,e)<10&&visible(boxes,e,o));
         if(lure){
           e.state='investigate';e.target={x:lure.x,z:lure.z};e.lastHeardTTL=3.5;
-          if(dist(e,lure)<1){lure.taken=true;lure.sprite.visible=false;e.target=null;e.lastHeardTTL=0;}
+          if(dist(e,lure)<1){lure.taken=true;lure.sprite.visible=false;e.state='patrol';e.target=null;e.lastHeardTTL=0;}
         }else if(candidate){
           if(e.state!=='chase'&&e.cool<=0){S.audio.roar939(e.x,e.z);e.cool=5;g.subtitle('脚步声暴露了你。SCP-939 正追过来。');}
           e.state='chase';e.target={x:p.x,z:p.z};e.lastHeardTTL=4.3;
@@ -288,7 +316,9 @@ window.SCP=window.SCP||{};
           if(e.lastHeardTTL<=0||dist(e,e.target)<.62){e.target=null;e.state='patrol';}
           else e.state='investigate';
         }
-        const homeTarget=patrol[(Math.floor(e.t/15)+i)%patrol.length], target=e.target||homeTarget;
+        // Keep the interrupted leg during pursuit. Advance only on arrival.
+        if(!e.target&&dist(e,beat[e.patrolIndex])<.17)e.patrolIndex=(e.patrolIndex+1)%beat.length;
+        const target=e.target||beat[e.patrolIndex];
         const nodes=route(...node(e.x,e.z),...node(target.x,target.z),true,g.world.storage939.gateOpen);
         const clear=(a,b)=>!boxes.some(q=>S.segmentHitsBox(a.x,a.z,b.x,b.z,{x0:q.x0-.38,x1:q.x1+.38,z0:q.z0-.38,z1:q.z1+.38}));
         let waypoint;
@@ -325,7 +355,7 @@ window.SCP=window.SCP||{};
       const tile=marker(...node(e.x,e.z));
       // v1 saves from before B1 store these NPCs on the surface.
       if(!tile||tile==='x'||tile==='1'||tile==='2'){
-        Object.assign(e,e.home,{t:0,state:'patrol',target:null,lastHeardTTL:0,cool:0});
+        Object.assign(e,e.home,{patrolIndex:1,t:0,state:'patrol',target:null,lastHeardTTL:0,cool:0});
         e.mesh.position.set(e.x,0,e.z);
       }
       e.mesh.visible=false;
@@ -339,5 +369,5 @@ window.SCP=window.SCP||{};
       return i<0?o:{...o,...loot[i][1],y0:loot[i][2],area};
     });
   };
-  S.storage939Plan={rows,at,start,end,route,guardTarget};
+  S.storage939Plan={rows,at,beats,start,end,route,guardTarget};
 })(window.SCP);

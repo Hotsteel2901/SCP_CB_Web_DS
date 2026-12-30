@@ -6,6 +6,7 @@ with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=os.getenv('CHROME','/usr/bin/chromium'),
         args=['--use-angle=swiftshader','--enable-unsafe-swiftshader'])
     p=b.new_page(viewport={'width':844,'height':390},has_touch=True,is_mobile=True)
+    p.set_default_timeout(120000)
     errors=[]
     p.on('pageerror',lambda e:errors.append(str(e)))
     p.add_init_script("requestAnimationFrame=()=>0;localStorage.setItem('scpcb.r4.settings.quality','minimal')")
@@ -25,11 +26,42 @@ with sync_playwright() as pw:
         return SCP.selectInteraction(g)?.pk?.id;
       };
     }""")
-    for x,item in [(3.08,'scp500'),(2.12,'key860')]:
-        assert p.evaluate(f"targetAt('roomscps2',{x},-1.68)")==item
-        p.locator('#tInteract').tap()
-        assert p.evaluate('item=>SCP.game.inv.has(item)',item)
-    print('PASS independent touch pickup, 500 before 860')
+    assert p.evaluate("targetAt('roomscps2',3.08,-1.68)")=='d500'
+    assert p.evaluate("targetAt('room035',2.79,-2.1)")=='scp500'
+    p.locator('#tInteract').tap()
+    assert p.evaluate("SCP.game.inv.has('scp500')")
+    p.evaluate("""()=>{
+      const g=SCP.game,w=g.world,door=w.forestDoor;
+      const keys=w.pickups.filter(i=>i.id==='key860');
+      if(keys.length!==1||door.cell.zone!=='EZ')throw Error('invalid key or door placement');
+      const key=keys[0],seal=w.r6SideDoors.find(d=>d.flag==='side860');
+      if(g.layout.get(SCP.colOf(key.x),SCP.rowOf(key.z)).sideType!=='room2scps')throw Error('wrong key room');
+      window.approach=(t,from,d)=>{
+        const a=Math.atan2(from.x-t.x,from.z-t.z);
+        const x=t.x+d*Math.sin(a),z=t.z+d*Math.cos(a);
+        if(!w.isWalkable(x,z,.36))throw Error('unreachable '+[x,z]);
+        Object.assign(g.player,{x,z,yaw:a,pitch:0});
+      };
+      window.faceDoor=()=>approach(door,door.approach,1.44);
+      faceDoor();
+    }""")
+    p.locator('#tInteract').tap()
+    assert p.evaluate("SCP.game.area==='facility'")
+    p.evaluate("""()=>{
+      const g=SCP.game,w=g.world,key=w.pickups.find(i=>i.id==='key860');
+      const seal=w.r6SideDoors.find(d=>d.flag==='side860');
+      const from={x:2*seal.p.x-key.x,z:2*seal.p.z-key.z};
+      g.inv.add('keycard3');approach(seal.p,from,1.14);
+    }""")
+    p.locator('#tInteract').tap()
+    assert p.evaluate("SCP.game.side860")
+    p.evaluate("""()=>{
+      const w=SCP.game.world;
+      approach(w.pickups.find(i=>i.id==='key860'),w.r6SideDoors.find(d=>d.flag==='side860').p,1.05);
+    }""")
+    p.locator('#tInteract').tap()
+    assert p.evaluate("SCP.game.inv.has('key860')")
+    print('PASS 500, locked EZ door, L3 side seal, one LCZ key')
     p.evaluate("""()=>{
        const g=SCP.game,w=g.world;
        g.s914.busy=2;g.s914.pending='keycard3';g.s914.item=null;
@@ -46,5 +78,27 @@ with sync_playwright() as pw:
     p.locator('#tInteract').tap()
     assert p.evaluate("SCP.checkpoint.read()?.s914.pending==='keycard3'")
     print('PASS all nine Euclid terminals selectable, touch save during locked processing')
+    p.evaluate("faceDoor()")
+    p.locator('#tInteract').tap()
+    assert p.evaluate("SCP.game.area==='forest'")
+    assert p.evaluate('''()=>{
+      const g=SCP.game,d=g.world.forestDoor;
+      g.exitForest(true);
+      return Math.hypot(g.player.x-d.exit.x,g.player.z-d.exit.z)<.01&&
+        g.world.isWalkable(g.player.x,g.player.z,.36)&&g.world.forestDoors[0].available();
+    }''')
+    print('PASS EZ wooden door opens forest with key and exits on opposite side')
+    p.evaluate('''()=>{
+      const d=SCP.game.world.forestDoors[0];
+      approach(d,d.approach,1.44);
+    }''')
+    p.locator('#tInteract').tap()
+    assert p.evaluate('''()=>{
+      const g=SCP.game;
+      if(g.area!=='forest')return false;
+      g.exitForest(false);
+      return g.area==='facility'&&g.world.forestDoors[0].available();
+    }''')
+    print('PASS reverse entry and return to same threshold')
     assert not errors,errors
     b.close()

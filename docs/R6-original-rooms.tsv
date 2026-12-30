@@ -5,7 +5,7 @@ start	36	1	特置	chamber173	功能近似/形状参考	失效后的专用开场�
 room1123	43	2	LCZ	room1123	功能近似/形状参考	入内看见骷髅触发伤害/闪回提示；未切入原版专用记忆关卡，改为单入口。	MapSystem.bb:4776；UpdateEvents.bb:6629
 room1archive	51	1	LCZ	archive	功能近似/形状参考	有货架和可搜拾物；藏品位置/生成表简化。	MapSystem.bb:4654；UpdateEvents.bb:8686
 room2storage	58	2	LCZ	recursive	功能近似/形状参考	对应 recursive 的循环事件，而不是发一级卡的 storage；原来直通储藏走廊改为 Web 的重复回圈，非全套出入口与事件。	MapSystem.bb:2755；UpdateEvents.bb:4476
-room3storage	66	3	LCZ	storage939	功能近似/形状参考	原版多层地下仓库、多个巡逻个体；Web 同层仓库有声音追踪，未保留三向通行/地下电梯。	MapSystem.bb:3265；UpdateEvents.bb:4918
+room3storage	66	3	LCZ	storage939	功能近似/形状参考	R11 双梯往返 B1，三个独立四点巡逻环，Web 冷库平面和听觉参数独立设计。	MapSystem.bb:3265；UpdateEvents.bb:4918
 room2tesla_lcz	74	2	LCZ		通用占位/未实现	已有检查点 B 的同族 Tesla，但不是轻区直式型号或安放密度。	rooms.ini 按行复查
 endroom	81	1	LCZ/EZ		通用占位/未实现	仅继承单入口死路；缺红灯与不能打开的终端大门这套专有结构。	MapSystem.bb:4182
 room012	89	2	LCZ	room012	功能近似/形状参考	有乐谱、强迫接近与伤害；原地下拘束和目击演出未移植，改为单入口。	MapSystem.bb:3566；UpdateEvents.bb:5053
@@ -18,10 +18,10 @@ room2_5	133	2	LCZ		通用占位/未实现	没有该型号的降低顶板和对�
 room2C	140	2C	LCZ		通用占位/未实现	有普通二向直角转角；未分原单独房型与几何。	MapSystem.bb:1672
 room2c2	147	2C	LCZ		通用占位/未实现	有轻区色调的普通转角，未分该专属组合。	rooms.ini 按行复查
 room2closets	154	2	LCZ	closets	功能近似/形状参考	有储物柜、气体防护补给和 173 场景；原版联通廊/两名 NPC 行为仅压缩。	MapSystem.bb:3802；UpdateEvents.bb:2613
-room2elevator	163	2	LCZ	room2elevator	功能近似/形状参考	LCZ 两向走廊和实体侧置电梯；选定一处有守卫走进门与分段声音/闸板，原摄像抖动、音轨、守卫全状态和随机抽房非逐项等同。	MapSystem.bb:2904；UpdateEvents.bb:2700；Web: js/r6-hall-rooms.js
+room2elevator	163	2	LCZ	room2elevator	功能近似/形状参考	R11 新局移除，旧档可保留警卫事件。	MapSystem.bb:2904；UpdateEvents.bb:2700；Web: js/r6-hall-rooms.js
 room2doors	170	2	LCZ	room2doors	功能近似/形状参考	LCZ 有普通双门时才可生成，双门互锁、红/警示构件可辨；ini shape=2，但描述为红光 T 型，且原 room2doors173 事件未移入。	MapSystem.bb:4307；Web: js/r6-hall-rooms.js
 room2scps	177	2	LCZ	room2scps	功能近似/形状参考	LCZ 直廊分隔四个三级小隔间，可取 714、1025、860 并查看 427 转运单；上游还在中间布置两道三级门，Web 侧室机制不截断主路。	MapSystem.bb:4023；Web: js/r6-side-rooms.js
-room860	184	2	特置	paired blue door / forest	功能近似/形状参考	蓝钥匙打开配对门，进出 Web 林区；未还原原房两端连接、各阶段和完整森林布局。	MapSystem.bb:2111；UpdateEvents.bb:6407
+room860	184	2	EZ	room860	部分实现	R11 双面木门与观察间，钥匙在 LCZ 独立生成，森林和公共通道采用 Web 布局。	MapSystem.bb:2111；UpdateEvents.bb:6407
 room2testroom2	190	2	LCZ	testroom	功能近似/形状参考	有二级卡、窗口/173 破窗声；侧实验室被压缩成单入口房，非原动线与玻璃路径。	MapSystem.bb:2694
 room3	197	3	LCZ		通用占位/未实现	有通用三岔路；缺背墙隔笼形制。	MapSystem.bb:1674
 room3_2	204	3	LCZ		通用占位/未实现	通用三岔近似拓扑，不单独实现原版针对这一编号的资源与布局。	rooms.ini 按行复查
@@ -32,7 +32,7 @@ roompj	225	1	LCZ	roompj	功能近似/形状参考	有 SCP-372 余光事件和维
 room2gw	240	2	LCZ	gasCorridor	功能近似/形状参考	气体区、伤害与防毒面具兼容；原版污染闸的双门时序没有由 gasCorridor 复刻。	MapSystem.bb:5059
 room2gw_b	247	2	LCZ		通用占位/未实现	普通气体区不是原破损损态的独立专属房。	UpdateEvents.bb:7696
 room1162	254	2C	LCZ	room1162	功能近似/形状参考	墙洞能交换物品；原为有两个方向的转角，Web 叶房/兑换池不同。	MapSystem.bb:5166；UpdateEvents.bb:7752
-room2scps2	261	2	LCZ	roomscps2	功能近似/形状参考	有 1499 与 500 隔离场景；原来两门走廊及锁/小事件浓缩。	MapSystem.bb:5181；UpdateEvents.bb:7719
+room2scps2	261	2	LCZ	roomscps2	功能近似/形状参考	R11 展柜放置 1499、500 文件，500 药片移至 035。	MapSystem.bb:5181；UpdateEvents.bb:7719
 room2sl	268	2	LCZ	surveillance	功能近似/形状参考	有三级卡门与轻区解封控制；摄像、双门房和异常演出仍简化。	MapSystem.bb:5236；UpdateEvents.bb:8108
 lockroom3	276	2C	LCZ		通用占位/未实现	缺原版破损气闸和另行开通的旁路；普通转角不算。	MapSystem.bb:5419
 room4info	283	4	LCZ		通用占位/未实现	普通四岔路，没有四向资讯中心专用结构与标识组合。	rooms.ini 按行复查

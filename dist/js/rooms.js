@@ -379,21 +379,40 @@ window.SCP = window.SCP || {};
 
   R.roomscps2 = function (cell, cx, cz, ctx) {
     const m = ctx.mats;
-    for (const ox of [-2.6, 2.6]) {
+    if(ctx.game.layout.revision>=11){
+      // Two recessed specimen hoods. Keep the north centre wall visibly
+      // continuous, with no suggestion of a third, passable door.
+      const bay=(mat,x,y,z,w,h,d,solid=false)=>ctx.addBox(mat,w,h,d,cx+x,y,cz+z,0,solid,cell);
+      bay(m.navy,0,1.46,-3.65,7.58,2.92,.18,true);
+      for(const side of [-1,1]){
+        const x=side*2.6;
+        bay(m.metal,x,.86,-2.34,2.17,1.72,1.86,true);
+        bay(m.white,x,1.74,-2.34,2.24,.055,1.98);
+        for(const u of [-.96,.96])bay(m.trim,x+u,2.24,-2.45,.11,1.04,1.84,true);
+        for(let i=0;i<4;i++){
+          bay(m.navy,x,.32+i*.37,-1.38,1.95,.32,.065);
+          bay(m.trim,x,.39+i*.37,-1.32,.61,.045,.085);
+        }
+        bay(m.white,x,2.86,-2.42,2.21,.25,2.06);
+        bay(m.lightPanel,x,2.72,-2.05,1.52,.04,.32);
+        bay(side>0?m.redDark:m.navy,x,2.86,-1.365,1.9,.19,.06);
+        sgn(ctx,side>0?'SCP-500':'SCP-1499',side>0?'ARCHIVE':'RESPIRATORY',{},cx+x,2.89,cz-1.31,0,1.54,.31);
+      }
+      for(const u of [-.78,-.44,.44,.78])bay(m.copper,u,1.52,-3.42,.13,3.04,.13);
+      for(const y of [.62,2.18])bay(m.metal,0,y,-3.28,2.42,.16,.22);
+    }else for (const ox of [-2.6, 2.6]) {
       ctx.addBox(m.dark, 2.0, 1.6, 2.0, cx + ox, 0.8, cz - 2.2, 0, true, cell);
       ctx.addBox(m.white, 1.6, 0.1, 1.6, cx + ox, 1.65, cz - 2.2, 0, false, cell);
       ctx.addBox(m.metal, 2.0, 1.2, 0.2, cx + ox, 2.2, cz - 3.1, 0, false, cell);
     }
-    ctx.addPickup('key860', cx+2.12,1.9,cz-1.68);
-    ctx.addBox(S.fx.std({color:0x244762,roughness:.65,metalness:.22}),1.65,2.66,.16,cx,1.33,cz-3.15,0,false,cell);
-    sgn(ctx,'SCP-860','蓝色门 / 指定配对',{border:'#65aed4'},cx,2.9,cz-3.04,0,1.75,.39);
-    it(ctx,cx,cz-2.75,1.3,1.65,()=>ctx.game.inv.has('key860')?'[E] 用蓝钥匙打开门':'蓝色门：需要 SCP-860',()=>{
-      if(ctx.game.inv.has('key860')) ctx.game.enterForest(); else ctx.game.msg('需要 SCP-860。');
-    });
+    // Very old maps without the four LCZ bays still need one obtainable key.
+    if(![...ctx.game.layout.cells.values()].some(c=>c.sideType==='room2scps'))
+      ctx.addPickup('key860',cx+2.12,1.9,cz-1.68);
     ctx.addPickup('mask1499', cx - 2.6, 1.9, cz - 2.2);
-    ctx.addPickup('scp500', cx+3.08,1.9,cz-1.68);
+    if(ctx.game.layout.revision>=11)ctx.addPickup('d500',cx+3.08,1.9,cz-1.68);
+    else ctx.addPickup('scp500',cx+3.08,1.9,cz-1.68);
     ctx.addPickup('d1499', cx - 2.6, 0.5, cz + 2.6);
-    ctx.addPickup('d500', cx + 2.6, 0.5, cz + 2.6);
+    if(!(ctx.game.layout.revision>=11))ctx.addPickup('d500',cx+2.6,.5,cz+2.6);
     lit(ctx, 0xbcd8e8, 0.6, 10, cx, H - 0.7, cz);
     sgn(ctx, 'SCP-500 / SCP-1499', '收容间 — SAFE', { border: '#7fbf6a' }, cx, 3.2, cz - 4 + 0.28, 0, 3.2, 0.6);
   };
@@ -557,6 +576,12 @@ window.SCP = window.SCP || {};
     mask.scale.setScalar(1.54);
     ctx.scene.add(mask);
     ctx.addBox(m.white, 0.9, 0.1, 0.9, cx, 1.42, cz - 2.2, 0, false, cell);
+    if(ctx.game.layout.revision>=11){
+      ctx.addBox(m.metal,1.46,1.05,1.02,cx+2.79,.525,cz-2.45,0,true,cell);
+      ctx.addBox(m.white,1.56,.07,1.08,cx+2.79,1.085,cz-2.45,0,false,cell);
+      ctx.addBox(m.redDark,1.16,.24,.10,cx+2.79,.78,cz-1.91,0,false,cell);
+      ctx.addPickup('scp500',cx+2.79,1.24,cz-2.1);
+    }
     ctx.addPickup('d035', cx - 2.8, 0.5, cz + 2.8);
     ctx.addPickup('d035a', cx + 2.8, 0.5, cz + 2.8);
     ctx.addPickup('vest', cx + 2.8, 0.5, cz - 0.2);
